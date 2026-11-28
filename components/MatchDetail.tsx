@@ -280,6 +280,57 @@ const MatchDetail: React.FC<MatchDetailProps> = ({ match, leagueLabel, onClose, 
     );
   };
 
+  // The header clock re-renders this component every second; the markets (hundreds of cells) only
+  // need to be rebuilt when the odds, the selection or the match really change.
+  const marketBlocks = useMemo(() => blocks.map(block => {
+            if (block.type === 'table') {
+                const { section } = block;
+                const cols = section.headers.length;
+                const gridCols = section.hasLabelColumn ? `3.5rem repeat(${cols}, minmax(0, 1fr))` : `repeat(${cols}, minmax(0, 1fr))`;
+                return (
+                <div key={section.key} className="overflow-hidden mb-2">
+                    <div className="bg-brand-header px-3 py-2 text-xs font-bold text-white">
+                        {tn(section.title)}
+                    </div>
+                    <div className="grid bg-[#3a3a3a] text-brand-textMuted text-[11px] font-bold text-center" style={{ gridTemplateColumns: gridCols }}>
+                        {section.hasLabelColumn && <div className="py-1.5" />}
+                        {section.headers.map((h, i) => <div key={i} className="py-1.5">{tn(h)}</div>)}
+                    </div>
+                    {section.rows.map((row, ri) => (
+                        <div key={ri} className="grid gap-px bg-brand-bg mt-px" style={{ gridTemplateColumns: gridCols }}>
+                            {section.hasLabelColumn && (
+                                <div className="flex items-center justify-center bg-[#3f3f3f] text-xs font-bold text-brand-text">{row.label}</div>
+                            )}
+                            {row.cells.map((cell, ci) => cell
+                                ? renderOption(cell.marketId, cell.option, { label: cell.label })
+                                : <div key={ci} className="bg-[#3f3f3f]" />)}
+                        </div>
+                    ))}
+                    {section.extras.length > 0 && (
+                        <div className="grid gap-px bg-brand-bg mt-px" style={{ gridTemplateColumns: `repeat(${Math.min(section.extras.length, 3)}, minmax(0, 1fr))` }}>
+                            {section.extras.map(cell => renderOption(cell.marketId, cell.option, { showName: true }))}
+                        </div>
+                    )}
+                </div>
+                );
+            }
+            const market = block.market;
+            const cols = Math.min(market.options.length, 3) || 1;
+            return (
+            <div key={market.id} className="overflow-hidden mb-2">
+                <div className="bg-brand-header px-3 py-2 text-xs font-bold text-white">
+                    {tn(market.name)}
+                </div>
+                <div
+                    className="grid gap-px bg-brand-bg"
+                    style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                >
+                    {market.options.map(opt => renderOption(market.id, opt, { showName: true }))}
+                </div>
+            </div>
+            );
+  }), [blocks, selectedIds, oddsFlash, isFinished, match, onBetClick, tn]);
+
   return (
     <div className="bg-brand-bg text-brand-text h-full flex flex-col">
       {/* Phone: a small floating back pill that stays visible while scrolling markets (the small "‹ Soccer" link
@@ -450,54 +501,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({ match, leagueLabel, onClose, 
         </div>
       ) : (
       <div className="p-2 space-y-2 overflow-y-auto flex-1 bg-[#282828]">
-        {blocks.map(block => {
-            if (block.type === 'table') {
-                const { section } = block;
-                const cols = section.headers.length;
-                const gridCols = section.hasLabelColumn ? `3.5rem repeat(${cols}, minmax(0, 1fr))` : `repeat(${cols}, minmax(0, 1fr))`;
-                return (
-                <div key={section.key} className="overflow-hidden mb-2">
-                    <div className="bg-brand-header px-3 py-2 text-xs font-bold text-white">
-                        {tn(section.title)}
-                    </div>
-                    <div className="grid bg-[#3a3a3a] text-brand-textMuted text-[11px] font-bold text-center" style={{ gridTemplateColumns: gridCols }}>
-                        {section.hasLabelColumn && <div className="py-1.5" />}
-                        {section.headers.map((h, i) => <div key={i} className="py-1.5">{tn(h)}</div>)}
-                    </div>
-                    {section.rows.map((row, ri) => (
-                        <div key={ri} className="grid gap-px bg-brand-bg mt-px" style={{ gridTemplateColumns: gridCols }}>
-                            {section.hasLabelColumn && (
-                                <div className="flex items-center justify-center bg-[#3f3f3f] text-xs font-bold text-brand-text">{row.label}</div>
-                            )}
-                            {row.cells.map((cell, ci) => cell
-                                ? renderOption(cell.marketId, cell.option, { label: cell.label })
-                                : <div key={ci} className="bg-[#3f3f3f]" />)}
-                        </div>
-                    ))}
-                    {section.extras.length > 0 && (
-                        <div className="grid gap-px bg-brand-bg mt-px" style={{ gridTemplateColumns: `repeat(${Math.min(section.extras.length, 3)}, minmax(0, 1fr))` }}>
-                            {section.extras.map(cell => renderOption(cell.marketId, cell.option, { showName: true }))}
-                        </div>
-                    )}
-                </div>
-                );
-            }
-            const market = block.market;
-            const cols = Math.min(market.options.length, 3) || 1;
-            return (
-            <div key={market.id} className="overflow-hidden mb-2">
-                <div className="bg-brand-header px-3 py-2 text-xs font-bold text-white">
-                    {tn(market.name)}
-                </div>
-                <div
-                    className="grid gap-px bg-brand-bg"
-                    style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-                >
-                    {market.options.map(opt => renderOption(market.id, opt, { showName: true }))}
-                </div>
-            </div>
-            );
-        })}
+        {marketBlocks}
       </div>
       )}
     </div>

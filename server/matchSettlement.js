@@ -1782,7 +1782,9 @@ export async function settleOpenLegsOfFinishedMatches() {
 // Anything weaker stays PENDING; nothing is settled on an invented or early score.
 export const SETTLE_MIN_ELAPSED_MS = 105 * 60 * 1000;
 const SETTLE_MIN_CLOCK_MINUTE = 88;
-const SETTLE_DROP_GRACE_MS = Math.max(0, Number(process.env.SETTLE_DROP_GRACE_MS ?? 120000));
+// OFF by default (0): with a 120 s grace, matches closed by the socket stayed PENDING because their clock stamp kept being refreshed
+// (28.11: 200+ FINISHED matches without a result). Set SETTLE_DROP_GRACE_MS to turn it back on.
+const SETTLE_DROP_GRACE_MS = Math.max(0, Number(process.env.SETTLE_DROP_GRACE_MS ?? 0));
 const PROJECTED_END_MINUTE = 92; // clock minute + silence since its last update
 
 // SETTLE_SCORE_WITHOUT_CLOCK_AFTER_MIN (default 130; 0 = off): a match whose provider score is stored but whose
