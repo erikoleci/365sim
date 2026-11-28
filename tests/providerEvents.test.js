@@ -78,3 +78,37 @@ describe('goals from the provider list', () => {
     expect((await run({ home: 3, away: 0 }, full)).inserted.filter((p) => p[2] === 'Persika')).toEqual([]);
   });
 });
+
+import { providerScorers } from '../server/london365/providerEvents.js';
+describe('provider scorer names (type 40 entries)', () => {
+  // Werder Bremen - Borussia M'gladbach, 28.11.2026
+  const LIST = '1,2,1,329819739,1,27:00;40,2,1,40329819739,1,Kevin Diks;1,1,2,329821849,1,39:00;40,1,2,40329821849,1,Eren Dinkci;1,2,3,329826358,3,46:00;40,2,3,40329826358,3,Franck Honorat;1,1,5,329831797,3,85:00;';
+  it('pairs every named goal with its side and minute', () => {
+    expect(providerScorers(LIST)).toEqual([
+      { side: 'away', minute: 27, seconds: 1620, name: 'Kevin Diks' },
+      { side: 'home', minute: 39, seconds: 2340, name: 'Eren Dinkci' },
+      { side: 'away', minute: 46, seconds: 2760, name: 'Franck Honorat' },
+    ]);
+  });
+  it('a goal without a name entry just has no name; a list without goals gives nothing', () => {
+    expect(providerScorers(LIST).some((x) => x.minute === 85)).toBe(false);
+    expect(providerScorers('2,1,1,327606921,1,13:00;')).toEqual([]);
+    expect(providerScorers('')).toEqual([]);
+  });
+  it('ignores a name entry whose goal is not in the list and junk names', () => {
+    expect(providerScorers('40,1,1,40999,1,Nobody;1,1,1,111,1,10:00;40,1,1,40111,1,12:30;')).toEqual([]);
+  });
+  it('names the goal rows without a player, never over an existing name, and only the player column', async () => {
+    __resetProviderEventsForTests();
+    const updates = [];
+    const db = { query: vi.fn(async (sql, p) => {
+      if (sql.startsWith('SELECT type')) return { rows: [] };
+      if (sql.startsWith('SELECT id, team, minute, player')) return { rows: [{ id: 1, team: 'home', minute: 39, player: null }, { id: 2, team: 'away', minute: 27, player: 'Already There' }, { id: 3, team: 'away', minute: 46, player: null }] };
+      if (sql.startsWith('SELECT home_team')) return { rows: [{ home_team: 'Werder Bremen', away_team: "Borussia M'gladbach" }] };
+      if (sql.startsWith('UPDATE match_events SET player')) { updates.push(p); return { rows: [] }; }
+      return { rows: [] };
+    }) };
+    await ingestProviderEvents('x1', LIST, '88:00', { db, score: { home: 2, away: 2 } });
+    expect(updates).toEqual([[1, 'Eren Dinkci'], [3, 'Franck Honorat']]);
+  });
+});
