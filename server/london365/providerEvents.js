@@ -148,6 +148,7 @@ async function fillScorerNames(matchId, text, { db }) {
     if (best < 0) continue;
     open[best].__used = true;
     if (open[best].player === sc.name) continue; // already stored: no write
+    if (/\(\s*a\.?\s*g\.?\s*\)|\bown goal\b/i.test(String(open[best].player || ''))) continue; // keep the own-goal mark another source wrote
     await db.query('UPDATE match_events SET player = $2 WHERE id = $1', [open[best].id, sc.name]);
     named++;
   }

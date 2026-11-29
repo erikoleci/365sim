@@ -98,17 +98,17 @@ describe('provider scorer names (type 40 entries)', () => {
   it('ignores a name entry whose goal is not in the list and junk names', () => {
     expect(providerScorers('40,1,1,40999,1,Nobody;1,1,1,111,1,10:00;40,1,1,40111,1,12:30;')).toEqual([]);
   });
-  it('names the goal rows, the provider replaces a name another source wrote, an identical name is not written again', async () => {
+  it('names the goal rows, the provider replaces a name another source wrote but never an own-goal mark', async () => {
     __resetProviderEventsForTests();
     const updates = [];
     const db = { query: vi.fn(async (sql, p) => {
       if (sql.startsWith('SELECT type')) return { rows: [] };
-      if (sql.startsWith('SELECT id, team, minute, player')) return { rows: [{ id: 1, team: 'home', minute: 39, player: null }, { id: 2, team: 'away', minute: 27, player: 'Already There' }, { id: 3, team: 'away', minute: 46, player: null }] };
+      if (sql.startsWith('SELECT id, team, minute, player')) return { rows: [{ id: 1, team: 'home', minute: 39, player: null }, { id: 2, team: 'away', minute: 27, player: 'Kevin Diks (a.g.)' }, { id: 3, team: 'away', minute: 46, player: null }] };
       if (sql.startsWith('SELECT home_team')) return { rows: [{ home_team: 'Werder Bremen', away_team: "Borussia M'gladbach" }] };
       if (sql.startsWith('UPDATE match_events SET player')) { updates.push(p); return { rows: [] }; }
       return { rows: [] };
     }) };
     await ingestProviderEvents('x1', LIST, '88:00', { db, score: { home: 2, away: 2 } });
-    expect(updates).toEqual([[2, 'Kevin Diks'], [1, 'Eren Dinkci'], [3, 'Franck Honorat']]);
+    expect(updates).toEqual([[1, 'Eren Dinkci'], [3, 'Franck Honorat']]); // the own-goal mark of another source is kept
   });
 });

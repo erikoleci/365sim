@@ -27,19 +27,23 @@ export function sameNameTokens(a, b) {
   const x = nameTokens(a), y = nameTokens(b);
   return x.length >= 2 && x.length === y.length && x.every((t, i) => t === y[i]);
 }
-const OWN_GOAL_RE = /\b(own goal|autogol|og)\b/i;
-const withoutOwnGoalTag = (s) => String(s || '').replace(/\(?\b(own goal|autogol|og)\b\)?/gi, ' ');
+// Own goals are marked "Name (a.g.)" by the Flashscore / API-Football fill (flashscoreMap.js, apiFootball.js); "own goal" / "autogol" / "og" are accepted too.
+const OWN_GOAL_RE = /\(\s*a\.?\s*g\.?\s*\)|\b(own goal|autogol|og)\b/i;
+const withoutOwnGoalTag = (s) => String(s || '').replace(/\(\s*a\.?\s*g\.?\s*\)|\(?\b(own goal|autogol|og)\b\)?/gi, ' ');
 
 // goals: [{ team, player, detail }] of the match, in any order. Returns 'WON' | 'LOST' | null (null = leave PENDING for the admin).
 //  WON  : a goal carries this player's name (a goal marked as an own goal never counts: the bet is left to the admin).
 //  LOST : the final score is known, EVERY goal of the match is logged with a name, and none of them is this player's
 //         (0-0: no goal, no scorer: LOST).
-export function decideScorerLeg(selectionName, goals, homeScore, awayScore) {
+export function decideScorerLeg(selectionName, goals, homeScore, awayScore, { autoWin = false } = {}) {
   const total = Number(homeScore) + Number(awayScore);
   if (!Number.isFinite(total)) return null;
   const list = Array.isArray(goals) ? goals : [];
   const hit = list.filter((g) => g && g.player && sameNameTokens(selectionName, withoutOwnGoalTag(g.player)));
-  if (hit.length) return hit.some((g) => OWN_GOAL_RE.test(String(g.player) + ' ' + String(g.detail || ''))) ? null : 'WON';
+  // A goal with this player's name is NOT proof that he scored: the provider logs an own goal as a normal goal of the other team under the
+  // own-goal scorer's name (Everton - Liverpool 29.11: Frimpong, a Liverpool player, appears as an Everton goal). Without a squad list
+  // a win is therefore only decided by the admin (PLAYER_SCORER_AUTO_WIN=1 turns the automatic win on, once team data exists).
+  if (hit.length) return autoWin && !hit.some((g) => OWN_GOAL_RE.test(String(g.player) + ' ' + String(g.detail || ''))) ? 'WON' : null;
   if (total === 0) return list.length === 0 ? 'LOST' : null;
   if (list.length !== total) return null; // a goal is missing from the log: cannot say nobody else scored
   if (list.some((g) => !g || !String(g.player || '').trim())) return null; // a goal without a name might be this player's

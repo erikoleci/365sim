@@ -417,14 +417,14 @@ describe('"Shenon Gol Lojtari" bets are settled from the scorer names (and only 
   const scorer = (name) => ({ market_id: 'shenon_gol_lojtari_m9067', market_name: 'Shenon Gol Lojtari', selection_id: name, selection_name: name });
   const goal = (player, team = 'Alpha') => mocks.goalEvents.push({ match_id: 'l365-1', team, player, detail: '' });
 
-  it('pays the scorer, loses the others, once every goal is named', async () => {
+  it('loses the others once every goal is named; the player whose name is on a goal waits for the admin (an own goal looks the same)', async () => {
     seedMatch(); // 2-1
     goal('Kevin Diks'); goal('Eren Dinkci'); goal('Franck Honorat', 'Beta');
     seedBet('yes', 'u1', 10, 3, scorer('Diks, Kevin'));
     seedBet('no', 'u2', 10, 3, scorer('Salah, Mohamed'));
     await settleMatch('l365-1', 2, 1);
-    expect(mocks.bets.get('yes').status).toBe('WON');
-    expect(mocks.users.get('u1').balance).toBe(30);
+    expect(mocks.bets.get('yes').status).toBe('PENDING');
+    expect(mocks.users.get('u1').balance).toBe(0);
     expect(mocks.bets.get('no').status).toBe('LOST');
     expect(mocks.users.get('u2').balance).toBe(0);
   });
@@ -440,16 +440,16 @@ describe('"Shenon Gol Lojtari" bets are settled from the scorer names (and only 
     expect(mocks.users.get('u1').balance).toBe(0);
   });
 
-  it('settles it later, on the next sweep, once the missing name arrives', async () => {
+  it('loses it on the next sweep once the missing name arrives and it is not his', async () => {
     seedMatch();
     goal('Kevin Diks'); goal('');
     goal('Franck Honorat', 'Beta');
-    seedBet('late', 'u1', 10, 3, scorer('Eren Dinkci'));
+    seedBet('late', 'u1', 10, 3, scorer('Salah, Mohamed'));
     await settleMatch('l365-1', 2, 1);
     expect(mocks.bets.get('late').status).toBe('PENDING');
     mocks.goalEvents.find((e) => e.player === '').player = 'Eren Dinkci';
     await settleMatch('l365-1', 2, 1, { force: true });
-    expect(mocks.bets.get('late').status).toBe('WON');
-    expect(mocks.users.get('u1').balance).toBe(30);
+    expect(mocks.bets.get('late').status).toBe('LOST');
+    expect(mocks.users.get('u1').balance).toBe(0);
   });
 });

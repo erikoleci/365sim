@@ -18,8 +18,12 @@ describe('player names', () => {
 });
 
 describe('decideScorerLeg', () => {
-  it('WON when a goal carries the name, even if another goal has none', () => {
-    expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks'), g('')], 2, 0)).toBe('WON');
+  it('a goal with the name is NOT paid automatically (own goals look the same): left to the admin', () => {
+    expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks'), g('')], 2, 0)).toBeNull();
+  });
+  it('WON automatically only when PLAYER_SCORER_AUTO_WIN is on', () => {
+    expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks'), g('')], 2, 0, { autoWin: true })).toBe('WON');
+    expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks (a.g.)')], 1, 0, { autoWin: true })).toBeNull();
   });
   it('LOST only when every goal is logged with a name and none is his', () => {
     expect(decideScorerLeg('Salah, Mohamed', [g('Kevin Diks'), g('Eren Dinkci', 'away')], 1, 1)).toBe('LOST');
@@ -33,6 +37,7 @@ describe('decideScorerLeg', () => {
   it('a score with no goal rows at all is never LOST', () => { expect(decideScorerLeg('Salah, Mohamed', [], 1, 0)).toBeNull(); });
   it('an own goal that matches the name is left to the admin', () => {
     expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks (OG)')], 1, 0)).toBeNull();
+    expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks (a.g.)')], 1, 0)).toBeNull();
     expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks', 'home', 'own goal')], 1, 0)).toBeNull();
   });
   it('an unusable score is never decided', () => { expect(decideScorerLeg('Diks, Kevin', [g('Kevin Diks')], NaN, 0)).toBeNull(); });
