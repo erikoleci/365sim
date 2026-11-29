@@ -43,7 +43,7 @@ function normTeamRaw(s) {
     .replace(/^1\.?\s/, '') // "1. FC Koeln" / "FC Koeln"
     .replace(/\b(praha|muenchen|munchen|wien|kobenhavn|bruxelles|brussel|antwerpen|lisboa|cologne)\b/g, (w) => CITY_ALIAS[w]) // the same city, written differently by the two providers
     .replace(/\bsint\b/g, 'st') // Dutch / Belgian "Sint-Truidense" = "St. Truidense"
-    .replace(/\b(fc|cf|sc|ac|afc|fk|if|bk|sk|cd|sd|ud|club|hnk|nk|vv)\b/g, ' ') // legal tags: Croatian HNK / NK, Dutch VV
+    .replace(/\b(fc|cf|sc|ac|afc|fk|if|bk|sk|cd|sd|ud|club|hnk|nk|vv|calcio)\b/g, ' ') // legal tags: Croatian HNK / NK, Dutch VV, Italian "Calcio" ("Parma Calcio" = "Parma": the short name was under 6 letters, so the two records of one match stayed apart)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -172,8 +172,11 @@ const CLUB_PREFIX_RE = /^(?:ssc|ssd|ss|asd|as|us|rc|aj|ogc|ca|ssv|tsv|vfb|vfl|ts
 const CLUB_PREFIX_DISPLAY_RE = new RegExp(CLUB_PREFIX_RE.source, 'i');
 export function displayClubName(name) {
   const s = String(name ?? '');
-  return s.replace(CLUB_PREFIX_DISPLAY_RE, '').trim() || s;
+  const base = s.replace(CLUB_PREFIX_DISPLAY_RE, '').trim() || s;
+  return DISPLAY_NAME_ALIAS.get(base.toLowerCase()) || base.replace(/^(\S.*?\S)\s+Calcio$/i, '$1');
 }
+// The provider writes a few clubs with their city or a legal suffix; the player sees the short, usual name.
+const DISPLAY_NAME_ALIAS = new Map([['juventus turin', 'Juventus'], ['juventus turino', 'Juventus'], ['juventus torino', 'Juventus']]);
 // A short all-letters name that is the initials of the other's words: "PSG" / "Paris Saint-Germain". The provider's live feed
 // writes some clubs that way, and the two records of one match stayed apart (one with the live prices, one without).
 // Only when the long name has at least three words, so "AS Roma" / "ASR" style guesses never fire on short names.

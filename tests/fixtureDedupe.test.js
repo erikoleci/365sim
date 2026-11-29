@@ -310,3 +310,22 @@ describe('legal tags and spellings that kept two records of one match apart (Haj
     expect(sameTeam('VV Dongen', 'VV Gemert')).toBe(false);
   });
 });
+
+import { sameTeam as sameTeamCalcio } from '../server/fixtureDedupe.js';
+describe('Calcio suffix and Juventus display (28.11: Frosinone Calcio - Parma Calcio listed next to Frosinone - Parma)', () => {
+  it('"Parma Calcio" and "Parma" are one club, "Frosinone Calcio" and "Frosinone" too', () => {
+    expect(sameTeamCalcio('Parma Calcio', 'Parma')).toBe(true);
+    expect(sameTeamCalcio('Frosinone Calcio', 'Frosinone')).toBe(true);
+  });
+  it('different clubs stay different', () => {
+    expect(sameTeamCalcio('Parma Calcio', 'Palermo')).toBe(false);
+    expect(sameTeamCalcio('Frosinone Calcio', 'Parma Calcio')).toBe(false);
+  });
+  it('the player sees Juventus, Frosinone and Parma without the extra word', () => {
+    expect(displayClubName('Juventus Turin')).toBe('Juventus');
+    expect(displayClubName('Frosinone Calcio')).toBe('Frosinone');
+    expect(displayClubName('Parma Calcio')).toBe('Parma');
+    expect(displayClubName('Juventus')).toBe('Juventus');
+    expect(displayClubName('Napoli')).toBe('Napoli');
+  });
+});
