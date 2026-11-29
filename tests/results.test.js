@@ -37,4 +37,17 @@ describe('recentResults - the "Rezultate" section (finished, last 48 hours)', ()
     expect(groups.map((g) => g.league)).toEqual(['l365_england__premier_league', 'l365_spain__la_liga']);
     expect(groups[0].matches.map((x) => x.id)).toEqual(['b', 'c']);
   });
+  it('the same fixture under two ids (full list + live list) is listed once', () => {
+    const a = m('a', 3, { homeTeam: 'Arsenal FC', awayTeam: 'Manchester City' });
+    const b = m('b', 3, { homeTeam: 'Arsenal', awayTeam: 'Man City' });
+    const c = m('c', 4, { homeTeam: 'Sassuolo', awayTeam: 'Napoli' });
+    const d = m('d', 4, { homeTeam: 'Sassuolo', awayTeam: 'Napoli' });
+    const out = recentResults([a, b, c, d], '', NOW);
+    expect(out).toHaveLength(2);
+  });
+  it('a stale twin still marked UPCOMING does not hide or duplicate the finished one', () => {
+    const fin = m('f', 3, { homeTeam: 'Toulouse FC', awayTeam: 'Stade Rennais FC' });
+    const stale = m('s', 3, { homeTeam: 'Toulouse', awayTeam: 'Rennes', status: 'UPCOMING', score: undefined });
+    expect(recentResults([stale, fin], '', NOW)).toHaveLength(1);
+  });
 });
