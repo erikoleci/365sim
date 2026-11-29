@@ -123,13 +123,13 @@ export function providerScorers(text) {
   return out.sort((a, b) => a.seconds - b.seconds);
 }
 
-// Writes the provider's scorer names onto the GOAL rows that have none (same side, minute within 1'), never over a name that is
-// already there. Only the player column is touched.
+// Writes the provider's scorer names onto the GOAL rows (same side, minute within 1'); the provider is the primary source, so its
+// name replaces one another source wrote. Only the player column is touched.
 async function fillScorerNames(matchId, text, { db }) {
   const scorers = providerScorers(text);
   if (!scorers.length) return 0;
   const { rows: gr } = await db.query("SELECT id, team, minute, player FROM match_events WHERE match_id = $1 AND type = 'GOAL'", [matchId]);
-  const open = (gr || []).filter((r) => !r.player);
+  const open = gr || []; // the provider's name wins: it also replaces a name another source wrote first
   if (!open.length) return 0;
   const { rows: mr } = await db.query('SELECT home_team, away_team FROM matches_cache WHERE id = $1', [matchId]);
   const m = mr && mr[0];
@@ -147,7 +147,8 @@ async function fillScorerNames(matchId, text, { db }) {
     }
     if (best < 0) continue;
     open[best].__used = true;
-    await db.query('UPDATE match_events SET player = $2 WHERE id = $1 AND (player IS NULL OR player = \'\')', [open[best].id, sc.name]);
+    if (open[best].player === sc.name) continue; // already stored: no write
+    await db.query('UPDATE match_events SET player = $2 WHERE id = $1', [open[best].id, sc.name]);
     named++;
   }
   return named;

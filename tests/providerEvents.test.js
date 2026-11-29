@@ -98,7 +98,7 @@ describe('provider scorer names (type 40 entries)', () => {
   it('ignores a name entry whose goal is not in the list and junk names', () => {
     expect(providerScorers('40,1,1,40999,1,Nobody;1,1,1,111,1,10:00;40,1,1,40111,1,12:30;')).toEqual([]);
   });
-  it('names the goal rows without a player, never over an existing name, and only the player column', async () => {
+  it('names the goal rows, the provider replaces a name another source wrote, an identical name is not written again', async () => {
     __resetProviderEventsForTests();
     const updates = [];
     const db = { query: vi.fn(async (sql, p) => {
@@ -109,6 +109,6 @@ describe('provider scorer names (type 40 entries)', () => {
       return { rows: [] };
     }) };
     await ingestProviderEvents('x1', LIST, '88:00', { db, score: { home: 2, away: 2 } });
-    expect(updates).toEqual([[1, 'Eren Dinkci'], [3, 'Franck Honorat']]);
+    expect(updates).toEqual([[2, 'Kevin Diks'], [1, 'Eren Dinkci'], [3, 'Franck Honorat']]);
   });
 });

@@ -1,0 +1,47 @@
+// "Shenon Gol Lojtari" (the player scores at any time). Offered ONLY before kick-off and ONLY for the leagues listed in
+// PLAYER_SCORER_LEAGUES (exact league keys, comma separated; empty = never offered). Settled from the scorer names the provider's own
+// goal list gives; a bet that cannot be decided from them with certainty stays PENDING for the admin -- it is never settled on a guess.
+
+const norm = (s) => String(s ?? '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLowerCase().replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ı/g, 'i')
+  .replace(/\s+/g, ' ').trim();
+
+export const SCORER_MARKET_NAME = 'shenon gol lojtari';
+export const isScorerMarketName = (name) => norm(name) === SCORER_MARKET_NAME;
+
+const leagueSet = () => new Set(String(process.env.PLAYER_SCORER_LEAGUES || '').split(',').map((s) => s.trim()).filter(Boolean));
+// Pre-match only: once the match has started the market is closed (a goal already in would decide it).
+export function playerScorerOffered(row, now = Date.now()) {
+  if (!row || !row.league) return false;
+  if (!leagueSet().has(String(row.league))) return false;
+  const kickoff = Date.parse(row.start_time);
+  return Number.isFinite(kickoff) && kickoff > now;
+}
+
+// "Diks, Kevin" and "Kevin Diks" are the same player: compare the SET of words (order and punctuation ignored).
+export function nameTokens(s) {
+  return norm(s).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean).sort();
+}
+export function sameNameTokens(a, b) {
+  const x = nameTokens(a), y = nameTokens(b);
+  return x.length >= 2 && x.length === y.length && x.every((t, i) => t === y[i]);
+}
+const OWN_GOAL_RE = /\b(own goal|autogol|og)\b/i;
+const withoutOwnGoalTag = (s) => String(s || '').replace(/\(?\b(own goal|autogol|og)\b\)?/gi, ' ');
+
+// goals: [{ team, player, detail }] of the match, in any order. Returns 'WON' | 'LOST' | null (null = leave PENDING for the admin).
+//  WON  : a goal carries this player's name (a goal marked as an own goal never counts: the bet is left to the admin).
+//  LOST : the final score is known, EVERY goal of the match is logged with a name, and none of them is this player's
+//         (0-0: no goal, no scorer: LOST).
+export function decideScorerLeg(selectionName, goals, homeScore, awayScore) {
+  const total = Number(homeScore) + Number(awayScore);
+  if (!Number.isFinite(total)) return null;
+  const list = Array.isArray(goals) ? goals : [];
+  const hit = list.filter((g) => g && g.player && sameNameTokens(selectionName, withoutOwnGoalTag(g.player)));
+  if (hit.length) return hit.some((g) => OWN_GOAL_RE.test(String(g.player) + ' ' + String(g.detail || ''))) ? null : 'WON';
+  if (total === 0) return list.length === 0 ? 'LOST' : null;
+  if (list.length !== total) return null; // a goal is missing from the log: cannot say nobody else scored
+  if (list.some((g) => !g || !String(g.player || '').trim())) return null; // a goal without a name might be this player's
+  return 'LOST';
+}
