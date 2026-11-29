@@ -42,7 +42,8 @@ export function decideScorerLeg(selectionName, goals, homeScore, awayScore, { au
   const hit = list.filter((g) => g && g.player && sameNameTokens(selectionName, withoutOwnGoalTag(g.player)));
   // A goal with this player's name is NOT proof that he scored: the provider logs an own goal as a normal goal of the other team under the
   // own-goal scorer's name (Everton - Liverpool 29.11: Frimpong, a Liverpool player, appears as an Everton goal). Without a squad list
-  // a win is therefore only decided by the admin (PLAYER_SCORER_AUTO_WIN=1 turns the automatic win on, once team data exists).
+  // a win can be wrong for an own-goal scorer. The settlement turns the automatic win ON by default (owner's decision 29.11);
+  // PLAYER_SCORER_AUTO_WIN=0 leaves every win to the admin. A goal marked (a.g.) / own goal is always left to the admin.
   if (hit.length) return autoWin && !hit.some((g) => OWN_GOAL_RE.test(String(g.player) + ' ' + String(g.detail || ''))) ? 'WON' : null;
   if (total === 0) return list.length === 0 ? 'LOST' : null;
   if (list.length !== total) return null; // a goal is missing from the log: cannot say nobody else scored

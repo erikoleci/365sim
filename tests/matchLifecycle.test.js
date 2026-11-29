@@ -417,16 +417,37 @@ describe('"Shenon Gol Lojtari" bets are settled from the scorer names (and only 
   const scorer = (name) => ({ market_id: 'shenon_gol_lojtari_m9067', market_name: 'Shenon Gol Lojtari', selection_id: name, selection_name: name });
   const goal = (player, team = 'Alpha') => mocks.goalEvents.push({ match_id: 'l365-1', team, player, detail: '' });
 
-  it('loses the others once every goal is named; the player whose name is on a goal waits for the admin (an own goal looks the same)', async () => {
+  it('pays the scorer and loses the others once every goal is named (automatic win is on by default)', async () => {
     seedMatch(); // 2-1
     goal('Kevin Diks'); goal('Eren Dinkci'); goal('Franck Honorat', 'Beta');
     seedBet('yes', 'u1', 10, 3, scorer('Diks, Kevin'));
     seedBet('no', 'u2', 10, 3, scorer('Salah, Mohamed'));
     await settleMatch('l365-1', 2, 1);
-    expect(mocks.bets.get('yes').status).toBe('PENDING');
-    expect(mocks.users.get('u1').balance).toBe(0);
+    expect(mocks.bets.get('yes').status).toBe('WON');
+    expect(mocks.users.get('u1').balance).toBe(30);
     expect(mocks.bets.get('no').status).toBe('LOST');
     expect(mocks.users.get('u2').balance).toBe(0);
+  });
+
+  it('PLAYER_SCORER_AUTO_WIN=0: the win waits for the admin', async () => {
+    process.env.PLAYER_SCORER_AUTO_WIN = '0';
+    try {
+      seedMatch();
+      goal('Kevin Diks'); goal('Eren Dinkci'); goal('Franck Honorat', 'Beta');
+      seedBet('yes', 'u1', 10, 3, scorer('Diks, Kevin'));
+      await settleMatch('l365-1', 2, 1);
+      expect(mocks.bets.get('yes').status).toBe('PENDING');
+      expect(mocks.users.get('u1').balance).toBe(0);
+    } finally { delete process.env.PLAYER_SCORER_AUTO_WIN; }
+  });
+
+  it('an own goal marked (a.g.) is never paid automatically', async () => {
+    seedMatch();
+    goal('Kevin Diks (a.g.)', 'Beta'); goal('Eren Dinkci'); goal('Franck Honorat', 'Beta');
+    seedBet('og', 'u1', 10, 3, scorer('Diks, Kevin'));
+    await settleMatch('l365-1', 2, 1);
+    expect(mocks.bets.get('og').status).toBe('PENDING');
+    expect(mocks.users.get('u1').balance).toBe(0);
   });
 
   it('leaves the bet open (no loss, no payout, no refund) when a goal has no name', async () => {

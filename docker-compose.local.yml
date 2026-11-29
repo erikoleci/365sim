@@ -63,6 +63,10 @@ services:
       API_FOOTBALL_DAILY_MAX: ${API_FOOTBALL_DAILY_MAX:-90}
       # 1 = fitimi i userit i zbritet adminit që e ka (përgjigjet gjithsesi useri, admini mund të dalë negativ). 0 = si më parë.
       ADMIN_PAYS_WINS: ${ADMIN_PAYS_WINS:-0}
+      # "Shenon Gol Lojtari" (lojtari shënon): vetëm para ndeshjes dhe vetëm për këto liga (çelësat e saktë, me presje). Bosh = e mbyllur.
+      # Fitorja paguhet vetë (PLAYER_SCORER_AUTO_WIN=0 e lë çdo fitore për adminin). Autogoli i shënuar (a.g.) nuk paguhet kurrë vetë.
+      PLAYER_SCORER_LEAGUES: ${PLAYER_SCORER_LEAGUES:-l365_england__premier_league,l365_spain__laliga,l365_italy__serie_a,l365_germany__bundesliga,l365_france__ligue_1,l365_international__uefa_champions_league,l365_international__uefa_europa_league,l365_international__uefa_europa_conference_league,l365_international__uefa_nations_league}
+      PLAYER_SCORER_AUTO_WIN: ${PLAYER_SCORER_AUTO_WIN:-1}
       # Njoftim në telefon kur një lojtar shkruan te Support (ntfy.sh dhe/ose Telegram; bosh = pa njoftim)
       NTFY_TOPIC: ${NTFY_TOPIC:-}
       NTFY_SERVER: ${NTFY_SERVER:-}

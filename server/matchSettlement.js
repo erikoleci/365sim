@@ -1290,7 +1290,7 @@ export async function settleMatch(matchId, homeScore, awayScore, { force = false
       for (const leg of legs) {
         affectedBetIds.add(leg.bet_id);
         const outcome = isScorerMarketName(leg.market_name)
-          ? decideScorerLeg(leg.selection_name || leg.selection_id, goalScorers, homeScore, awayScore, { autoWin: process.env.PLAYER_SCORER_AUTO_WIN === '1' })
+          ? decideScorerLeg(leg.selection_name || leg.selection_id, goalScorers, homeScore, awayScore, { autoWin: process.env.PLAYER_SCORER_AUTO_WIN !== '0' })
           : determineLegOutcome(leg, {
           winner, totalGoals, bothScored, homeScore, awayScore, stats, goalOrder, goalMinutes, nextEvents, goalTimeline,
           htStats, aggregate,
