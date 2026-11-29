@@ -176,7 +176,7 @@ export function displayClubName(name) {
   return DISPLAY_NAME_ALIAS.get(base.toLowerCase()) || base.replace(/^(\S.*?\S)\s+Calcio$/i, '$1');
 }
 // The provider writes a few clubs with their city or a legal suffix; the player sees the short, usual name.
-const DISPLAY_NAME_ALIAS = new Map([['juventus turin', 'Juventus'], ['juventus turino', 'Juventus'], ['juventus torino', 'Juventus']]);
+const DISPLAY_NAME_ALIAS = new Map([['juventus turin', 'Juventus'], ['juventus turino', 'Juventus'], ['juventus torino', 'Juventus'], ['inter milan', 'Inter'], ['inter milano', 'Inter'], ['internazionale', 'Inter'], ['internazionale milano', 'Inter']]);
 // A short all-letters name that is the initials of the other's words: "PSG" / "Paris Saint-Germain". The provider's live feed
 // writes some clubs that way, and the two records of one match stayed apart (one with the live prices, one without).
 // Only when the long name has at least three words, so "AS Roma" / "ASR" style guesses never fire on short names.

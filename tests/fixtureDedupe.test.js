@@ -326,6 +326,9 @@ describe('Calcio suffix and Juventus display (28.11: Frosinone Calcio - Parma Ca
     expect(displayClubName('Frosinone Calcio')).toBe('Frosinone');
     expect(displayClubName('Parma Calcio')).toBe('Parma');
     expect(displayClubName('Juventus')).toBe('Juventus');
+    expect(displayClubName('Inter Milan')).toBe('Inter');
+    expect(displayClubName('Internazionale')).toBe('Inter');
+    expect(displayClubName('AC Milan')).toBe('AC Milan');
     expect(displayClubName('Napoli')).toBe('Napoli');
   });
 });
