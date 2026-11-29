@@ -98,6 +98,61 @@ async function reconcileGoals(matchId, text, score, goalRows, { db, now, nowSec 
   return added;
 }
 
+// The list also carries the scorer's name: a type 40 entry whose id is "40" + the id of the type 1 goal it belongs to, with the
+// player in the last field (seen 2026-11-28: "1,2,3,329826358,3,46:00;40,2,3,40329826358,3,Franck Honorat"). Goals without such an
+// entry (small leagues, youth matches) simply have no name.
+export function providerScorers(text) {
+  const goals = new Map();
+  const names = new Map();
+  for (const part of String(text || '').split(';')) {
+    const f = part.split(',');
+    if (f.length < 6) continue;
+    const type = Number(f[0]);
+    const id = String(f[3]).trim();
+    if (type === 1) {
+      const m = /^(\d{1,3}):(\d{2})$/.exec(String(f[5]).trim());
+      const side = Number(f[1]);
+      if (m && (side === 1 || side === 2) && id) goals.set(id, { side: side === 1 ? 'home' : 'away', seconds: Number(m[1]) * 60 + Number(m[2]) });
+    } else if (type === 40 && id.startsWith('40')) {
+      const name = f.slice(5).join(',').trim();
+      if (name && name.length <= 60 && !/^\d{1,3}:\d{2}$/.test(name)) names.set(id.slice(2), name);
+    }
+  }
+  const out = [];
+  for (const [id, g] of goals) { const name = names.get(id); if (name) out.push({ side: g.side, minute: Math.floor(g.seconds / 60), seconds: g.seconds, name }); }
+  return out.sort((a, b) => a.seconds - b.seconds);
+}
+
+// Writes the provider's scorer names onto the GOAL rows that have none (same side, minute within 1'), never over a name that is
+// already there. Only the player column is touched.
+async function fillScorerNames(matchId, text, { db }) {
+  const scorers = providerScorers(text);
+  if (!scorers.length) return 0;
+  const { rows: gr } = await db.query("SELECT id, team, minute, player FROM match_events WHERE match_id = $1 AND type = 'GOAL'", [matchId]);
+  const open = (gr || []).filter((r) => !r.player);
+  if (!open.length) return 0;
+  const { rows: mr } = await db.query('SELECT home_team, away_team FROM matches_cache WHERE id = $1', [matchId]);
+  const m = mr && mr[0];
+  if (!m) return 0;
+  const sideOf = (t) => (t === 'home' || t === m.home_team ? 'home' : t === 'away' || t === m.away_team ? 'away'
+    : sameTeam(t, m.home_team) ? 'home' : sameTeam(t, m.away_team) ? 'away' : null);
+  let named = 0;
+  for (const sc of scorers) {
+    let best = -1;
+    for (let i = 0; i < open.length; i++) {
+      const r = open[i];
+      if (r.__used || sideOf(r.team) !== sc.side) continue;
+      const d = Math.abs(Number(r.minute) - sc.minute);
+      if (d <= 1 && (best < 0 || d < Math.abs(Number(open[best].minute) - sc.minute))) best = i;
+    }
+    if (best < 0) continue;
+    open[best].__used = true;
+    await db.query('UPDATE match_events SET player = $2 WHERE id = $1 AND (player IS NULL OR player = \'\')', [open[best].id, sc.name]);
+    named++;
+  }
+  return named;
+}
+
 const clockSeconds = (clock) => {
   const m = /^(\d{1,3}):(\d{2})$/.exec(String(clock || '').trim());
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
@@ -133,6 +188,7 @@ export async function ingestProviderEvents(matchId, resultList, currentClock, { 
     const { rows: have } = await db.query("SELECT type, team, detail, minute FROM match_events WHERE match_id = $1 AND type IN ('CORNER','YELLOW_CARD','GOAL')", [matchId]);
     const known = new Set((have || []).filter((h) => h.type !== 'GOAL').map((h) => h.type + ':' + h.team + ':' + h.detail));
     if (hasGoals) added += await reconcileGoals(matchId, text, score, (have || []).filter((h) => h.type === 'GOAL'), { db, now, nowSec });
+    if (hasGoals && /(^|;)40,/.test(text)) await fillScorerNames(matchId, text, { db }).catch(() => 0);
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       if (known.has(r.type + ':' + r.team + ':' + r.detail)) continue;
