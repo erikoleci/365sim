@@ -1,3 +1,4 @@
+import { isProviderDropped } from '../providerDropped.js';
 import { findProviderLabels } from '../providerLabels.js';
 import { buildDayAudit } from '../dayAudit.js';
 import { correctBatch } from '../resultCorrection.js';
@@ -1247,7 +1248,7 @@ router.get('/pending-legs', async (req, res) => {
   const cutoff = new Date(Date.now() - 4 * 3600 * 1000).toISOString();
   const { rows } = await pool.query(
     `SELECT bs.match_id, bs.match_home, bs.match_away, bs.market_name, bs.selection_name,
-            COUNT(*)::int AS legs, COUNT(DISTINCT bs.bet_id)::int AS bets, MAX(m.start_time) AS start_time, MAX(m.status) AS match_status,
+            COUNT(*)::int AS legs, COUNT(DISTINCT bs.bet_id)::int AS bets, MAX(m.start_time) AS start_time, MAX(m.status) AS match_status, MAX(m.fetched_at) AS fetched_at,
             MAX(m.result_home) AS result_home, MAX(m.result_away) AS result_away,
             -- who placed each ticket and when, so the owner can tell the tickets apart
             json_agg(json_build_object('betId', b.id, 'ticketNo', b.ticket_no, 'createdAt', b.created_at, 'stake', b.stake, 'currency', COALESCE(b.currency, 'ALL'),
@@ -1257,6 +1258,8 @@ router.get('/pending-legs', async (req, res) => {
       WHERE bs.status = 'PENDING' AND (m.status = 'FINISHED' OR m.start_time < $1)
       GROUP BY bs.match_id, bs.match_home, bs.match_away, bs.market_name, bs.selection_name
       ORDER BY MAX(m.start_time) DESC, bs.market_name LIMIT 500`, [cutoff]);
+  const nowMs = Date.now();
+  for (const r of rows) r.provider_dropped = isProviderDropped(r, nowMs);
   res.json({ legs: rows });
 });
 

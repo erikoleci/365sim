@@ -63,6 +63,11 @@ const PendingLegsPanel: React.FC<{ canReopen?: boolean }> = ({ canReopen = false
             <div className="text-sm text-white font-bold">{r.match_home} - {r.match_away}
               {r.result_home != null && <span className="text-brand-textMuted font-normal"> ({r.result_home}:{r.result_away})</span>}
             </div>
+            {r.provider_dropped && (
+              <div className="mt-1 text-xs rounded bg-yellow-900/40 border border-yellow-600 text-yellow-300 px-2 py-1">
+                Ofruesi e ka hequr ndeshjen para nisjes: mundësisht e shtyrë. Prit datën e re ose kontrollo, mos e rimburso pa e konfirmuar.
+              </div>
+            )}
             <div className="text-sm text-brand-text mt-1">{r.market_name}: <b>{r.selection_name}</b></div>
             <div className="text-xs text-brand-textMuted">{r.legs} bileta · {r.bets} fletë</div>
             {r.tickets && r.tickets.length > 0 && (
