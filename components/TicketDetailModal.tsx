@@ -63,7 +63,7 @@ export interface TicketView {
   potentialReturn: number;
   currency?: 'ALL' | 'EUR';
   user?: string;
-  legs: { matchStartTime?: string; matchId?: string; matchHome: string; matchAway: string; marketName: string; selectionName: string; odds: number; status: string; placedState?: { minute: number | null; h: number | null; a: number | null } }[];
+  legs: { matchStartTime?: string; matchFinal?: { home: number; away: number }; matchId?: string; matchHome: string; matchAway: string; marketName: string; selectionName: string; odds: number; status: string; placedState?: { minute: number | null; h: number | null; a: number | null } }[];
 }
 
 const legStyle = (s: string) => (s === 'WON' || s === 'HALF_WON' ? 'text-brand-accent' : s === 'LOST' || s === 'HALF_LOST' ? 'text-red-400' : s === 'VOID' ? 'text-gray-400' : 'text-brand-yellow');
@@ -175,7 +175,7 @@ const TicketDetailModal: React.FC<{ ticket: TicketView | null; onClose: () => vo
               <div className="min-w-0 flex-1">
                 <div className="text-xs text-brand-textMuted flex flex-wrap items-center gap-x-2 gap-y-0.5">{leg.matchId ? (
                     <button type="button" onClick={() => setMatchOpen(leg.matchId!)} className="text-left underline decoration-dotted underline-offset-2 hover:text-white" title={t('Hap faqen e ndeshjes')}><MatchupLabel home={leg.matchHome} away={leg.matchAway} size="xs" /></button>
-                  ) : <MatchupLabel home={leg.matchHome} away={leg.matchAway} size="xs" />}<LegWhen placedState={leg.placedState} matchStartTime={leg.matchStartTime} matchId={leg.matchId} watch={(ticket.status === 'PENDING' && leg.status === 'PENDING') || isPlayingNow(leg.matchStartTime)} className="text-[11px]" /></div>
+                  ) : <MatchupLabel home={leg.matchHome} away={leg.matchAway} size="xs" />}<LegWhen placedState={leg.placedState} matchStartTime={leg.matchStartTime} matchFinal={leg.matchFinal} matchId={leg.matchId} watch={(ticket.status === 'PENDING' && leg.status === 'PENDING') || isPlayingNow(leg.matchStartTime)} className="text-[11px]" /></div>
                 <div className="text-xs text-brand-textMuted truncate">{leg.marketName}</div>
                 <div className="font-bold text-white">{leg.selectionName} <span className="text-brand-yellow font-normal tabular-nums">@{Number(leg.odds).toFixed(2)}</span></div>
                 {leg.matchId && <LegTimeline matchId={leg.matchId} home={leg.matchHome} away={leg.matchAway} live={ticket.status === 'PENDING'} />}

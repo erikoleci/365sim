@@ -138,6 +138,8 @@ export interface BetSelectionItem {
   placedState?: { minute: number | null; h: number | null; a: number | null; status?: string | null };
   // Kick-off time of the match (ISO string from matches_cache); shown on legs booked before the match started.
   matchStartTime?: string;
+  // Final result of the match once it is over (from matches_cache): the leg then reads "Ka mbaruar 0-0" without asking the server.
+  matchFinal?: { home: number; away: number };
   // True when this selection came from the Special Offers boost strip —
   // the server independently re-verifies eligibility before honoring it.
   boosted?: boolean;

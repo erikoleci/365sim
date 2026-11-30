@@ -349,6 +349,7 @@ function mapServerBet(b: any): Bet {
       status: s.status,
       placedState: s.placed_state ?? undefined,
       matchStartTime: s.match_start_time ?? undefined,
+      matchFinal: s.match_status === 'FINISHED' && s.match_result_home != null && s.match_result_away != null ? { home: Number(s.match_result_home), away: Number(s.match_result_away) } : undefined,
     })),
     matchDetails: b.selections?.[0] ? { homeTeam: b.selections[0].match_home, awayTeam: b.selections[0].match_away } : undefined,
   };

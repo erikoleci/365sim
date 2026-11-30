@@ -13,7 +13,7 @@ import { Match, MatchStatus } from '../types';
 // list) it falls back to the stored data and makes no requests.
 type Placed = { minute: number | null; h: number | null; a: number | null } | null | undefined;
 
-export const LegWhen: React.FC<{ placedState?: Placed; matchStartTime?: string | null; matchId?: string; watch?: boolean; className?: string }> = ({ placedState, matchStartTime, matchId, watch, className = '' }) => {
+export const LegWhen: React.FC<{ placedState?: Placed; matchStartTime?: string | null; matchFinal?: { home: number; away: number } | null; matchId?: string; watch?: boolean; className?: string }> = ({ placedState, matchStartTime, matchFinal, matchId, watch, className = '' }) => {
   const { t, locale } = useI18n();
   const [match, setMatch] = useState<Match | null>(null);
 
@@ -41,6 +41,9 @@ export const LegWhen: React.FC<{ placedState?: Placed; matchStartTime?: string |
   } else if (match && match.status === MatchStatus.FINISHED) {
     const fin = match.score ? `${match.score.home}-${match.score.away}` : score;
     status = <span className="tabular-nums text-brand-textMuted">{t('Ka Mbaruar')}{fin ? ` ${fin}` : ''}</span>;
+  } else if (!match && matchFinal) {
+    // Not asked from the server (an old, settled ticket): the final result comes with the ticket itself.
+    status = <span className="tabular-nums text-brand-textMuted">{t('Ka Mbaruar')} {matchFinal.home}-{matchFinal.away}</span>;
   } else {
     const ms = (match?.startTime || matchStartTime) ? new Date((match?.startTime || matchStartTime) as string).getTime() : NaN;
     if (Number.isFinite(ms)) {
