@@ -263,7 +263,7 @@ export function mapEventToMatch(row) {
     };
   });
   // Player markets / player options are not offered: the feed gives no player names to settle them.
-  const markets = hidePlayerOdds(allMarkets, row.home_team, row.away_team);
+  const markets = hidePlayerOdds(allMarkets, row.home_team, row.away_team, row);
 
   const status = normalizeStatus(row.start_time, row.status);
 

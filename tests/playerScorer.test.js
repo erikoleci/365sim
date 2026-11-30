@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { decideScorerLeg, sameNameTokens, isScorerMarketName, playerScorerOffered } from '../server/playerScorer.js';
-import { getBetBlockReason, describeMarket } from '../server/marketRules.js';
+import { getBetBlockReason, describeMarket, hidePlayerOdds } from '../server/marketRules.js';
 
 const g = (player, team = 'home', detail = '') => ({ team, player, detail });
 
@@ -71,4 +71,27 @@ describe('the market is offered only for the chosen leagues and only before kick
     expect(getBetBlockReason(row('l365_england__england_premier_league', '2026-11-29T15:00:00Z'), { id: 'x', name: 'Lojtari i Ndeshjes' }, 'Salah, Mohamed', now)).toBeTruthy();
   });
   it('the coverage report knows a rule exists for it', () => { expect(describeMarket('shenon_gol_lojtari_m9067', 'Shenon Gol Lojtari').autoSettles).toBe(true); });
+});
+
+describe('the board keeps "Shenon Gol Lojtari" where it is offered (30.11: it was hidden by hidePlayerOdds)', () => {
+  const prev = process.env.PLAYER_SCORER_LEAGUES;
+  afterEach(() => { if (prev === undefined) delete process.env.PLAYER_SCORER_LEAGUES; else process.env.PLAYER_SCORER_LEAGUES = prev; });
+  const markets = [
+    { name: 'Rezultat Final', options: [{ id: 'HOME', name: '1' }] },
+    { name: 'Shenon Gol Lojtari', options: [{ id: 'a', name: 'Salah, Mohamed' }] },
+    { name: 'Shënuesi i golit', options: [{ id: 'a', name: 'Mbappe' }] },
+  ];
+  const row = (league, start) => ({ league, start_time: start });
+  const future = new Date(Date.now() + 36e5).toISOString();
+  it('listed league, before kick-off: kept; the other player market stays hidden', () => {
+    process.env.PLAYER_SCORER_LEAGUES = 'l365_england__premier_league';
+    expect(hidePlayerOdds(markets, 'A', 'B', row('l365_england__premier_league', future)).map((m) => m.name)).toEqual(['Rezultat Final', 'Shenon Gol Lojtari']);
+  });
+  it('other league, started match, or no row: hidden as before', () => {
+    process.env.PLAYER_SCORER_LEAGUES = 'l365_england__premier_league';
+    const past = new Date(Date.now() - 36e5).toISOString();
+    expect(hidePlayerOdds(markets, 'A', 'B', row('l365_spain__laliga', future)).map((m) => m.name)).toEqual(['Rezultat Final']);
+    expect(hidePlayerOdds(markets, 'A', 'B', row('l365_england__premier_league', past)).map((m) => m.name)).toEqual(['Rezultat Final']);
+    expect(hidePlayerOdds(markets, 'A', 'B').map((m) => m.name)).toEqual(['Rezultat Final']);
+  });
 });

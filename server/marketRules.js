@@ -264,9 +264,11 @@ export function isPlayerOption(marketName, option, home, away) {
   return true;
 }
 // Removes player markets and player options from a market list (what the board offers).
-export function hidePlayerOdds(markets, home, away) {
+export function hidePlayerOdds(markets, home, away, row = null) {
   const out = [];
   for (const m of markets || []) {
+    // "Shenon Gol Lojtari" stays on the board where it is offered (pre-match, leagues of PLAYER_SCORER_LEAGUES).
+    if (isScorerMarketName(m.name) && row && playerScorerOffered(row)) { if ((m.options || []).length) out.push(m); continue; }
     if (isPlayerMarketName(m.name) || isHiddenMarketName(m.name)) continue;
     if (hasOnlyOptionRule(m.name)) {
       const options = (m.options || []).filter((o) => !isUnofferedNoBetOption(m.name, o));
