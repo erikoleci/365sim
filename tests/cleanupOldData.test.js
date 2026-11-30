@@ -45,4 +45,11 @@ describe('cleanupOldData', function () {
     expect(matchesCacheDelete).not.toMatch(/\bupdated_at\b/);
     expect(matchesCacheDelete).toMatch(/\bsettled_at\b/);
   });
+  it('the 30-day stale-match sweep never removes a match a PENDING ticket leg still waits on (postponed match)', async function () {
+    const { cleanupOldData } = await import('../server/db.js');
+    await cleanupOldData();
+    const stale = queries.find((q) => q.includes('DELETE FROM matches_cache') && q.includes("l365-%"));
+    expect(stale).toBeDefined();
+    expect(stale).toMatch(/NOT EXISTS\s*\(SELECT 1 FROM bet_selections bs WHERE bs\.match_id = matches_cache\.id AND bs\.status = 'PENDING'\)/);
+  });
 });

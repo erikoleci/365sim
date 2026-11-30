@@ -702,7 +702,9 @@ export async function cleanupOldData() {
     results.matches_cache_stale = (await pool.query(
       `DELETE FROM matches_cache
        WHERE id LIKE 'l365-%'
-         AND start_time_tz(start_time) < NOW() - ($1 || ' days')::interval`,
+         AND start_time_tz(start_time) < NOW() - ($1 || ' days')::interval
+         -- a match a ticket leg is still waiting on (postponed for weeks) is never removed: the owner decides that ticket
+         AND NOT EXISTS (SELECT 1 FROM bet_selections bs WHERE bs.match_id = matches_cache.id AND bs.status = 'PENDING')`,
       [String(STALE_MATCH_DAYS)]
     )).rowCount;
 
