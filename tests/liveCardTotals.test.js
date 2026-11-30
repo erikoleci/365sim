@@ -88,6 +88,40 @@ describe('readLiveCards', () => {
   });
 });
 
+describe('readLiveCards: card counter from the logged card events when the statistics feed gives none', () => {
+  // live_statistics has no row; the socket logged the cards (Fulham - Bournemouth 29.11: yellow 80\', then the second yellow as a red)
+  const mock = ({ stamp, events, stats = [] }) => ({
+    query: async (sql) => {
+      if (/FROM live_statistics/.test(sql)) return { rows: stats };
+      if (/FROM matches_cache/.test(sql)) return { rows: stamp == null ? [] : [{ live_minute_updated_at: stamp }] };
+      if (/FROM match_events/.test(sql)) return { rows: events };
+      return { rows: [] };
+    },
+  });
+  const ev = [{ type: 'YELLOW_CARD', team: 'away', n: '4' }, { type: 'YELLOW_CARD', team: 'home', n: '2' }, { type: 'RED_CARD', team: 'away', n: '1' }];
+  it('counts yellow + red per team while the match clock is fresh', async () => {
+    expect(await readLiveCards(mock({ stamp: NOW - 5000, events: ev }), 'm', NOW)).toMatchObject({ home: 2, away: 5, fresh: true, yellowHome: 2, yellowAway: 4, redHome: 0, redAway: 1 });
+  });
+  it('is not used when the clock is stale (the socket may be dead) or unknown', async () => {
+    expect(await readLiveCards(mock({ stamp: NOW - 120000, events: ev }), 'm', NOW)).toBeNull();
+    expect(await readLiveCards(mock({ stamp: null, events: ev }), 'm', NOW)).toBeNull();
+  });
+  it('an empty log proves nothing about 0 cards', async () => {
+    expect(await readLiveCards(mock({ stamp: NOW - 1000, events: [] }), 'm', NOW)).toBeNull();
+  });
+  it('a card logged under a team name (another source) makes the count untrustworthy', async () => {
+    expect(await readLiveCards(mock({ stamp: NOW - 1000, events: [{ type: 'YELLOW_CARD', team: 'Fulham', n: '1' }] }), 'm', NOW)).toBeNull();
+  });
+  it('the statistics counter still wins while it is fresh', async () => {
+    const stats = [{ cards_home: 9, cards_away: 9, updated_at: NOW - 1000 }];
+    expect(await readLiveCards(mock({ stamp: NOW - 1000, events: ev, stats }), 'm', NOW)).toMatchObject({ home: 9, away: 9, fresh: true });
+  });
+  it('a stale statistics row is replaced by the event count', async () => {
+    const stats = [{ cards_home: 1, cards_away: 1, updated_at: NOW - 300000 }];
+    expect(await readLiveCards(mock({ stamp: NOW - 1000, events: ev, stats }), 'm', NOW)).toMatchObject({ home: 2, away: 5, fresh: true });
+  });
+});
+
 describe('Handikap Aziatik is open in play like the plain handicap', () => {
   const asian = (name, selection = '1 -0.5') => getBetBlockReason(row(), { id: 'l365-1-ah', name }, S(selection), NOW);
   it('is classified as a handicap (full time and per half)', () => {

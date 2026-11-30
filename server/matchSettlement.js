@@ -511,6 +511,7 @@ export async function readLiveCorners(client, matchId, now = Date.now(), maxAgeM
 // Live card counters (yellow + red per team, as the feed counts them) for the in-play card totals markets:
 // { home, away, fresh }. Same freshness rule as readLiveCorners.
 export async function readLiveCards(client, matchId, now = Date.now(), maxAgeMs = 60000) {
+  let fromDb = null;
   try {
     let r;
     try { // yellow / red columns are newer than cards_*: an old database only has the totals
@@ -518,14 +519,42 @@ export async function readLiveCards(client, matchId, now = Date.now(), maxAgeMs 
     } catch {
       ({ rows: [r] } = await client.query('SELECT cards_home, cards_away, updated_at FROM live_statistics WHERE match_id = $1', [matchId]));
     }
-    if (!r) return null;
-    const home = numOrNaN(r.cards_home); const away = numOrNaN(r.cards_away);
-    if (!Number.isFinite(home) || !Number.isFinite(away)) return null;
-    const at = Number(r.updated_at);
+    if (r) {
+      const home = numOrNaN(r.cards_home); const away = numOrNaN(r.cards_away);
+      if (Number.isFinite(home) && Number.isFinite(away)) {
+        const at = Number(r.updated_at);
+        fromDb = {
+          home, away, fresh: Number.isFinite(at) && now - at <= maxAgeMs,
+          // split by colour (NaN when the feed never delivered it: a missing value never counts as 0)
+          yellowHome: numOrNaN(r.yellow_home), yellowAway: numOrNaN(r.yellow_away), redHome: numOrNaN(r.red_home), redAway: numOrNaN(r.red_away),
+        };
+      }
+    }
+  } catch { fromDb = null; }
+  if (fromDb && fromDb.fresh) return fromDb;
+  return (await cardsFromEvents(client, matchId, now, maxAgeMs)) || fromDb;
+}
+// The statistics feed does not deliver for every match (no live_statistics row at all), yet the game-details socket still logs each
+// YELLOW_CARD / RED_CARD as an event (a second yellow arrives as a RED_CARD after its YELLOW_CARD: Fulham - Bournemouth 29.11, Kluivert
+// 80' yellow, 96' red). Count those events while the match clock was touched within maxAgeMs (the socket is alive), and only once at
+// least one card is logged: an empty log proves nothing about "0 cards", like the corner list. Rows written with a team name instead of
+// home / away (another source) make the count untrustworthy, so none is returned.
+export async function cardsFromEvents(client, matchId, now = Date.now(), maxAgeMs = 60000) {
+  try {
+    const { rows: mr } = await client.query('SELECT live_minute_updated_at FROM matches_cache WHERE id = $1', [matchId]);
+    const stamp = Number(mr && mr[0] && mr[0].live_minute_updated_at);
+    if (!Number.isFinite(stamp) || stamp <= 0 || now - stamp > maxAgeMs) return null;
+    const { rows } = await client.query(
+      `SELECT type, team, count(*) AS n FROM match_events WHERE match_id = $1 AND type IN ('YELLOW_CARD','RED_CARD') GROUP BY type, team`, [matchId]);
+    if (!rows || !rows.length) return null;
+    const c = { YELLOW_CARD: { home: 0, away: 0 }, RED_CARD: { home: 0, away: 0 } };
+    for (const row of rows) {
+      if (row.team !== 'home' && row.team !== 'away') return null;
+      c[row.type][row.team] += Number(row.n);
+    }
     return {
-      home, away, fresh: Number.isFinite(at) && now - at <= maxAgeMs,
-      // split by colour (NaN when the feed never delivered it: a missing value never counts as 0)
-      yellowHome: numOrNaN(r.yellow_home), yellowAway: numOrNaN(r.yellow_away), redHome: numOrNaN(r.red_home), redAway: numOrNaN(r.red_away),
+      home: c.YELLOW_CARD.home + c.RED_CARD.home, away: c.YELLOW_CARD.away + c.RED_CARD.away, fresh: true,
+      yellowHome: c.YELLOW_CARD.home, yellowAway: c.YELLOW_CARD.away, redHome: c.RED_CARD.home, redAway: c.RED_CARD.away,
     };
   } catch { return null; }
 }
