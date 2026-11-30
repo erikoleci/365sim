@@ -1,4 +1,5 @@
 import { getProviderCorners } from './providerCounters.js';
+import { isScorerMarketName, decideScorerLeg } from './playerScorer.js';
 import { sameTeam } from './fixtureDedupe.js';
 import pool from './db.js';
 import { sameFixture } from './fixtureDedupe.js';
@@ -1275,6 +1276,10 @@ export async function settleMatch(matchId, homeScore, awayScore, { force = false
       ? { htHome: Number(match.ht_home), htAway: Number(match.ht_away) }
       : await loadHalfTimeScore(client, match, homeScore, awayScore);
     const goalOrder = legs.some(legNeedsFirstScorer) ? await loadGoalOrder(client, match, homeScore, awayScore) : undefined;
+    // "Shenon Gol Lojtari" legs: the scorers' names of the logged goals (decideScorerLeg only says WON / LOST when they are certain).
+    const goalScorers = legs.some((l) => isScorerMarketName(l.market_name))
+      ? (await client.query(`SELECT team, player, detail FROM match_events WHERE match_id = $1 AND type = 'GOAL'`, [matchId])).rows
+      : undefined;
     const goalMinutes = legs.some(legNeedsGoalMinutes) ? await loadGoalMinutes(client, matchId, homeScore, awayScore) : undefined;
     const nextEvents = legs.some(legNeedsNextEvent) ? await loadNextEvents(client, match, homeScore, awayScore) : undefined;
     const goalTimeline = legs.some(legNeedsTimeline) ? await loadGoalTimeline(client, match, homeScore, awayScore) : undefined;
@@ -1284,7 +1289,9 @@ export async function settleMatch(matchId, homeScore, awayScore, { force = false
     try {
       for (const leg of legs) {
         affectedBetIds.add(leg.bet_id);
-        const outcome = determineLegOutcome(leg, {
+        const outcome = isScorerMarketName(leg.market_name)
+          ? decideScorerLeg(leg.selection_name || leg.selection_id, goalScorers, homeScore, awayScore, { autoWin: process.env.PLAYER_SCORER_AUTO_WIN !== '0' })
+          : determineLegOutcome(leg, {
           winner, totalGoals, bothScored, homeScore, awayScore, stats, goalOrder, goalMinutes, nextEvents, goalTimeline,
           htStats, aggregate,
           htHome: htScore ? htScore.htHome : undefined,

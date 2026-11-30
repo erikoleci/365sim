@@ -9,6 +9,7 @@ const mocks = vi.hoisted(function () {
   const bets = new Map();
   const legs = []; // bet_selections
   const users = new Map();
+  const goalEvents = []; // match_events rows of type GOAL
   const locks = new Map();
 
   function acquire(key) {
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(function () {
   }
 
   function reset() {
-    matches.clear(); bets.clear(); legs.length = 0; users.clear(); locks.clear();
+    matches.clear(); bets.clear(); legs.length = 0; users.clear(); locks.clear(); goalEvents.length = 0;
   }
 
   async function run(state, sql, params = []) {
@@ -82,6 +83,9 @@ const mocks = vi.hoisted(function () {
       users.get(params[1]).balance += Number(params[0]);
       return { rows: [] };
     }
+    if (s === "SELECT team, player, detail FROM match_events WHERE match_id = $1 AND type = 'GOAL'") {
+      return { rows: goalEvents.filter((e) => e.match_id === params[0]).map((e) => ({ team: e.team, player: e.player, detail: e.detail })) };
+    }
     throw new Error('unmocked query: ' + s);
   }
 
@@ -92,7 +96,7 @@ const mocks = vi.hoisted(function () {
       return { query: (sql, params) => run(state, sql, params), release: () => {} };
     },
   };
-  return { matches, bets, legs, users, reset, pool };
+  return { matches, bets, legs, users, goalEvents, reset, pool };
 });
 
 vi.mock('../server/db.js', () => ({ default: mocks.pool, pool: mocks.pool }));
@@ -405,5 +409,68 @@ describe('settleMatch is not re-run once a match has its result', () => {
     seedBet('win', 'u1', 100, 2, h2hHome);
     expect(await settleMatch('l365-1', 2, 1)).toBeNull();
     expect(mocks.bets.get('win').status).toBe('PENDING');
+  });
+});
+
+
+describe('"Shenon Gol Lojtari" bets are settled from the scorer names (and only when they are certain)', () => {
+  const scorer = (name) => ({ market_id: 'shenon_gol_lojtari_m9067', market_name: 'Shenon Gol Lojtari', selection_id: name, selection_name: name });
+  const goal = (player, team = 'Alpha') => mocks.goalEvents.push({ match_id: 'l365-1', team, player, detail: '' });
+
+  it('pays the scorer and loses the others once every goal is named (automatic win is on by default)', async () => {
+    seedMatch(); // 2-1
+    goal('Kevin Diks'); goal('Eren Dinkci'); goal('Franck Honorat', 'Beta');
+    seedBet('yes', 'u1', 10, 3, scorer('Diks, Kevin'));
+    seedBet('no', 'u2', 10, 3, scorer('Salah, Mohamed'));
+    await settleMatch('l365-1', 2, 1);
+    expect(mocks.bets.get('yes').status).toBe('WON');
+    expect(mocks.users.get('u1').balance).toBe(30);
+    expect(mocks.bets.get('no').status).toBe('LOST');
+    expect(mocks.users.get('u2').balance).toBe(0);
+  });
+
+  it('PLAYER_SCORER_AUTO_WIN=0: the win waits for the admin', async () => {
+    process.env.PLAYER_SCORER_AUTO_WIN = '0';
+    try {
+      seedMatch();
+      goal('Kevin Diks'); goal('Eren Dinkci'); goal('Franck Honorat', 'Beta');
+      seedBet('yes', 'u1', 10, 3, scorer('Diks, Kevin'));
+      await settleMatch('l365-1', 2, 1);
+      expect(mocks.bets.get('yes').status).toBe('PENDING');
+      expect(mocks.users.get('u1').balance).toBe(0);
+    } finally { delete process.env.PLAYER_SCORER_AUTO_WIN; }
+  });
+
+  it('an own goal marked (a.g.) is never paid automatically', async () => {
+    seedMatch();
+    goal('Kevin Diks (a.g.)', 'Beta'); goal('Eren Dinkci'); goal('Franck Honorat', 'Beta');
+    seedBet('og', 'u1', 10, 3, scorer('Diks, Kevin'));
+    await settleMatch('l365-1', 2, 1);
+    expect(mocks.bets.get('og').status).toBe('PENDING');
+    expect(mocks.users.get('u1').balance).toBe(0);
+  });
+
+  it('leaves the bet open (no loss, no payout, no refund) when a goal has no name', async () => {
+    seedMatch(); // 2-1, but only two goals are named
+    goal('Kevin Diks'); goal('');
+    goal('Franck Honorat', 'Beta');
+    seedBet('open', 'u1', 10, 3, scorer('Salah, Mohamed'));
+    await settleMatch('l365-1', 2, 1);
+    expect(mocks.bets.get('open').status).toBe('PENDING');
+    expect(mocks.legs.find((l) => l.bet_id === 'open').status).toBe('PENDING');
+    expect(mocks.users.get('u1').balance).toBe(0);
+  });
+
+  it('loses it on the next sweep once the missing name arrives and it is not his', async () => {
+    seedMatch();
+    goal('Kevin Diks'); goal('');
+    goal('Franck Honorat', 'Beta');
+    seedBet('late', 'u1', 10, 3, scorer('Salah, Mohamed'));
+    await settleMatch('l365-1', 2, 1);
+    expect(mocks.bets.get('late').status).toBe('PENDING');
+    mocks.goalEvents.find((e) => e.player === '').player = 'Eren Dinkci';
+    await settleMatch('l365-1', 2, 1, { force: true });
+    expect(mocks.bets.get('late').status).toBe('LOST');
+    expect(mocks.users.get('u1').balance).toBe(0);
   });
 });

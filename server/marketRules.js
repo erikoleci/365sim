@@ -19,6 +19,7 @@
 //
 // Names are matched on the provider's own wording (Albanian), normalised.
 
+import { isScorerMarketName, playerScorerOffered } from './playerScorer.js';
 import { isPenaltyLocked } from './penaltyLock.js';
 import { isGoalPaused } from './goalPause.js';
 import { matchExtraMarket, UNSETTLEABLE_NAME } from './extraMarkets.js';
@@ -193,7 +194,7 @@ export function describeMarket(marketId, marketName) {
     period: c.period || null,
     // A rule exists when the kind is settled by the generic code, or the name is one of the extra
     // markets (server/extraMarkets.js); names known to need data / a meaning we lack never count.
-    autoSettles: !UNSETTLEABLE_NAME.test(norm(marketName)) && (
+    autoSettles: isScorerMarketName(marketName) || !UNSETTLEABLE_NAME.test(norm(marketName)) && (
       (AUTO_SETTLES.has(c.kind) && !((c.kind === 'corners' || c.kind === 'cards') && STATS_UNDECIDABLE.test(stripP1P2(norm(marketName)))))
       || matchExtraMarket(norm(marketName)) || FIRST_GOAL_H1_NAMES.has(norm(marketName)) || FIRST_GOAL_NAMES.has(norm(marketName)) || LAST_GOAL_NAMES.has(norm(marketName)) || EVENT_ORDER_RE.test(norm(marketName))
       || Boolean(nextEventKind(marketName))
@@ -369,8 +370,10 @@ export function getBetBlockReason(row, market, selection, now = Date.now(), { al
   // Player markets / player options: never offered (no scorer names to settle them with).
   if (market && isHiddenMarketName(market.name)) return NO_RULE;
   if (market && isUnofferedNoBetOption(market.name, selection)) return NO_RULE;
-  if (market && isPlayerMarketName(market.name)) return NO_PLAYER_DATA;
-  if (market && isPlayerOption(market.name, selection, row.home_team, row.away_team)) return NO_PLAYER_DATA;
+  // "Shenon Gol Lojtari": offered before kick-off for the leagues named in PLAYER_SCORER_LEAGUES only (see playerScorer.js).
+  const scorerOffered = market && isScorerMarketName(market.name) && playerScorerOffered(row, now);
+  if (!scorerOffered && market && isPlayerMarketName(market.name)) return NO_PLAYER_DATA;
+  if (!scorerOffered && market && isPlayerOption(market.name, selection, row.home_team, row.away_team)) return NO_PLAYER_DATA;
 
   const kickoff = Date.parse(row.start_time);
   if (!Number.isFinite(kickoff) || kickoff > now) return null; // not in play yet
