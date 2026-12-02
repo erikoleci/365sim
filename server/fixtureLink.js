@@ -19,6 +19,11 @@ export function looseSameClub(a, b) {
 export const LINK_START_TOLERANCE_MS = 2 * 60000;
 // "england-amateur" (the provider's key for the lower / development leagues) is the same country as "england".
 const leagueCountry = (key) => { const m = /^l365_([a-z0-9-]+)__/.exec(String(key || '')); return m ? m[1].replace(/-amateur$/, '') : null; };
+// A youth / reserve / women's marker in a club name ("Barnsley U21", "Sheffield Wednesday Reserve", "Arsenal W"). Across two
+// DIFFERENT leagues a record that carries such a marker is never linked to one that carries none: the senior side and its U21
+// are different teams, even at the same minute, and a ticket must not move onto the wrong one.
+const QUALIFIER = /\b(u\s?\d{2}|women|womens|ladies|w|ii|iii|b|c|reserves?|youth|juniors?|jr)\b/;
+const hasQualifier = (x) => [x.home_team, x.away_team].some((n) => QUALIFIER.test(String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ')));
 // Same as looseSameClub but a 3-letter abbreviation counts too ("Sheff Wed" / "Sheffield Wednesday"). Only used where the
 // league country, the kick-off minute AND both clubs are required, so the shorter prefix cannot link two different fixtures.
 function looseSameClubShort(a, b) {
@@ -38,6 +43,7 @@ export function strictSameFixture(a, b) {
   // BOTH clubs matching is then required, so "Sporting CP" in another league of that country cannot be mistaken for it.
   const ca = leagueCountry(a.league);
   if (!ca || ca !== leagueCountry(b.league)) return false;
+  if (hasQualifier(a) !== hasQualifier(b)) return false;
   return (looseSameClubShort(a.home_team, b.home_team) && looseSameClubShort(a.away_team, b.away_team))
     || (looseSameClubShort(a.home_team, b.away_team) && looseSameClubShort(a.away_team, b.home_team));
 }

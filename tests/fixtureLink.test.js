@@ -100,6 +100,18 @@ describe('1.12: Sheffield Wednesday Reserve - Barnsley FC vs Sheff Wed U21 - Bar
     expect(strictSameFixture(pre, { ...live, home_team: 'Sheffield United U21' })).toBe(false);
     expect(strictSameFixture(pre, { ...live, league: 'l365_scotland__development_league' })).toBe(false);
   });
+  it('the SENIOR side is never linked to its U21 (different leagues, same minute): Barnsley - Wycombe vs Barnsley U21 - Wycombe U21', () => {
+    const senior = { id: 'a', league: 'l365_england__league_one', home_team: 'Barnsley', away_team: 'Wycombe Wanderers', start_time: '2026-12-01T19:45:00.000Z' };
+    const u21 = { id: 'b', league: 'l365_england-amateur__professional_development_league', home_team: 'Barnsley U21', away_team: 'Wycombe U21', start_time: '2026-12-01T19:45:00.000Z' };
+    expect(strictSameFixture(senior, u21)).toBe(false);
+    expect(strictSameFixture(u21, senior)).toBe(false);
+    // and women's / reserve sides likewise
+    expect(strictSameFixture(senior, { ...u21, home_team: 'Barnsley W', away_team: 'Wycombe Wanderers W' })).toBe(false);
+  });
+  it('two senior records of one fixture in two leagues of one country still link', () => {
+    const a = { id: 'a', league: 'l365_england__league_one', home_team: 'Barnsley FC', away_team: 'Wycombe Wanderers', start_time: '2026-12-01T19:45:00.000Z' };
+    expect(strictSameFixture(a, { ...a, id: 'b', league: 'l365_england-amateur__league_one_alt', home_team: 'Barnsley', away_team: 'Wycombe' })).toBe(true);
+  });
   it('one matching club is NOT enough across two different leagues', () => {
     expect(strictSameFixture(pre, { ...live, home_team: 'Leeds U21' })).toBe(false);
   });
