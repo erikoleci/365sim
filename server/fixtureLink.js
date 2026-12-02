@@ -17,7 +17,16 @@ export function looseSameClub(a, b) {
 // club that matches. The provider writes the other club differently ("Reserves" / "II"), but league + minute never
 // differ for the same fixture, so this does not depend on how the names are spelled.
 export const LINK_START_TOLERANCE_MS = 2 * 60000;
-const leagueCountry = (key) => { const m = /^l365_([a-z0-9-]+)__/.exec(String(key || '')); return m ? m[1] : null; };
+// "england-amateur" (the provider's key for the lower / development leagues) is the same country as "england".
+const leagueCountry = (key) => { const m = /^l365_([a-z0-9-]+)__/.exec(String(key || '')); return m ? m[1].replace(/-amateur$/, '') : null; };
+// Same as looseSameClub but a 3-letter abbreviation counts too ("Sheff Wed" / "Sheffield Wednesday"). Only used where the
+// league country, the kick-off minute AND both clubs are required, so the shorter prefix cannot link two different fixtures.
+function looseSameClubShort(a, b) {
+  const ka = clubKeyWords(a), kb = clubKeyWords(b);
+  if (!ka.length || !kb.length) return false;
+  const [s, l] = ka.length <= kb.length ? [ka, kb] : [kb, ka];
+  return s.every((t) => l.some((u) => u === t || (t.length >= 3 && u.length >= 3 && (u.startsWith(t) || t.startsWith(u)))));
+}
 export function strictSameFixture(a, b) {
   if (!a || !b || !a.league || !b.league) return false;
   const ta = Date.parse(a.start_time), tb = Date.parse(b.start_time);
@@ -29,6 +38,6 @@ export function strictSameFixture(a, b) {
   // BOTH clubs matching is then required, so "Sporting CP" in another league of that country cannot be mistaken for it.
   const ca = leagueCountry(a.league);
   if (!ca || ca !== leagueCountry(b.league)) return false;
-  return (looseSameClub(a.home_team, b.home_team) && looseSameClub(a.away_team, b.away_team))
-    || (looseSameClub(a.home_team, b.away_team) && looseSameClub(a.away_team, b.home_team));
+  return (looseSameClubShort(a.home_team, b.home_team) && looseSameClubShort(a.away_team, b.away_team))
+    || (looseSameClubShort(a.home_team, b.away_team) && looseSameClubShort(a.away_team, b.home_team));
 }

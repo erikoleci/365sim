@@ -85,3 +85,22 @@ describe('settlement twin (matchSettlement.pickLiveTwin)', () => {
     expect(pickSettleTwin(leg(), [other], T0 + 3 * 3600 * 1000)).toBe(null);
   });
 });
+
+describe('1.12: Sheffield Wednesday Reserve - Barnsley FC vs Sheff Wed U21 - Barnsley U21 (two leagues of one country, other club abbreviated)', () => {
+  const pre = { id: 'l365-5356046', league: 'l365_england-amateur__professional_development_league', home_team: 'Sheffield Wednesday Reserve', away_team: 'Barnsley FC', start_time: '2026-12-01T12:00:00.000Z' };
+  const live = { id: 'l365-5359132', league: 'l365_england__england_development_league_2', home_team: 'Sheff Wed U21', away_team: 'Barnsley U21', start_time: '2026-12-01T12:00:00.000Z' };
+  it('is the same fixture: same country (england-amateur = england), same minute, both clubs match', () => {
+    expect(strictSameFixture(pre, live)).toBe(true);
+    expect(strictSameFixture(live, pre)).toBe(true);
+  });
+  it('stays apart when the kick-off differs by more than 2 minutes', () => {
+    expect(strictSameFixture(pre, { ...live, start_time: '2026-12-01T12:10:00.000Z' })).toBe(false);
+  });
+  it('stays apart when the other club is a different club (Sheffield United), or another country', () => {
+    expect(strictSameFixture(pre, { ...live, home_team: 'Sheffield United U21' })).toBe(false);
+    expect(strictSameFixture(pre, { ...live, league: 'l365_scotland__development_league' })).toBe(false);
+  });
+  it('one matching club is NOT enough across two different leagues', () => {
+    expect(strictSameFixture(pre, { ...live, home_team: 'Leeds U21' })).toBe(false);
+  });
+});

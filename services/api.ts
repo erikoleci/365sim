@@ -525,7 +525,7 @@ export async function adminFetchAgentCredit(range?: { from?: number | null; to?:
 
 export interface AdminPendingLeg {
   match_id: string; match_home: string; match_away: string; market_name: string; selection_name: string;
-  legs: number; bets: number; start_time: string; match_status: string; provider_dropped?: boolean; result_home: number | null; result_away: number | null;
+  legs: number; bets: number; start_time: string; match_status: string; provider_dropped?: boolean; provider_hint?: 'dropped' | 'no_result' | null; result_home: number | null; result_away: number | null;
   tickets?: { betId: string; ticketNo: number | null; createdAt: number | string; stake: number | string; currency: string; odds: number | string; username: string; name: string; agent: string | null }[];
 }
 export async function adminFetchPendingLegs() {
