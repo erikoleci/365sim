@@ -38,10 +38,6 @@ function readStoredLang(): Lang {
 // display translated text must still use the hook so they re-render on change.
 let currentLang: Lang = readStoredLang();
 
-export function getLang(): Lang {
-  return currentLang;
-}
-
 export function getLocale(lang: Lang = currentLang): string {
   return LOCALES[lang];
 }

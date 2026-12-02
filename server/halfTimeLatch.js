@@ -59,7 +59,3 @@ export function maybeReleaseHalfTime(matchId, { action, restStatus, scoreMoved, 
   }
   return false;
 }
-
-export function forgetHalfTime(matchId) {
-  latched.delete(matchId);
-}

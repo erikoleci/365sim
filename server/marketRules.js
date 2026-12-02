@@ -214,16 +214,14 @@ export function settlementRuleRequired() {
 }
 
 // Markets with no verifiable live data (corners, cards, timing, players, combos...) are
-// ALWAYS closed in play (the one exception: next goal / corner / card by side, see nextEventKind). The old LIVE_BET_UNVERIFIED_MARKETS=allow switch is gone on purpose: a
-// forgotten environment variable must never reopen them (a ticket on such a market was accepted live).
-export function unverifiedMarketsAllowed() {
-  return false;
-}
+// ALWAYS closed in play (the one exception: next goal / corner / card by side, see nextEventKind). There is deliberately
+// no environment switch to reopen them: a forgotten variable must never do it (a ticket on such a market was accepted live).
 
 // ---- player markets -------------------------------------------------------------------------
-// The feed gives no scorer / player names in results, so a bet on a player can never be settled:
-// player markets are not offered at all (before kick-off or in play), and in "Goli i Parë / i Fundit"
-// only the side options (1 / 2 / a team / no goal) are kept; player-name options are dropped.
+// Player markets are NOT offered, with one exception: "Shenon Gol Lojtari" (anytime scorer), before kick-off, in the
+// leagues of PLAYER_SCORER_LEAGUES (see playerScorer.js). Everything else about players cannot be settled from the feed
+// (it carries scorer names only for some goals), so it is never offered, before kick-off or in play, and in
+// "Goli i Parë / i Fundit" only the side options (1 / 2 / a team / no goal) are kept; player-name options are dropped.
 const PLAYER_MARKET = /\b(lojtar\w*|shenues\w*|golashenues\w*|autor\w*|scorers?|goalscorers?|players?)\b/;
 export const isPlayerMarketName = (name) => PLAYER_MARKET.test(norm(name));
 // Markets the board never offers and the coverage report never lists (no way to settle them from our data).
