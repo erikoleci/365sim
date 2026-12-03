@@ -63,3 +63,15 @@ describe('decodeLiveAction 4-digit codes', () => {
     expect(decodeLiveAction('1999')).toBeNull();
   });
 });
+
+describe('VC 1333 (Juventus v Sassuolo 3.12: around a penalty, the board stayed open)', () => {
+  it('has a neutral label and its own kind: never "Penallti"', () => {
+    expect(decodeLiveAction('11333')).toMatchObject({ side: 'home', kind: 'review', label: 'Kontroll' });
+    expect(decodeLiveAction('21333')).toMatchObject({ side: 'away', kind: 'review' });
+    expect(decodeLiveAction('11333').kind).not.toBe('penalty'); // so no PENALTY event is ever logged from it
+  });
+  it('1008 / 1023 are unchanged', () => {
+    expect(decodeLiveAction('11008')).toMatchObject({ kind: 'penalty' });
+    expect(decodeLiveAction('11023')).toMatchObject({ kind: 'penalty' });
+  });
+});

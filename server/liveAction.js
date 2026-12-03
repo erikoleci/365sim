@@ -51,6 +51,11 @@ const ACTIONS = {
   // yellow card, 11008 -33s, then the goal 11003; missed one at 51': 11008 at 48:20, 11333 at 49:14, 11023 at 50:22, nothing else 11008 in
   // 25 minutes). So 1008 = penalty awarded, 1023 = the penalty itself (seen when it was MISSED: Ghana v Somalia and this one). Both pause betting.
   '1008': { kind: 'penalty', label: 'Penallti' },
+  // 1333 is seen only around penalties, and it is NOT known which step it is: Marseille v Levski 26.11 (11333 at 49:14, between the 11008 and
+  // the 11023 of the missed one) and Juventus v Sassuolo 3.12 (a VAR check, then a penalty and the goal at 42:16; 11333 was the ONLY unlabelled code in
+  // the 3 minutes before it, at -140 s, and no 1008 / 1023 came; the owner is not sure whether it is the VAR check or the penalty). So it carries a
+  // neutral label and its own kind: it pauses betting (see penaltyLock.js) but is never shown as "Penallti" and never logs a PENALTY event.
+  '1333': { kind: 'review', label: 'Kontroll' },
   '1024': { kind: 'throw_in', label: 'Rivënie anësore' },
   '1025': { kind: 'injury', label: 'Dëmtim' }, // player injured (owner-confirmed; seen VC="1025", FC Van v Gandzasar Kapan, T=3717)
   '1234': { kind: 'offside', label: 'Pozicion jashtë loje' },
