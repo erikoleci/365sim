@@ -161,6 +161,7 @@ export async function fetchLiveRows(gameId) {
         marketId: String(m.market_id),
         marketName: m.market || null,
         category: m.mainCategory ? decodeMarketName(m.mainCategory) : null,
+        specialValue: m.special_value,
       });
     }
   }
@@ -195,6 +196,16 @@ export function outcomeFromOption(marketKey, option, ev) {
   }
   return { name: o };
 }
+// "Lart/Poshtë Kartona" comes with the plain options "Lart" / "Poshte": the line itself (2.5, 3.5 ...) is in the row's
+// `special_value` (Juventus - Sassuolo 3.12: market 6605, special_value 2.5). Without it the option cannot be verified
+// in play and the whole card tab stayed closed. Only this market, only these two bare options: the name becomes
+// "Lart 2.5", the shape every other over/under option already has.
+export function withCardLine(marketName, option, specialValue) {
+  const o = String(option || '').trim();
+  if (!/karton/i.test(String(marketName || '')) || !/^(lart|poshte|mbi|nen)$/i.test(o)) return o;
+  const line = parseFloat(String(specialValue).replace(',', '.'));
+  return Number.isFinite(line) && line > 0 ? o + ' ' + line : o;
+}
 // Build a canonical event object (The Odds API shape) from parsed odds rows.
 export function buildEvent(gameId, homeTeam, awayTeam, commenceTime, rows) {
   const ev = {
@@ -223,7 +234,7 @@ export function buildEvent(gameId, homeTeam, awayTeam, commenceTime, rows) {
       if (opt !== '1' && opt !== 'X' && opt !== '2') key = slug(marketName) + '_m' + r.marketId;
     }
     if (!byKey.has(key)) byKey.set(key, { key: key, label: marketName, category: r.category || null, outcomes: [] });
-    const opt = outcomeFromOption(key, r.option, ev);
+    const opt = outcomeFromOption(key, withCardLine(marketName, r.option, r.specialValue), ev);
     byKey.get(key).outcomes.push({ name: opt.name, price: r.coef, point: opt.point, id: r.coefId });
   }
   ev.bookmakers[0].markets = Array.from(byKey.values()).map(function (m) {
