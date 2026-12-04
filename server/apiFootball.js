@@ -123,7 +123,6 @@ function spend(n = 1, now = Date.now()) {
   return true;
 }
 export const __resetBudgetForTests = () => { day = ''; used = 0; recent.length = 0; };
-export const budgetUsed = () => used;
 
 async function get(path, fetchImpl) {
   const res = await fetchImpl(BASE + path, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY }, signal: AbortSignal.timeout(Math.max(5000, Number(process.env.API_FOOTBALL_TIMEOUT_MS) || 30000)) });

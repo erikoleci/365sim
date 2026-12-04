@@ -19,7 +19,6 @@ let running = false;
 
 export const musicPref = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
 export const setMusicPref = (v: boolean) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* ignore */ } };
-export const musicRunning = () => running;
 
 function note(c: AudioContext, dest: AudioNode, freq: number, t: number, dur: number, type: OscillatorType, vol: number, attack: number) {
   const o = c.createOscillator(); const g = c.createGain();

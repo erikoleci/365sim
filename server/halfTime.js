@@ -50,7 +50,6 @@ export async function captureHalfTimeScore(matchId, home, away) {
 // Score at the end of regular time: the first reading while the match is in extra time. Extra time
 // has not added a goal yet at that moment, so this is the 90-minute score. First write wins.
 const rtCaptured = new Set();
-export function __resetRegularTimeCaptureForTests() { rtCaptured.clear(); }
 export async function captureRegularTimeScore(matchId, home, away) {
   if (!matchId || rtCaptured.has(matchId)) return;
   if (!Number.isInteger(home) || !Number.isInteger(away) || home < 0 || away < 0) return;

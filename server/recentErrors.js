@@ -20,7 +20,3 @@ export function recordRouteError(err, req) {
 export function getRecentErrors() {
   return items.slice();
 }
-
-export function __resetRecentErrorsForTests() {
-  items.length = 0;
-}
