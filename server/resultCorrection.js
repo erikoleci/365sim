@@ -10,7 +10,7 @@ import { pool } from './db.js';
 import { determineLegOutcome, recomputeBetStatus } from './matchSettlement.js';
 import { ticketOutcome } from './ticketOutcome.js';
 
-const ctxFor = (home, away, match) => ({
+export const ctxFor = (home, away, match) => ({
   winner: home > away ? 'HOME' : away > home ? 'AWAY' : 'DRAW', totalGoals: home + away, bothScored: home > 0 && away > 0, homeScore: home, awayScore: away,
   htHome: match.ht_home != null ? Number(match.ht_home) : undefined, htAway: match.ht_away != null ? Number(match.ht_away) : undefined,
 });
