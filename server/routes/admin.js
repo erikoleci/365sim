@@ -1120,10 +1120,10 @@ router.get('/bets/:id/why', async (req, res) => {
   });
 });
 
-// "Rregullo vet": checks the settled legs of one ticket against the final score of their matches and, in the same click, puts right the ones that
+// SUPER ADMIN ONLY (owner's decision 5.12). "Rregullo vet": checks the settled legs of one ticket against the final score of their matches and, in the same click, puts right the ones that
 // disagree (leg status + ticket status, one transaction, audit-logged). A ticket that is already WON (paid) is never touched here: the wrong legs
 // are listed and the owner decides ("Bëje humbëse" gives the winnings back through the ledger). Body { apply: false } = only look.
-router.post('/bets/:id/recheck', async (req, res) => {
+router.post('/bets/:id/recheck', requireSuperAdmin, async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM bets WHERE id = $1', [req.params.id]);
   const bet = rows[0];
   if (!bet) return res.status(404).json({ error: 'Bet not found' });
