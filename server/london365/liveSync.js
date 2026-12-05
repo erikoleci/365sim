@@ -9,6 +9,7 @@ import { isTrackedGame, hasKnownLiveMatches, retainLiveKnown, noteMatchStatus, f
 import { forgetLiveState } from '../london365GameDetails.js';
 import { unsubscribeGameDetails } from '../london365Socket.js';
 import { canSettleFromLiveScore, settleMatch, explainSettleBlock } from '../matchSettlement.js';
+import { minuteOf } from '../marketPeriods.js';
 import { LIVE_INTERVAL_MS, ENABLED, DETAIL_DELAY_MS, sleep, SPORTS_RAW } from './config.js';
 import { ensureMarketNamesLoaded, fetchLiveRows, parseOddString, usableLiveOdds, buildEvent, FULL_LIVE_MIN_MARKETS } from './markets.js';
 import { resolveSports, api } from './api.js';
@@ -70,7 +71,7 @@ async function endTwinVerdictFor(row) {
       `SELECT id, home_team, away_team, start_time, league, status, result_home, result_away FROM matches_cache
         WHERE id LIKE 'l365-%' AND id <> $1 AND (live_home_score IS NOT NULL OR live_minute IS NOT NULL OR result_home IS NOT NULL)
           AND start_time::timestamptz BETWEEN $2::timestamptz AND $3::timestamptz`,
-      [row.id, new Date(t - 5 * 60000).toISOString(), new Date(t + 5 * 60000).toISOString()]);
+      [row.id, new Date(t - 20 * 60000).toISOString(), new Date(t + 20 * 60000).toISOString()]);
     return endTwinVerdict(row, rows);
   } catch { return { action: 'wait' }; }
 }
@@ -110,6 +111,16 @@ export function isLateScoreChange(prev, score) {
   if (prev.live_home_score == null || prev.live_away_score == null) return false;
   return Number(score.home) !== Number(prev.live_home_score) || Number(score.away) !== Number(prev.live_away_score);
 }
+// A match that drops out of the feed with the clock at 88'-99' may still be in stoppage time (Frosinone - Inter: dropped at 89', the
+// 4-4 came at 90'+, the match was closed on 4-3 and its tickets decided on it). Keep it LIVE for this long after it first went missing;
+// the clock of the record is NOT used (it can be frozen), only how long the feed has been silent. 0 = off.
+const END_HOLD_MS = Math.max(0, Number(process.env.SETTLE_END_HOLD_MS ?? 4 * 60000));
+export function holdForStoppageTime({ liveMinute, missingSince, now = Date.now(), holdMs = END_HOLD_MS }) {
+  const m = minuteOf(liveMinute);
+  if (holdMs <= 0 || m == null || m < 85 || m >= 100) return false;
+  return Number.isFinite(missingSince) && now - missingSince < holdMs;
+}
+const missingSinceById = new Map();
 // Pure decision logic, exported for direct testing: should a match that's
 // marked LIVE in the DB but missing from the provider's current live list
 // be settled as finished right now?
@@ -436,6 +447,12 @@ export async function syncLondon365LiveOnce() {
       const overdue = isOverdueLive(row);
       if (liveIds.has(row.id) && !overdue) {
         missedLiveCycles.delete(row.id);
+        missingSinceById.delete(row.id);
+        continue;
+      }
+      if (!missingSinceById.has(row.id)) missingSinceById.set(row.id, Date.now());
+      if (!overdue && holdForStoppageTime({ liveMinute: row.live_minute, missingSince: missingSinceById.get(row.id) })) {
+        bump('endDetection.held_stoppage');
         continue;
       }
       const misses = (missedLiveCycles.get(row.id) || 0) + 1;
@@ -451,6 +468,7 @@ export async function syncLondon365LiveOnce() {
         continue;
       }
       missedLiveCycles.delete(row.id);
+      missingSinceById.delete(row.id);
       if (tv.action === 'twin') {
         await pool.query("UPDATE matches_cache SET live_status = 'ended', live_home_score = $2, live_away_score = $3 WHERE id = $1", [row.id, tv.home, tv.away]);
         pushMatchEnded(row.id, { homeScore: tv.home, awayScore: tv.away });

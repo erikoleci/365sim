@@ -9,7 +9,7 @@ const WINDOW_MS = 3 * 60 * 60 * 1000;
 // Same kick-off (a team never plays two matches at once) and ONE side is the same club is enough to call two records
 // the same fixture; this tolerates the providers writing the other club differently ("AD Pasto" / "Deportivo Pasto").
 const SAME_KICKOFF_MS = 20 * 60 * 1000;
-const sameKickoffFixture = (row, c, t) => {
+export const sameKickoffFixture = (row, c, t) => {
   if (Math.abs(Date.parse(c.start_time) - t) > SAME_KICKOFF_MS) return false;
   return sameTeam(row.home_team, c.home_team) || sameTeam(row.away_team, c.away_team)
     || sameTeam(row.home_team, c.away_team) || sameTeam(row.away_team, c.home_team);
@@ -119,7 +119,10 @@ export async function eventSourceIdFor(query, row, { ttlMs = TTL_MS } = {}) {
 //                              { action: 'wait' } a twin is still playing / has no final score: do NOT settle yet
 //                              { action: 'twin', home, away, twinId } the twin finished: settle on ITS score (sides aligned)
 export function endTwinVerdict(row, candidates) {
-  const twins = (candidates || []).filter((c) => c && c.id !== row.id && strictSameFixture(row, c));
+  // Same kick-off (within 20 min) and one club in common counts too: the in-play record of Frosinone - Inter kicked off 15 min
+  // away from the catalogue record with other team names, was not found, and the catalogue record closed at 4-1 (final 4-4).
+  const t = Date.parse(row.start_time);
+  const twins = (candidates || []).filter((c) => c && c.id !== row.id && (strictSameFixture(row, c) || sameKickoffFixture(row, c, t)));
   if (!twins.length) return { action: 'own' };
   const done = twins.filter((c) => c.status === 'FINISHED' && c.result_home != null && c.result_away != null);
   if (done.length !== 1 || twins.length !== done.length) return { action: 'wait' };
