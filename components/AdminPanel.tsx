@@ -7,6 +7,8 @@ import * as api from '../services/api';
 import { useI18n } from '../i18n';
 import TicketDetailModal, { TicketView } from './TicketDetailModal';
 import TicketWhy from './TicketWhy';
+import TicketRecheck from './TicketRecheck';
+import MatchScoreFix from './MatchScoreFix';
 import LegOverride from './LegOverride';
 import MatchupLabel from './MatchupLabel';
 
@@ -679,6 +681,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, o
         actions={onResolveBet && openTicket && ['PENDING', 'WON', 'LOST', 'VOID'].includes(openTicket.status) ? (
           <>
             {openTicket.status === 'PENDING' && <TicketWhy key={openTicket.id} betId={openTicket.id} />}
+            {viewerIsSuper && <TicketRecheck key={'rc' + openTicket.id + openTicket.status} betId={openTicket.id} />}
+            {viewerIsSuper && <MatchScoreFix key={'sf' + openTicket.id + openTicket.status} legs={openTicket.legs} />}
             {onResolveLeg && <LegOverride key={'lo' + openTicket.id + openTicket.status} betId={openTicket.id} onResolveLeg={onResolveLeg} />}
             {openTicket.status !== 'WON' && (
               <button onClick={() => { const id = openTicket.id; const st = openTicket.status; setOpenTicket(null); onResolveBet(id, 'WON', st); }} className="flex-1 px-3 py-2 rounded bg-green-900/40 text-green-300 hover:bg-green-800 hover:text-white text-xs font-bold uppercase">{t('Bëje fituese')}</button>

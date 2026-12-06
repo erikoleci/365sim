@@ -1979,6 +1979,14 @@ export function sureOutcome(leg, score, stats) {
 export const isLostForSure = (leg, score, stats) => sureOutcome(leg, score, stats) === 'LOST';
 
 
+// Goals of the match that the event log holds (every goal is logged once, see insertEventOnce). Errors count as "unknown" (-1): nothing settles.
+async function countLoggedGoals(client, matchId) {
+  try {
+    const { rows } = await client.query(`SELECT COUNT(*)::int AS n FROM match_events WHERE match_id = $1 AND type = 'GOAL'`, [matchId]);
+    return rows && rows[0] ? Number(rows[0].n) : -1;
+  } catch { return -1; }
+}
+
 export async function settleLostLiveLegs({ now = Date.now() } = {}) {
   if (!EARLY_LOSS_ENABLED()) return { settledLegs: 0, recomputedBets: 0, disabled: true };
   const client = await pool.connect();
@@ -1998,6 +2006,7 @@ export async function settleLostLiveLegs({ now = Date.now() } = {}) {
       return true;
     });
     const statsByMatch = new Map();
+    const goalsLogged = new Map();
     const lostNow = [];
     const stillLost = new Set();
     for (const leg of legs) {
@@ -2015,7 +2024,16 @@ export async function settleLostLiveLegs({ now = Date.now() } = {}) {
       const seen = earlyLossSeen.get(leg.id);
       // the position must stay the same for the whole confirmation window (a changed score restarts it)
       if (!seen || seen.key !== key) { earlyLossSeen.set(leg.id, { since: now, key }); continue; }
-      if (now - seen.since >= (sure === 'LOST' ? EARLY_LOSS_CONFIRM_MS() : EARLY_WIN_CONFIRM_MS())) lostNow.push({ ...leg, sure });
+      if (now - seen.since >= (sure === 'LOST' ? EARLY_LOSS_CONFIRM_MS() : EARLY_WIN_CONFIRM_MS())) {
+        // A WIN is paid money, and the live score alone can be wrong for a minute or more (Bournemouth - Hull 5.12: the feed showed 1-2 while
+        // only Hull had scored; "Gol/JoGol Po" was closed WON and the final 0-2 could not undo it). So an early WIN also needs the logged
+        // goals of the match to add up to that score; otherwise it waits (it is still settled at full time).
+        if (sure === 'WON' && !STATS_MARKET.test(norm(leg.market_name))) {
+          if (!goalsLogged.has(leg.match_id)) goalsLogged.set(leg.match_id, await countLoggedGoals(client, leg.match_id));
+          if (goalsLogged.get(leg.match_id) !== score.h + score.a) continue;
+        }
+        lostNow.push({ ...leg, sure });
+      }
     }
     for (const id of Array.from(earlyLossSeen.keys())) if (!stillLost.has(id)) earlyLossSeen.delete(id);
     if (!lostNow.length) return { settledLegs: 0, recomputedBets: 0 };

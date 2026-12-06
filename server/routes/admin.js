@@ -1,7 +1,8 @@
 import { isProviderDropped, providerHint } from '../providerDropped.js';
 import { findProviderLabels } from '../providerLabels.js';
 import { buildDayAudit } from '../dayAudit.js';
-import { correctBatch } from '../resultCorrection.js';
+import { correctBatch, planTickets } from '../resultCorrection.js';
+import { auditLegs } from '../legAudit.js';
 import { getVcSamples, getVcHistory } from '../vcSampler.js';
 import express from 'express';
 import bcrypt from 'bcryptjs';
@@ -1117,6 +1118,40 @@ router.get('/bets/:id/why', async (req, res) => {
       return refineOpenLeg(describeOpenLeg({ leg: l, match, now, blockReason: match && match.status === 'FINISHED' && match.result_home == null ? explainSettleBlock(match, now) : '' }), { leg: l, match, decide: wouldSettleNow });
     }),
   });
+});
+
+// SUPER ADMIN ONLY (owner's decision 5.12). "Rregullo vet": checks the settled legs of one ticket against the final score of their matches and, in the same click, puts right the ones that
+// disagree (leg status + ticket status, one transaction, audit-logged). A ticket that is already WON (paid) is never touched here: the wrong legs
+// are listed and the owner decides ("Bëje humbëse" gives the winnings back through the ledger). Body { apply: false } = only look.
+router.post('/bets/:id/recheck', requireSuperAdmin, async (req, res) => {
+  const { rows } = await pool.query('SELECT * FROM bets WHERE id = $1', [req.params.id]);
+  const bet = rows[0];
+  if (!bet) return res.status(404).json({ error: 'Bet not found' });
+  const { rows: ownerRows } = await pool.query('SELECT admin_id FROM users WHERE id = $1', [bet.user_id]);
+  if (!ownsRow(req.user, ownerRows[0])) return res.status(404).json({ error: 'Bet not found' });
+  if (bet.status === 'CANCELLED') return res.json({ applied: false, mismatches: [], reason: 'cancelled' });
+  const { rows: legs } = await pool.query('SELECT * FROM bet_selections WHERE bet_id = $1 ORDER BY id', [bet.id]);
+  const ids = [...new Set(legs.map((l) => l.match_id))];
+  const { rows: matches } = ids.length ? await pool.query('SELECT * FROM matches_cache WHERE id = ANY($1::text[])', [ids]) : { rows: [] };
+  const mismatches = auditLegs(legs, new Map(matches.map((m) => [m.id, m])));
+  if (!mismatches.length) return res.json({ applied: false, mismatches: [], from: bet.status, to: bet.status });
+  const flips = new Map(mismatches.map((x) => [x.legId, x.shouldBe]));
+  const [ticket] = planTickets(new Map([[bet.id, { ...bet, legs }]]), flips);
+  const to = ticket ? ticket.to : bet.status;
+  if (req.body && req.body.apply === false) return res.json({ applied: false, mismatches, from: bet.status, to });
+  if (ticket && ticket.blocked) return res.json({ applied: false, blocked: true, mismatches, from: bet.status, to, reason: 'paid ticket: decide by hand' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const x of mismatches) await client.query('UPDATE bet_selections SET status = $1 WHERE id = $2 AND status = $3', [x.shouldBe, x.legId, x.current]);
+    await recomputeBetStatus(bet.id, client);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally { client.release(); }
+  await logAudit(req.user, 'TICKET_RECHECK', String(bet.id), { from: bet.status, to, legs: mismatches.map((x) => ({ id: x.legId, from: x.current, to: x.shouldBe, match: x.match, final: x.final })) });
+  res.json({ applied: true, mismatches, from: bet.status, to });
 });
 
 // Close a ticket by hand as WON or LOST. The super admin may close any ticket; a normal admin only the tickets of his own people. A win is paid exactly once by the normal

@@ -458,6 +458,22 @@ export async function adminBetWhy(betId: string) {
   return request<{ status: string; legs: OpenLegWhy[] }>(`/admin/bets/${betId}/why`);
 }
 
+export interface LegRecheck { legId: number; match: string; final: string; market: string; selection: string; current: string; shouldBe: string }
+export async function adminRecheckBet(betId: string, apply = true) {
+  return request<{ applied: boolean; blocked?: boolean; mismatches: LegRecheck[]; from?: string; to?: string; reason?: string }>(`/admin/bets/${betId}/recheck`, { method: 'POST', body: JSON.stringify({ apply }) });
+}
+
+export interface CorrectRow { legId: number; betId: string; market: string; selection: string; current: string; atNewScore: string | null; action: string }
+export interface CorrectResultsResponse {
+  dryRun?: boolean; applied?: boolean; reason?: string; error?: string; legChanges?: number; blocked?: number;
+  matches?: { match: string; oldResult: string; newResult: string; rows: CorrectRow[] }[];
+  tickets?: { betId: string; from: string; to: string; payout: number; blocked: string | null }[];
+}
+// Super admin: correct the FINAL score of a match closed on a wrong one and re-decide its tickets (apply=false = only look).
+export async function adminCorrectResult(matchId: string, homeScore: number, awayScore: number, apply: boolean) {
+  return request<CorrectResultsResponse>('/admin/matches/correct-results', { method: 'POST', body: JSON.stringify({ items: [{ matchId, homeScore, awayScore }], apply }) });
+}
+
 export async function adminSetLeg(legId: number, status: 'WON' | 'LOST') {
   return request<{ ok: true }>(`/admin/bet-selections/${legId}`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }
