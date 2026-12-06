@@ -49,6 +49,10 @@ export async function captureHalfTimeScore(matchId, home, away) {
 
 // Score at the end of regular time: the first reading while the match is in extra time. Extra time
 // has not added a goal yet at that moment, so this is the 90-minute score. First write wins.
+// The provider's numeric api_status 5 is the end of the 90 minutes (seen at 90:00, in league matches that end there and in cup ties
+// that go on to extra time: Crewe - Plymouth 06.12 had it at 2-2 before the 101' goal). Its real extra-time codes were never stored, so
+// only the textual ET / EXTRA_TIME used to capture the 90-minute score, and no cup tie ever had one (rt_home empty on all of them).
+export const isRegularTimeOverStatus = (liveStatus) => ['ET', 'EXTRA_TIME', '5'].includes(String(liveStatus || '').toUpperCase().trim());
 const rtCaptured = new Set();
 export async function captureRegularTimeScore(matchId, home, away) {
   if (!matchId || rtCaptured.has(matchId)) return;
