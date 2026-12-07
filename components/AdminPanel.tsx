@@ -9,6 +9,7 @@ import TicketDetailModal, { TicketView } from './TicketDetailModal';
 import TicketWhy from './TicketWhy';
 import TicketRecheck from './TicketRecheck';
 import MatchScoreFix from './MatchScoreFix';
+import MatchSettleNow from './MatchSettleNow';
 import LegOverride from './LegOverride';
 import MatchupLabel from './MatchupLabel';
 
@@ -40,6 +41,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, o
   const [dashboardLoading, setDashboardLoading] = useState(false);
   // Super admin's switch: may normal admins delete tickets? (everybody reads it, only the super admin changes it)
   const [ticketDeletionAllowed, setTicketDeletionAllowed] = useState(true);
+  const [ticketFilter, setTicketFilter] = useState<'ALL' | 'PENDING'>('ALL');
   const [settingBusy, setSettingBusy] = useState(false);
   useEffect(() => {
     setOpenTicket((cur) => {
@@ -536,7 +538,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, o
                    </button>
                  )}
                  {!canDeleteTickets && <span className="text-xs text-red-300">{t('Fshirja e biletave është çaktivizuar nga super admini')}</span>}
-                 <div className="text-xs text-brand-textMuted">Total Bets: {allBets.length}</div>
+                 <div className="flex rounded border border-brand-divider overflow-hidden text-xs font-bold">
+                   <button onClick={() => setTicketFilter('ALL')} className={`px-3 py-1.5 ${ticketFilter === 'ALL' ? 'bg-brand-yellow text-black' : 'text-brand-textMuted hover:text-white'}`}>
+                     Të gjitha ({allBets.length})
+                   </button>
+                   <button onClick={() => setTicketFilter('PENDING')} className={`px-3 py-1.5 ${ticketFilter === 'PENDING' ? 'bg-brand-yellow text-black' : 'text-brand-textMuted hover:text-white'}`}>
+                     Pending ({allBets.filter((b) => b.status === BetStatus.PENDING).length})
+                   </button>
+                 </div>
                </div>
             </div>
             
@@ -560,7 +569,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, o
                     {allBets.length === 0 ? (
                         <tr><td colSpan={10} className="p-8 text-center text-brand-textMuted">No bets placed yet.</td></tr>
                     ) : (
-                        allBets.sort((a,b) => b.timestamp - a.timestamp).map(bet => {
+                        allBets.filter((b) => ticketFilter === 'ALL' || b.status === BetStatus.PENDING).sort((a,b) => b.timestamp - a.timestamp).map(bet => {
                             const user = users.find(u => u.id === bet.userId);
                             return (
                                 <tr key={bet.id} className="hover:bg-brand-bg/50 cursor-pointer" title="Hap biletën"
@@ -683,6 +692,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, o
             {openTicket.status === 'PENDING' && <TicketWhy key={openTicket.id} betId={openTicket.id} />}
             {viewerIsSuper && <TicketRecheck key={'rc' + openTicket.id + openTicket.status} betId={openTicket.id} />}
             {viewerIsSuper && <MatchScoreFix key={'sf' + openTicket.id + openTicket.status} legs={openTicket.legs} />}
+            {viewerIsSuper && <MatchSettleNow key={'sn' + openTicket.id + openTicket.status} legs={openTicket.legs} />}
             {onResolveLeg && <LegOverride key={'lo' + openTicket.id + openTicket.status} betId={openTicket.id} onResolveLeg={onResolveLeg} />}
             {openTicket.status !== 'WON' && (
               <button onClick={() => { const id = openTicket.id; const st = openTicket.status; setOpenTicket(null); onResolveBet(id, 'WON', st); }} className="flex-1 px-3 py-2 rounded bg-green-900/40 text-green-300 hover:bg-green-800 hover:text-white text-xs font-bold uppercase">{t('Bëje fituese')}</button>

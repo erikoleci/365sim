@@ -38,7 +38,8 @@ function rangeOf(sel) {
 }
 const inRange = (v, r) => !!r && Number.isFinite(v) && v >= r[0] && v <= r[1];
 const scoreOf = (t) => { const m = t.match(/^(\d+)\s*[:-]\s*(\d+)$/); return m ? [Number(m[1]), Number(m[2])] : null; };
-const dcWon = (set, res) => (/^(1x|x2|12|1|x|2)$/.test(set) ? won(set.toUpperCase().includes(res)) : null);
+// The feed writes the double chance "away or draw" both as X2 and as 2X.
+const dcWon = (set, res) => { const k = set === '2x' ? 'x2' : set; return /^(1x|x2|12|1|x|2)$/.test(k) ? won(k.toUpperCase().includes(res)) : null; };
 
 function halves(c) {
   const { homeScore: fh, awayScore: fa, htHome, htAway } = c;
@@ -178,7 +179,7 @@ const RULES = [
     return won((first || second) === y);
   }],
   [/^dopio shans me kombinime$/, (m, sel, c) => {
-    const s = finalScore(c); const p = sel.match(/^(1x|x2|12)_(.+)$/); if (!s || !p) return null;
+    const s = finalScore(c); const p = sel.match(/^(1x|x2|2x|12)_(.+)$/); if (!s || !p) return null;
     const r = rangeOf(p[2]); if (!r) return null;
     return won(dcWon(p[1], resultOf(s.home, s.away)) === 'WON' && inRange(s.home + s.away, r));
   }],
