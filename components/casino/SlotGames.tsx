@@ -260,7 +260,7 @@ const SlotGame: React.FC<{
           </div>
           <button className="sg-step" disabled={busy} onClick={() => stepBet(-1)} aria-label="Lower bet"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round"><path d="M5 12h14"/></svg></button>
           <button onClick={spin} disabled={busy || bal < stake} className="sg-spin-round" aria-label="Spin">
-            <span>{busy ? '' : '▶'}</span>
+            <img src={`/slots/super/${busy ? 'spin-button-pressed' : 'spin-button'}.webp`} alt="" draggable={false} className={busy ? 'animate-spin' : ''} />
           </button>
           <button className="sg-step" disabled={busy} onClick={() => stepBet(1)} aria-label="Raise bet"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
           <div className="sg-side">

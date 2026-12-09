@@ -367,3 +367,13 @@
 .sg-mini.off { color: #8b8f99; }
 .sg-step:disabled { opacity: .45; }
 .sg-side { gap: 14px; }
+
+/* ---- spin button: the painted gold coin (same as Super Slots), glowing in the game's colour ---- */
+.sg-spin-round { width: 104px; height: 104px; background: none !important; box-shadow: none !important; border: 0; padding: 0; margin-bottom: 4px; animation: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  filter: drop-shadow(0 8px 6px rgba(0,0,0,.55)) drop-shadow(0 0 14px var(--btn-glow)); transition: transform .1s cubic-bezier(.3,1.6,.5,1), filter .2s; }
+.sg-spin-round::after { display: none; }
+.sg-spin-round img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.sg-spin-round:hover:not(:disabled) { filter: drop-shadow(0 8px 6px rgba(0,0,0,.55)) drop-shadow(0 0 22px var(--btn-glow)) brightness(1.08); }
+.sg-spin-round:active:not(:disabled) { transform: translateY(5px) scale(.95); box-shadow: none !important; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)) drop-shadow(0 0 10px var(--btn-glow)); }
+.sg-spin-round:disabled { transform: none; box-shadow: none !important; filter: drop-shadow(0 6px 5px rgba(0,0,0,.5)) saturate(.7) brightness(.85); }
+.sg-spin-round:disabled span { display: none; }
