@@ -6,7 +6,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import * as api from '../../services/api';
 import SlotReel from './SlotReel';
 import { slotTheme, THEME_ORN, THEME_METAL } from './slotThemes';
-import { loadSlotArt, clearSlotArt, getBg } from './slotArt';
+import { loadSlotArt, clearSlotArt, getBg, getLogo } from './slotArt';
 import CountUp from './CountUp';
 import CoinBurst from './CoinBurst';
 import SymbolIcon from './SymbolIcon';
@@ -218,6 +218,7 @@ const SlotGame: React.FC<{
           <div className="sg-marquee !m-0" aria-hidden>{THEME_ORN[slotTheme(game.id)][0]} <span>{game.lines} LINES · {game.volatility}</span> {THEME_ORN[slotTheme(game.id)][1]}</div>
         </div>
 
+        {artVer > 0 && getLogo() && <img src={getLogo()} alt={game.name} draggable={false} className="block mx-auto mb-2 h-24 sm:h-28 w-auto object-contain" style={{ filter: 'drop-shadow(0 4px 10px rgba(0,0,0,.6))' }} />}
         <div className="flex items-center gap-2">
 <div className="flex-1 min-w-0 cabinet-glow sg-cabinet">
           {(() => {

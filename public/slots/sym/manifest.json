@@ -12,7 +12,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "aztec-sun": {
   "keys": [
@@ -27,7 +28,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "blazing-sevens": {
   "keys": [
@@ -42,7 +44,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "candy-blast": {
   "keys": [
@@ -57,7 +60,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "desert-explorer": {
   "keys": [
@@ -72,7 +76,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "diamond-rush": {
   "keys": [
@@ -87,7 +92,8 @@
    "YELLOW"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "emerald-clover": {
   "keys": [
@@ -102,7 +108,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "fire-fruits-40": {
   "keys": [
@@ -117,7 +124,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "football-fever": {
   "keys": [
@@ -132,7 +140,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "fruit-carnival": {
   "keys": [
@@ -147,7 +156,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "gold-miner": {
   "keys": [
@@ -162,7 +172,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "golden-lady": {
   "keys": [
@@ -177,7 +188,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "hot-fruits": {
   "keys": [
@@ -192,7 +204,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "jester-jackpot": {
   "keys": [
@@ -207,7 +220,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "jungle-safari": {
   "keys": [
@@ -222,7 +236,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "lucky-dragon": {
   "keys": [
@@ -237,7 +252,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "lucky-seven-wheel": {
   "keys": [
@@ -252,7 +268,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "mega-hot-100": {
   "keys": [
@@ -267,7 +284,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "merlin-spell": {
   "keys": [
@@ -282,7 +300,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "money-rush": {
   "keys": [
@@ -297,7 +316,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "mystic-wolf": {
   "keys": [
@@ -312,7 +332,8 @@
    "WOLF"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "night-racer": {
   "keys": [
@@ -327,7 +348,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "ocean-pearls": {
   "keys": [
@@ -342,7 +364,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "pharaoh-gold": {
   "keys": [
@@ -357,7 +380,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "pirate-treasure": {
   "keys": [
@@ -372,7 +396,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "royal-gems": {
   "keys": [
@@ -387,7 +412,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "samurai-blade": {
   "keys": [
@@ -402,7 +428,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": false,
+  "logo": false
  },
  "space-odyssey": {
   "keys": [
@@ -417,7 +444,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "viking-fortune": {
   "keys": [
@@ -432,7 +460,8 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  },
  "wild-west-gold": {
   "keys": [
@@ -447,6 +476,7 @@
    "WILD"
   ],
   "ext": "webp",
-  "bg": false
+  "bg": true,
+  "logo": true
  }
 }

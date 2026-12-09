@@ -8,8 +8,8 @@ for (const d of fs.readdirSync(root, { withFileTypes: true })) {
   if (!d.isDirectory()) continue;
   const files = fs.readdirSync(path.join(root, d.name)).filter((f) => /\.(png|webp|jpg|jpeg)$/i.test(f));
   const ext = (files[0] || '').split('.').pop();
-  const keys = files.filter((f) => !/^bg\./i.test(f)).map((f) => f.replace(/\.[^.]+$/, ''));
-  if (keys.length) out[d.name] = { keys, ext, bg: files.some((f) => /^bg\./i.test(f)) };
+  const keys = files.filter((f) => !/^(bg|logo)\./i.test(f)).map((f) => f.replace(/\.[^.]+$/, ''));
+  if (keys.length) out[d.name] = { keys, ext, bg: files.some((f) => /^bg\./i.test(f)), logo: files.some((f) => /^logo\./i.test(f)) };
 }
 fs.writeFileSync(path.join(root, 'manifest.json'), JSON.stringify(out, null, 1));
 console.log(`${Object.keys(out).length} games with art`);
