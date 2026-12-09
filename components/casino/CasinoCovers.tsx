@@ -59,7 +59,7 @@ export const ScratchCover = () => (
 );
 export const TumbleCover = () => (
   <Frame bg="radial-gradient(ellipse at 50% 20%, #be185d 0%, #3b0764 60%, #12041a 100%)">
-    <Badge text="NEW · SHEMBJE" cls="bg-pink-600" />
+    <Badge text="NEW" cls="bg-pink-600" />
     <div className="absolute left-1/2 top-[6%] w-[62%] -translate-x-1/2 grid grid-cols-4 gap-1">
       {['🍬', '🍭', '🍩', '🧁', '🍦', '🎂', '🍫', '🎁', '🍩', '🧁', '🍭', '🍬'].map((s, i) => (
         <div key={i} className="aspect-square rounded-lg bg-white/15 p-1" style={{ transform: `translateY(${(i % 4) * 3}px)` }}><SymbolIcon symbol={s} className="w-full h-full" /></div>

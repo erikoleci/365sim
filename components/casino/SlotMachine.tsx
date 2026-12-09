@@ -1,3 +1,4 @@
+import { formatMultiplier } from '../../utils/formatMultiplier';
 import React, { useState, useEffect } from 'react';
 import { casinoSlotsSpin, casinoSlotsGames, SlotGameInfo } from '../../services/api';
 import SlotReel from './SlotReel';
@@ -116,16 +117,20 @@ const SlotMachine: React.FC<SlotMachineProps> = ({ onSetBalance, userBalance, on
       </div>
       
       {info && (
-        <div className="mt-8 text-xs text-gray-400 w-full max-w-md">
-          <div className="grid grid-cols-3 gap-4">
+        <div className="mt-8 w-full max-w-md">
+          <div className="text-center text-[11px] uppercase tracking-widest text-yellow-500/80 mb-2">Paytable</div>
+          <div className="grid grid-cols-3 gap-2">
             {Object.entries(info.paytable).map(([sym, mul]) => (
-              <div key={sym} className="flex gap-2 justify-center">
+              <div key={sym} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm">
                 <span>{sym}{sym}{sym}</span>
-                <span className="text-yellow-500">x{mul}</span>
+                <span className="font-bold text-yellow-400 tabular-nums">{formatMultiplier(mul)}</span>
               </div>
             ))}
           </div>
-          <div className="text-center mt-3">🍒🍒 (reels 1-2) <span className="text-yellow-500">x{info.twoCherries}</span></div>
+          <div className="mt-2 flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-gray-300">
+            <span>🍒🍒 <span className="text-xs text-gray-400">(reels 1-2)</span></span>
+            <span className="font-bold text-yellow-400 tabular-nums">{formatMultiplier(info.twoCherries)}</span>
+          </div>
         </div>
       )}
     </div>
