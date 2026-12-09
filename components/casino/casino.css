@@ -380,3 +380,15 @@
 
 .sg-spin-round img { filter: hue-rotate(var(--spin-hue, 0deg)); will-change: transform; }
 .sg-mini, .sg-step { transition: transform .08s ease, filter .15s; }
+
+/* ---- lite mode (slow phones, see utils/liteMode.ts): nothing that is expensive to paint ---- */
+.gs-lite, .gs-lite * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; text-shadow: none !important; }
+.gs-lite .gs-bar { background: rgba(10,10,16,.96); }
+.gs-lite .bulbs::before, .gs-lite .bulbs::after, .gs-lite .cabinet-glow, .gs-lite .sg-spin-round, .gs-lite .bigwin-rays, .gs-lite .bigwin-ring, .gs-lite .bigwin-title, .gs-lite .bigwin-card { animation: none !important; }
+.gs-lite .reel-drum-spin { filter: none; }
+.gs-lite .sg-spin-round { filter: none !important; }
+.gs-lite .sg-spin-round img { filter: hue-rotate(var(--spin-hue, 0deg)); }
+.gs-lite .sg-mini, .gs-lite .sg-step { box-shadow: 0 0 0 2px var(--accent, #e8c458), 0 3px 0 2px #3a2a06; }
+.gs-lite .sg-mini::after, .gs-lite .sg-step::after { display: none; }
+.gs-lite .sg-cabinet, .gs-lite .cabinet-glow { box-shadow: 0 0 0 2px rgba(255,255,255,.18); }
+.gs-lite .gs-main > div:not(.casino-felt):not(.casino-felt-blue):not([class*="lb-"]) { box-shadow: 0 0 0 1px rgba(255,255,255,.12); background: rgba(20,20,28,.85); }

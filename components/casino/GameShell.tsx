@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useLiteMode } from '../../utils/liteMode';
 
 // A casino game opens as its own page: it covers the whole screen (also the site's header, because it is drawn straight
 // into <body>, outside every other stacking context), has a bar that is always on top with a "Back to casino" button,
@@ -35,10 +36,11 @@ const GameShell: React.FC<Props> = ({ title, onBack, balance, accent, extra, chi
     mo.observe(el, { childList: true, subtree: true }); sweep();
     return () => { mo.disconnect(); window.clearTimeout(t); };
   }, []);
+  const lite = useLiteMode();
   const back = () => { try { if (window.history.state?.casinoGame) { window.history.back(); return; } } catch { /* ignore */ } onBack(); };
 
   return createPortal(
-    <div className="gs-root fixed inset-0 z-[1000] flex flex-col text-white" role="dialog" aria-label={title} style={accent ? ({ ['--acc' as string]: accent } as React.CSSProperties) : undefined}>
+    <div className={`gs-root fixed inset-0 z-[1000] flex flex-col text-white${lite ? ' gs-lite' : ''}`} role="dialog" aria-label={title} style={accent ? ({ ['--acc' as string]: accent } as React.CSSProperties) : undefined}>
       <header className="gs-bar shrink-0 flex items-center gap-2 px-2 sm:px-4">
         <button type="button" onClick={back} className="gs-back" aria-label="Back to casino"><span aria-hidden>‹</span><span className="hidden xs:inline sm:inline"> Casino</span></button>
         <div className="flex-1 min-w-0 text-center truncate font-extrabold tracking-wide gs-title">{title}</div>
