@@ -7,9 +7,13 @@ const COLORS: Array<[number, string]> = [
 ];
 export const chipColor = (value: number): string => (COLORS.find(([v]) => value >= v) ?? COLORS[COLORS.length - 1])[1];
 
+// Painted chip pictures (public/casino/art) by value; a value without one keeps the plain coloured chip.
+const CHIP_ART: Array<[number, string]> = [[1000, 'gold'], [500, 'purple'], [100, 'black'], [50, 'gold'], [25, 'green'], [0, 'red']];
+const chipArt = (value: number) => `/casino/art/chip-${(CHIP_ART.find(([v]) => value >= v) ?? CHIP_ART[CHIP_ART.length - 1])[1]}.webp`;
+
 export const Chip: React.FC<{ value: number; size?: number; pop?: boolean }> = ({ value, size = 44, pop }) => (
-  <div className={`chip ${pop ? 'chip-pop' : ''}`} style={{ width: size, height: size, background: chipColor(value), fontSize: size * (String(value).length > 3 ? 0.26 : 0.32) }}>
-    {value}
+  <div className={`chip ${pop ? 'chip-pop' : ''}`} style={{ width: size, height: size, background: `center / contain no-repeat url(${chipArt(value)})`, border: 'none', boxShadow: '0 3px 6px rgba(0,0,0,.5)', borderRadius: '50%', fontSize: size * (String(value).length > 3 ? 0.26 : 0.32) }}>
+    <span style={{ textShadow: '0 1px 3px #000, 0 0 4px #000', fontWeight: 800 }}>{value}</span>
   </div>
 );
 

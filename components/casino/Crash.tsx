@@ -97,6 +97,8 @@ const Crash: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
     pts.push(`${(t / tMax) * W},${H - ((m - 1) / (mMax - 1)) * (H - 20) - 10}`);
   }
   const tip = pts[pts.length - 1]?.split(',').map(Number) ?? [0, H - 10];
+  const prev = pts[pts.length - 3]?.split(',').map(Number) ?? [0, H - 10];
+  const tilt = Math.atan2(tip[1] - prev[1], tip[0] - prev[0]) * (180 / Math.PI) + 40; // the picture points up and to the right
   const color = phase === 'crashed' ? '#ef4444' : phase === 'won' ? '#22c55e' : '#facc15';
 
   return (
@@ -121,8 +123,9 @@ const Crash: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
           {[2, 5, 10].map((m, i) => <text key={m} x="8" y={H - 16 - ((i + 1) * (H - 40)) / 3.4} fontSize="12" fill="rgba(255,255,255,.28)" fontWeight="700">{m}x</text>)}
           {phase !== 'idle' && <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />}
           {phase !== 'idle' && <polygon points={`0,${H} ${pts.join(' ')} ${tip[0]},${H}`} fill={color} opacity=".12" />}
-          {phase === 'running' && <g transform={`translate(${tip[0]},${tip[1]})`}><circle r="9" fill={color} /><circle r="16" fill={color} opacity=".25"><animate attributeName="r" values="10;22;10" dur="0.9s" repeatCount="indefinite" /></circle></g>}
-          {phase === 'crashed' && <g transform={`translate(${tip[0]},${tip[1]})`}><circle r="26" fill="#ef4444" opacity=".35" /><text y="10" textAnchor="middle" fontSize="34">💥</text></g>}
+          {phase === 'running' && <g transform={`translate(${tip[0]},${tip[1]}) rotate(${tilt})`}><image href="/casino/art/rocket.webp" x="-34" y="-28" width="68" height="56" /></g>}
+          {phase === 'idle' && <image href="/casino/art/rocket.webp" x="4" y={H - 62} width="60" height="50" opacity=".9" />}
+          {phase === 'crashed' && <g transform={`translate(${tip[0]},${tip[1]})`}><image href="/casino/art/explosion.webp" x="-60" y="-34" width="120" height="68" /></g>}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <div className={`font-black tabular-nums leading-none ${phase === 'crashed' ? 'text-red-400' : phase === 'won' ? 'text-emerald-300' : 'text-white'}`} style={{ fontSize: 'clamp(48px, 14vw, 96px)', textShadow: '0 4px 0 rgba(0,0,0,.5), 0 0 30px rgba(250,204,21,.4)' }}>{mult.toFixed(2)}x</div>

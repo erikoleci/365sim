@@ -56,8 +56,9 @@ const Scratch: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
           {Array.from({ length: 9 }, (_, i) => {
             const val = card?.cells[i]; const isOpen = open[i]; const w = winCells[i];
             return (
-              <button key={i} onClick={() => reveal(i)} disabled={!card} className={`aspect-square rounded-xl flex items-center justify-center text-2xl sm:text-3xl font-black select-none transition ${isOpen ? (w ? 'bg-yellow-200 text-red-700 ring-4 ring-red-500 scale-105' : 'bg-white text-[#3b1a06]') : 'text-transparent'}`}
-                style={isOpen ? undefined : { background: 'repeating-linear-gradient(135deg, #cbd5e1 0 6px, #94a3b8 6px 12px)', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.35)' }}>
+              <button key={i} onClick={() => reveal(i)} disabled={!card} className={`relative aspect-square rounded-xl flex items-center justify-center text-2xl sm:text-3xl font-black select-none transition ${isOpen ? (w ? 'bg-yellow-200 text-red-700 ring-4 ring-red-500 scale-105' : 'bg-white text-[#3b1a06]') : 'text-transparent'}`}
+                style={isOpen ? undefined : { background: 'center / 100% 100% url(/casino/art/foil.webp)', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.35)' }}>
+                {isOpen && w && <img src="/casino/art/star.webp" alt="" draggable={false} className="absolute w-5 h-5 top-1 right-1 object-contain" />}
                 {isOpen ? `${val}x` : '?'}
               </button>
             );

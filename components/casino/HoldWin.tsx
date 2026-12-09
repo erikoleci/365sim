@@ -73,7 +73,7 @@ const HoldWin: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
             <div key={i} className={`aspect-square rounded-xl flex items-center justify-center border ${v ? 'border-yellow-300/70 bg-black/40' : 'border-white/10 bg-black/50'}`}>
               {v > 0 && (
                 <div className={`w-[84%] h-[84%] rounded-full flex flex-col items-center justify-center text-black font-black ${fresh.has(i) ? 'tumble-drop' : ''}`}
-                  style={{ background: 'radial-gradient(circle at 32% 28%, #fff7c2, #facc15 45%, #b45309)', boxShadow: '0 4px 8px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.3), 0 0 14px rgba(250,204,21,.6)' }}>
+                  style={{ background: 'center / contain no-repeat url(/casino/art/coin.webp)', filter: 'drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(250,204,21,.45))' }}>
                   <span className="text-[11px] sm:text-sm leading-none">{fmtCoin(Math.round(v * locked.current * 100) / 100)}</span>
                   <span className="text-[8px] sm:text-[10px] opacity-70 leading-none mt-0.5">{fmtCoin(v)}x</span>
                 </div>

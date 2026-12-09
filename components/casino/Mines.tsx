@@ -6,6 +6,7 @@ import './casino.css';
 
 interface Props { onSetBalance: (balance: number) => void; userBalance: number; onClose: () => void }
 
+const ART = '/casino/art/';
 const Mines: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
   const [stake, setStake] = useState(25);
   const [mineCount, setMineCount] = useState(3);
@@ -68,8 +69,10 @@ const Mines: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
           const isOpen = opened.includes(i), isMine = mines.includes(i), isHit = hit === i;
           return (
             <button key={i} disabled={!playing || busy || isOpen} onClick={() => reveal(i)}
-              className={`w-14 h-14 sm:w-16 sm:h-16 rounded-lg text-2xl font-bold border transition-transform hover:-translate-y-0.5 ${isHit ? 'bg-red-700 border-red-300' : isMine ? 'bg-red-900/60 border-red-500/50' : isOpen ? 'bg-emerald-600 border-emerald-300' : 'bg-white/10 border-white/20 hover:bg-white/20'}`}>
-              {isHit || isMine ? '💣' : isOpen ? '💎' : ''}
+              style={{ backgroundImage: isHit || isMine || isOpen ? undefined : `url(${ART}tile-stone.webp)`, backgroundSize: '100% 100%' }}
+              className={`w-14 h-14 sm:w-16 sm:h-16 relative rounded-lg flex items-center justify-center transition-transform hover:-translate-y-0.5 ${isHit ? 'bg-red-800/80 ring-2 ring-red-300' : isMine ? 'bg-red-950/70 ring-1 ring-red-500/50' : isOpen ? 'bg-sky-900/70 ring-1 ring-sky-300/60' : 'hover:brightness-125'}`}>
+              {isHit && <img src={`${ART}explosion.webp`} alt="" draggable={false} className="absolute w-24 h-24 max-w-none pointer-events-none z-10 animate-pulse" />}
+              {(isHit || isMine) ? <img src={`${ART}bomb.webp`} alt="" draggable={false} className="w-10 h-10 sm:w-11 sm:h-11 object-contain relative z-20" /> : isOpen ? <img src={`${ART}gem.webp`} alt="" draggable={false} className="w-10 h-8 sm:w-11 sm:h-9 object-contain" /> : null}
             </button>
           );
         })}
