@@ -255,17 +255,17 @@ const SlotGame: React.FC<{
 
         <div className="sg-dock">
           <div className="sg-side">
-            <button onClick={() => setShowPay(true)} className="sg-mini" aria-label="Paytable">i</button>
-            <button onClick={() => setTurbo(!turbo)} className={`sg-mini ${turbo ? 'on' : ''}`} aria-label="Turbo">⚡</button>
+            <button onClick={() => setShowPay(true)} className="sg-mini" aria-label="Paytable"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="12" cy="7" r=".6" fill="currentColor"/><path d="M12 11v7"/></svg></button>
+            <button onClick={() => setTurbo(!turbo)} className={`sg-mini ${turbo ? 'on' : ''}`} aria-label="Turbo"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-5.7z"/></svg></button>
           </div>
-          <button className="sg-step" disabled={busy} onClick={() => stepBet(-1)} aria-label="Lower bet">−</button>
+          <button className="sg-step" disabled={busy} onClick={() => stepBet(-1)} aria-label="Lower bet"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round"><path d="M5 12h14"/></svg></button>
           <button onClick={spin} disabled={busy || bal < stake} className="sg-spin-round" aria-label="Spin">
             <span>{busy ? '' : '▶'}</span>
           </button>
-          <button className="sg-step" disabled={busy} onClick={() => stepBet(1)} aria-label="Raise bet">+</button>
+          <button className="sg-step" disabled={busy} onClick={() => stepBet(1)} aria-label="Raise bet"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
           <div className="sg-side">
-            <button onClick={() => { if (auto > 0) setAuto(0); else if (!busy) setAuto(25); }} className={`sg-mini ${auto > 0 ? 'on' : ''}`} aria-label="Autoplay">{auto > 0 ? auto : 'A'}</button>
-            <button onClick={() => { setSound(!snd); setSnd(!snd); }} aria-label="Sound" className="sg-mini">{snd ? '🔊' : '🔇'}</button>
+            <button onClick={() => { if (auto > 0) setAuto(0); else if (!busy) setAuto(25); }} className={`sg-mini ${auto > 0 ? 'on' : ''}`} aria-label="Autoplay">{auto > 0 ? auto : <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>}</button>
+            <button onClick={() => { setSound(!snd); setSnd(!snd); }} aria-label="Sound" className={`sg-mini ${snd ? '' : 'off'}`}><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/>{snd ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" strokeLinecap="round" strokeWidth="2"/> : <path d="M16 9l5 6m0-6l-5 6" fill="none" strokeLinecap="round" strokeWidth="2.2"/>}</svg></button>
           </div>
         </div>
         <div className="text-[10px] text-center text-gray-400 mt-3">3+ {game.symbols.SCATTER} ({game.scatterName}) = free spins · {game.symbols.WILD} ({game.wildName}) substitutes</div>

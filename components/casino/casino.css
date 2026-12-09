@@ -349,3 +349,21 @@
 .gs-main .overflow-x-auto { max-width: 100%; }
 /* the little stake chips get the same pressed-in 3D feel as the big buttons */
 .gs-main button[class*="rounded-full"][class*="border"]:not(:disabled):active { transform: translateY(2px) scale(.97); }
+
+/* ---- slot control buttons: gold rim, dark glass, vector icons, clear pressed state ---- */
+.sg-mini, .sg-step {
+  position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; line-height: 1;
+  color: #ffe9a8; border: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  background: radial-gradient(circle at 50% 30%, #3a3f4d, #14161c 78%);
+  box-shadow: 0 0 0 2px #e8c458, 0 0 0 3px #6b4d0c, 0 5px 0 3px #3a2a06, 0 9px 14px rgba(0,0,0,.55), inset 0 2px 3px rgba(255,255,255,.28), inset 0 -6px 10px rgba(0,0,0,.45);
+  transition: transform .08s ease, box-shadow .08s ease, filter .15s;
+}
+.sg-mini { width: 40px; height: 40px; font-size: 15px; }
+.sg-step { width: 52px; height: 52px; }
+.sg-mini::after, .sg-step::after { content: ''; position: absolute; left: 20%; top: 8%; width: 60%; height: 34%; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.35), transparent); pointer-events: none; }
+.sg-mini:hover:not(:disabled), .sg-step:hover:not(:disabled) { filter: brightness(1.2); }
+.sg-mini:active, .sg-step:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 0 0 2px #e8c458, 0 0 0 3px #6b4d0c, 0 0 0 3px #3a2a06, 0 3px 6px rgba(0,0,0,.5), inset 0 4px 8px rgba(0,0,0,.6); }
+.sg-mini.on { color: #1a1200; background: radial-gradient(circle at 50% 30%, #fff3b8, var(--accent) 70%); box-shadow: 0 0 0 2px #fff3b8, 0 0 0 3px #6b4d0c, 0 5px 0 3px #3a2a06, 0 0 18px var(--glow), inset 0 -5px 8px rgba(0,0,0,.25); }
+.sg-mini.off { color: #8b8f99; }
+.sg-step:disabled { opacity: .45; }
+.sg-side { gap: 14px; }
