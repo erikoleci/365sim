@@ -103,10 +103,10 @@ const Roulette: React.FC<RouletteProps> = ({ onSetBalance, userBalance, onClose 
   }, [onSetBalance]);
 
   return (
-    <div className="flex flex-col items-center min-h-[600px] bg-[#1a1a1a] rounded-xl p-6 border-4 border-[#d4af37] relative shadow-2xl">
+    <div className="flex flex-col items-center min-h-[600px] bg-[#1a1a1a] rounded-xl p-3 sm:p-6 border-4 border-[#d4af37] relative shadow-2xl">
       <button onClick={onClose} className="absolute top-4 left-4 text-white hover:text-yellow-400 font-bold z-10">‹ Exit</button>
       
-      <h2 className="text-3xl font-bold text-[#d4af37] mb-2 tracking-widest uppercase">Roulette Royale</h2>
+      <h2 className="text-2xl sm:text-3xl mt-6 sm:mt-0 font-bold text-[#d4af37] mb-2 tracking-widest uppercase">Roulette Royale</h2>
       <div className="text-xs text-gray-500 mb-6">European Rules • High Limit</div>
 
       {/* Table: the croupier behind the wheel, the ball and the result */}
@@ -126,7 +126,7 @@ const Roulette: React.FC<RouletteProps> = ({ onSetBalance, userBalance, onClose 
       </div>
 
       {/* Betting Board */}
-      <div className="bg-green-800 p-4 rounded-lg shadow-inner border border-green-700 max-w-2xl w-full">
+      <div className="p-2 sm:p-4 rounded-lg shadow-inner border-2 border-yellow-700/60 max-w-2xl w-full" style={{ background: "radial-gradient(ellipse at 50% 30%, #1f7a45, #0d4a26 75%)" }}>
           {/* Top Row: 0 */}
           <div className="flex justify-center mb-1">
               <button 
@@ -139,12 +139,12 @@ const Roulette: React.FC<RouletteProps> = ({ onSetBalance, userBalance, onClose 
           </div>
 
           {/* Numbers Grid */}
-          <div className="grid grid-cols-12 gap-1 mb-4">
+          <div className="grid grid-cols-12 gap-0.5 sm:gap-1 mb-4">
               {NUMBERS.slice(1).map(num => (
                   <button 
                     key={num}
                     onClick={() => placeBet(num.toString())}
-                    className={`h-12 rounded border border-white/20 flex items-center justify-center text-white font-bold hover:opacity-80 relative ${getColor(num)}`}
+                    className={`h-11 sm:h-12 rounded border border-white/20 flex items-center justify-center text-white text-xs sm:text-base font-bold hover:opacity-80 relative ${getColor(num)}`}
                   >
                       {num}
                       {bets[num] && <div className="absolute -top-2 -right-2 bg-yellow-400 text-black text-[10px] rounded-full w-5 h-5 flex items-center justify-center shadow font-bold">{bets[num]}</div>}
@@ -174,7 +174,7 @@ const Roulette: React.FC<RouletteProps> = ({ onSetBalance, userBalance, onClose 
       </div>
 
       {/* Controls */}
-      <div className="mt-6 flex items-center justify-between w-full max-w-2xl bg-black/40 p-4 rounded-lg">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 w-full max-w-2xl bg-black/40 p-3 sm:p-4 rounded-lg">
           <div className="text-white">
               <div className="text-xs text-gray-400">Balance</div>
               <div className="text-xl font-bold text-yellow-400">{userBalance.toFixed(2)}</div>
@@ -193,12 +193,12 @@ const Roulette: React.FC<RouletteProps> = ({ onSetBalance, userBalance, onClose 
               ))}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 items-center w-full sm:w-auto justify-between">
              <button onClick={clearBets} disabled={spinning} className="px-4 py-2 text-white text-xs hover:underline disabled:opacity-50">Clear</button>
              <button 
                 onClick={spinWheel} 
                 disabled={spinning}
-                className="bg-yellow-500 hover:bg-yellow-400 text-black font-bold px-8 py-3 rounded shadow-lg uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed"
+                className="bg-yellow-500 hover:bg-yellow-400 text-black font-bold px-8 py-3 rounded-lg shadow-lg flex-1 sm:flex-none uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed"
             >
                  {spinning ? 'Spinning...' : 'SPIN'}
              </button>

@@ -117,6 +117,8 @@ const Crash: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
       <div className={`relative rounded-2xl overflow-hidden border-2 border-yellow-500/50 cabinet-glow ${phase === 'crashed' ? 'cabinet-shake' : ''}`} style={{ background: 'radial-gradient(circle at 20% 100%, #1e1b4b, #020617 70%)' }}>
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full block" role="img" aria-label="Multiplier curve">
           {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="rgba(255,255,255,.06)" />)}
+          {phase === 'idle' && <path d={`M0,${H - 10} Q${W * 0.5},${H - 20} ${W},${H * 0.12}`} fill="none" stroke="rgba(250,204,21,.35)" strokeWidth="4" strokeDasharray="10 10" strokeLinecap="round" />}
+          {[2, 5, 10].map((m, i) => <text key={m} x="8" y={H - 16 - ((i + 1) * (H - 40)) / 3.4} fontSize="12" fill="rgba(255,255,255,.28)" fontWeight="700">{m}x</text>)}
           {phase !== 'idle' && <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />}
           {phase !== 'idle' && <polygon points={`0,${H} ${pts.join(' ')} ${tip[0]},${H}`} fill={color} opacity=".12" />}
           {phase === 'running' && <g transform={`translate(${tip[0]},${tip[1]})`}><circle r="9" fill={color} /><circle r="16" fill={color} opacity=".25"><animate attributeName="r" values="10;22;10" dur="0.9s" repeatCount="indefinite" /></circle></g>}
