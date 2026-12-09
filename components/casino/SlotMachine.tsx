@@ -28,6 +28,8 @@ const SlotMachine: React.FC<SlotMachineProps> = ({ onSetBalance, userBalance, on
   const [winAmount, setWinAmount] = useState(0);
   // The paytable and the RTP come from the server (the real numbers the game runs on).
   const [info, setInfo] = useState<SlotGameInfo | null>(null);
+  // Registered before the first paint: the symbol icons are memoised, so art registered later (in an effect) would not replace the emoji pictures already drawn.
+  useState(() => registerSlotArt(SYMBOL_ART));
   useEffect(() => { registerSlotArt(SYMBOL_ART); return () => clearSlotArt(); }, []);
   useEffect(() => { casinoSlotsGames().then((r) => setInfo(r.games.find((g) => g.id === 'fruit') || null)).catch(() => {}); }, []);
 
