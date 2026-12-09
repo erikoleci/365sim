@@ -2,6 +2,7 @@ import { formatMultiplier } from '../../utils/formatMultiplier';
 import React, { useState, useEffect } from 'react';
 import { casinoSlotsSpin, casinoSlotsGames, SlotGameInfo } from '../../services/api';
 import SlotReel from './SlotReel';
+import { registerSlotArt, clearSlotArt } from './slotArt';
 import CountUp from './CountUp';
 import CoinBurst from './CoinBurst';
 
@@ -12,6 +13,9 @@ interface SlotMachineProps {
 }
 
 const SYMBOLS = ['🍒', '🍋', '🍇', '💎', '🔔', '7️⃣'];
+const ART = '/slots/super/';
+// Painted pictures for the six symbols (public/slots/super); a symbol without a file keeps its icon.
+const SYMBOL_ART: Record<string, string> = { '🍒': `${ART}sym-cherry.webp`, '🍋': `${ART}sym-lemon.webp`, '🍇': `${ART}sym-grape.webp`, '💎': `${ART}sym-diamond.webp`, '🔔': `${ART}sym-bell.webp`, '7️⃣': `${ART}sym-seven.webp` };
 const SlotMachine: React.FC<SlotMachineProps> = ({ onSetBalance, userBalance, onClose }) => {
   // three reels, three visible rows each: the middle row is the pay line the server's result is on
   const [reels, setReels] = useState<string[][]>([['🍒', '7️⃣', '🍋'], ['🍇', '7️⃣', '🔔'], ['🍋', '7️⃣', '💎']]);
@@ -24,6 +28,7 @@ const SlotMachine: React.FC<SlotMachineProps> = ({ onSetBalance, userBalance, on
   const [winAmount, setWinAmount] = useState(0);
   // The paytable and the RTP come from the server (the real numbers the game runs on).
   const [info, setInfo] = useState<SlotGameInfo | null>(null);
+  useEffect(() => { registerSlotArt(SYMBOL_ART); return () => clearSlotArt(); }, []);
   useEffect(() => { casinoSlotsGames().then((r) => setInfo(r.games.find((g) => g.id === 'fruit') || null)).catch(() => {}); }, []);
 
   const spin = async () => {
@@ -73,13 +78,13 @@ const SlotMachine: React.FC<SlotMachineProps> = ({ onSetBalance, userBalance, on
   const STAKE_CHIPS = [10, 20, 50, 100, 500];
   return (
     <div className="flex flex-col items-center justify-center min-h-[500px] rounded-2xl p-6 sm:p-8 border border-yellow-500/40 shadow-[0_0_60px_rgba(168,85,247,0.25)] relative overflow-hidden"
-      style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(168,85,247,0.45) 0%, rgba(76,29,149,0.35) 35%, #0b0614 75%)' }}>
+      style={{ background: `linear-gradient(rgba(11,6,20,0.45), rgba(11,6,20,0.8)), url(${ART}bg.webp) center / cover, #0b0614` }}>
       {burst > 0 && <CoinBurst key={burst} />}
       {/* soft spotlight behind the machine */}
       <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 w-[28rem] h-[28rem] rounded-full bg-yellow-400/10 blur-3xl" />
       <button onClick={onClose} className="absolute top-4 left-4 z-10 text-white/80 hover:text-yellow-300 font-bold text-sm">‹ Back to Lobby</button>
 
-      <h2 className="relative mt-6 text-4xl sm:text-5xl font-black mb-1 tracking-[0.2em] bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-600 bg-clip-text text-transparent drop-shadow-[0_2px_12px_rgba(250,204,21,0.45)]">SUPER SLOTS</h2>
+      <h2 className="relative mt-4 mb-1"><img src={`${ART}logo.webp`} alt="Super Slots" draggable={false} className="h-28 sm:h-32 w-auto object-contain drop-shadow-[0_4px_16px_rgba(250,204,21,0.35)]" /></h2>
       <div className="relative text-[11px] uppercase tracking-[0.35em] text-yellow-200/70 mb-6">Win up to 300x your stake</div>
 
       <div className="bulbs w-full max-w-xs" />
@@ -127,9 +132,10 @@ const SlotMachine: React.FC<SlotMachineProps> = ({ onSetBalance, userBalance, on
             <button
                 onClick={spin}
                 disabled={isSpinning}
-                className={`flex-1 py-4 rounded-xl font-black text-xl tracking-widest shadow-lg transform transition-all active:scale-95 ${isSpinning ? 'bg-gray-600 cursor-not-allowed text-gray-300' : 'bg-gradient-to-b from-yellow-300 to-amber-500 text-black shadow-[0_0_24px_rgba(250,204,21,0.45)] hover:from-yellow-200 hover:to-amber-400'}`}
+                aria-label="Spin"
+                className={`relative shrink-0 w-24 h-24 transform transition-transform ${isSpinning ? 'opacity-70 scale-95 cursor-not-allowed' : 'hover:scale-105 active:scale-90 drop-shadow-[0_0_18px_rgba(250,204,21,0.55)]'}`}
             >
-                {isSpinning ? '...' : 'SPIN'}
+                <img src={`${ART}${isSpinning ? 'spin-button-pressed' : 'spin-button'}.webp`} alt="" draggable={false} className={`w-full h-full object-contain ${isSpinning ? 'animate-spin' : ''}`} />
             </button>
         </div>
       </div>

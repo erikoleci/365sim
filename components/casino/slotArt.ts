@@ -8,6 +8,8 @@ let manifest: Record<string, { keys: string[]; ext: string; bg?: boolean }> | nu
 export const getArt = (symbol: string): string | undefined => art.get(symbol);
 export const getBg = () => bgUrl;
 export const clearSlotArt = () => { art.clear(); bgUrl = ''; };
+/** Artwork for a machine that is not in the manifest (the classic Super Slots): symbol as drawn (emoji) -> picture url. */
+export const registerSlotArt = (pictures: Record<string, string>) => { for (const [symbol, url] of Object.entries(pictures)) art.set(symbol, url); };
 
 export async function loadSlotArt(game: { id: string; symbols: Record<string, string> }): Promise<number> {
   clearSlotArt();
