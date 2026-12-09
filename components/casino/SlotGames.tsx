@@ -205,7 +205,7 @@ const SlotGame: React.FC<{
 
   const top = Object.keys(game.paytable).filter((k) => k !== 'WILD');
   return (
-    <div className={`sg-root rounded-2xl overflow-hidden relative${busy ? ' sg-busy' : ''}`} data-sgt={slotTheme(game.id)} style={{ background: `${artVer && getBg() ? `linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.55)), url(${getBg()}) center/cover, ` : ''}radial-gradient(900px 420px at 50% 0%, ${game.color[1]}cc, transparent 70%), linear-gradient(160deg, ${game.color[0]}, ${game.color[1]})` }}>
+    <div className={`sg-root rounded-2xl overflow-hidden relative${busy ? ' sg-busy' : ''}`} data-sgt={slotTheme(game.id)} style={{ ['--spin-hue' as any]: `${spinHue(game.color[0])}deg`, background: `${artVer && getBg() ? `linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.55)), url(${getBg()}) center/cover, ` : ''}radial-gradient(900px 420px at 50% 0%, ${game.color[1]}cc, transparent 70%), linear-gradient(160deg, ${game.color[0]}, ${game.color[1]})` }}>
       {burst > 0 && <CoinBurst key={burst} />}
       {bigWin && <BigWin tier={bigWin.tier} amount={bigWin.amount} format={(v) => fmt(v, currency)} onDone={() => setBigWin(null)} />}
       <div className="p-3 sm:p-4">
@@ -293,6 +293,14 @@ const SlotGame: React.FC<{
   );
 };
 
+// Hue shift that turns the gold spin coin into the colour of the game (gold sits at about 42 degrees).
+function spinHue(hex: string): number {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex); if (!m) return 0;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255);
+  const max = Math.max(r, g, b); const d = max - Math.min(r, g, b); if (d < 0.08) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return Math.round(((h * 60 + 360) % 360) - 42);
+}
 function idleGrid(game: api.VideoSlotInfo): string[][] {
   const base = Object.keys(game.symbols).filter((k) => k !== 'WILD' && k !== 'SCATTER');
   return Array.from({ length: game.reels ?? 5 }, (_, r) => [0, 1, 2].map((row) => game.symbols[base[(r * 3 + row) % base.length]]));
