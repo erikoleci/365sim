@@ -359,6 +359,9 @@ export function liveDataQuality(m) {
   return q;
 }
 
+// The kept record's live clock is this much older than its twin's: it stopped (same limit the page uses for the amber dot).
+const STALE_CLOCK_MS = 150 * 1000;
+
 export function dedupeMatches(list, onMerge) {
   const WINDOW_MS = 3 * 60 * 60 * 1000;
   const sorted = [...list].sort((x, y) => Date.parse(x.startTime) - Date.parse(y.startTime));
@@ -414,7 +417,11 @@ export function dedupeMatches(list, onMerge) {
           || (liveDataQuality(c) === liveDataQuality(src) && (c.currentMinuteUpdatedAt || 0) > (src.currentMinuteUpdatedAt || 0))) src = c;
       }
       const ownQuality = liveDataQuality({ ...best, id: best.id });
-      if (src && src.id !== best.id && liveDataQuality(src) > ownQuality) {
+      // The kept record may carry a frozen clock (the provider dropped it from its live list, the twin goes on): the twin's
+      // fresher data replaces it even though the two look equally complete.
+      const srcIsFresher = src && src.id !== best.id && Number(src.currentMinuteUpdatedAt || 0) - Number(best.currentMinuteUpdatedAt || 0) > STALE_CLOCK_MS
+        && liveDataQuality(src) >= ownQuality;
+      if (src && src.id !== best.id && (liveDataQuality(src) > ownQuality || srcIsFresher)) {
         best.liveHomeScore = src.liveHomeScore;
         best.liveAwayScore = src.liveAwayScore;
         best.currentMinute = src.currentMinute;

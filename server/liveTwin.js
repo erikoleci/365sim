@@ -15,13 +15,22 @@ export const sameKickoffFixture = (row, c, t) => {
     || sameTeam(row.home_team, c.away_team) || sameTeam(row.away_team, c.home_team);
 };
 const hasLiveData = (row) => row && (row.live_home_score != null || row.live_minute != null || row.result_home != null);
+// A record that once received live data but whose clock stopped (the provider dropped it from its live list while the
+// in-play twin goes on). Its score / minute are frozen, so it must not stand in for the twin: the match page then showed
+// the pre-match record with every market closed and a frozen clock while the twin held the real odds.
+export const LIVE_STALE_MS = 150 * 1000;
+export const liveDataIsStale = (row, now = Date.now()) => Boolean(row) && row.status === 'LIVE'
+  && Number(row.live_minute_updated_at) > 0 && row.result_home == null && now - Number(row.live_minute_updated_at) > LIVE_STALE_MS;
+const receivesLiveData = (row, now) => hasLiveData(row) && !liveDataIsStale(row, now);
 
 // Pure: choose the live twin of `row` among `candidates` (raw matches_cache rows), or null.
-export function pickLiveTwin(row, candidates) {
-  if (!row || hasLiveData(row)) return null; // it receives live data itself
+export function pickLiveTwin(row, candidates, now = Date.now()) {
+  if (!row || receivesLiveData(row, now)) return null; // it receives live data itself
+  const rowStamp = Number(row.live_minute_updated_at || 0);
   const t = Date.parse(row.start_time);
   if (Number.isNaN(t)) return null;
   const same = (candidates || []).filter((c) => c && c.id !== row.id && hasLiveData(c)
+    && (!hasLiveData(row) || Number(c.live_minute_updated_at || 0) > rowStamp) // a record with frozen data only gives way to a fresher one
     && Math.abs(Date.parse(c.start_time) - t) <= WINDOW_MS
     && (sameFixture({ homeTeam: row.home_team, awayTeam: row.away_team }, { homeTeam: c.home_team, awayTeam: c.away_team })
       || sameKickoffFixture(row, c, t) || strictSameFixture(row, c)));
@@ -36,7 +45,7 @@ const TTL_MS = 20 * 1000;
 // The in-play twin ROW of `row` (or null). Cached briefly: the lookup scans the rows of the same time window and
 // ticket screens / placement call it every few seconds.
 export async function liveTwinRowFor(query, row, { ttlMs = TTL_MS } = {}) {
-  if (!row || hasLiveData(row)) return null;
+  if (!row || receivesLiveData(row, Date.now())) return null;
   const hit = cache.get(row.id);
   if (hit && Date.now() - hit.at < ttlMs) return hit.twin;
   let twin = null;
