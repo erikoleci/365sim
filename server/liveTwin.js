@@ -64,6 +64,41 @@ export async function liveTwinRowFor(query, row, { ttlMs = TTL_MS } = {}) {
   return twin;
 }
 
+// Pure: the ids of every provider record of the same real fixture as `row` (itself included). The provider refreshes the
+// odds on whichever record it has in its live list, so a check on "how fresh are this match's odds" has to look at all of them.
+export function sameFixtureIds(row, candidates) {
+  const t = Date.parse(row && row.start_time);
+  const ids = row ? [row.id] : [];
+  if (!row || Number.isNaN(t)) return ids;
+  for (const c of candidates || []) {
+    if (!c || c.id === row.id || Math.abs(Date.parse(c.start_time) - t) > WINDOW_MS) continue;
+    if (sameFixture({ homeTeam: row.home_team, awayTeam: row.away_team }, { homeTeam: c.home_team, awayTeam: c.away_team })
+      || sameKickoffFixture(row, c, t) || strictSameFixture(row, c)) ids.push(c.id);
+  }
+  return ids;
+}
+
+const idsCache = new Map(); // id -> { at, ids }
+export async function fixtureRecordIds(query, row, { ttlMs = TTL_MS } = {}) {
+  if (!row) return [];
+  const hit = idsCache.get(row.id);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.ids;
+  let ids = [row.id];
+  try {
+    const t = Date.parse(row.start_time);
+    if (!Number.isNaN(t)) {
+      const { rows } = await query(
+        `SELECT id, home_team, away_team, start_time FROM matches_cache WHERE id <> $1
+            AND start_time::timestamptz BETWEEN $2::timestamptz AND $3::timestamptz`,
+        [row.id, new Date(t - WINDOW_MS).toISOString(), new Date(t + WINDOW_MS).toISOString()]
+      );
+      ids = sameFixtureIds(row, rows);
+    }
+  } catch { ids = [row.id]; }
+  idsCache.set(row.id, { at: Date.now(), ids });
+  return ids;
+}
+
 // Id that really receives the live data for `row` (its own id, or the twin's).
 export async function liveSourceIdFor(query, row) {
   if (!row) return null;
@@ -141,4 +176,4 @@ export function endTwinVerdict(row, candidates) {
   if (straight === crossed) return { action: 'wait' }; // sides cannot be aligned with certainty
   return { action: 'twin', twinId: c.id, home: Number(crossed ? c.result_away : c.result_home), away: Number(crossed ? c.result_home : c.result_away) };
 }
-export const __resetLiveTwinCache = () => { cache.clear(); evCache.clear(); };
+export const __resetLiveTwinCache = () => { cache.clear(); evCache.clear(); idsCache.clear(); };

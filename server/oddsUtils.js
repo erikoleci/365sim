@@ -217,6 +217,14 @@ export function estimateLiveMinute(startTime, liveStatus, now = Date.now()) {
   return undefined;
 }
 
+// The provider files corner markets under "Korne", "Kornet" and (one family with English names, e.g. "Total corners (10.5)")
+// even under "Kryesore". They all belong in ONE tab. Only the tab changes: the market name stays as sent, because ticket
+// legs and their settlement rules are keyed on it.
+export function marketCategory(name, category) {
+  if (/korn|corner/i.test(String(name || '')) && !/card|karton|booking/i.test(String(name || ''))) return 'Korne';
+  return /^kornet?$/i.test(String(category || '')) ? 'Korne' : category;
+}
+
 export function mapEventToMatch(row) {
   const ev = JSON.parse(row.raw_json);
   const marketMap = new Map(); // key -> { label, category, outMap }
@@ -253,7 +261,7 @@ export function mapEventToMatch(row) {
       id: `${row.id}-${key}`,
       marketKey: key,
       name: meta.name,
-      category: meta.category,
+      category: marketCategory(meta.name, meta.category),
       options,
       // Whole market flagged suspended only when EVERY outcome is at the
       // placeholder price — if even one outcome has a real price the
