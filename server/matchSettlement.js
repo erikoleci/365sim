@@ -789,7 +789,7 @@ function cornersP1P2Outcome(leg, stats, htStats) {
 
 const isKnownWinner = (w) => w === 'HOME' || w === 'AWAY' || w === 'DRAW';
 
-export function determineLegOutcome(leg, { winner, totalGoals, bothScored, homeScore, awayScore, htHome, htAway, stats, htStats, goalOrder, goalMinutes, nextEvents, goalTimeline, aggregate }) {
+export function determineLegOutcome(leg, { winner, totalGoals, bothScored, homeScore, awayScore, htHome, htAway, stats, htStats, goalOrder, goalMinutes, nextEvents, goalTimeline, aggregate, finalResult }) {
   const marketId = String(leg.market_id ?? '');
   const hasScore = Number.isFinite(homeScore) && Number.isFinite(awayScore);
 
@@ -956,6 +956,9 @@ export function determineLegOutcome(leg, { winner, totalGoals, bothScored, homeS
       ? (stats && goalOrder ? nthEventSide(goalOrder.cornerLog, numOrNaN(stats.cornersHome), numOrNaN(stats.cornersAway), nth) : undefined)
       : key[0] === 'goal' ? goalOrder && goalOrder.second : goalOrder && goalOrder[key[0]] && goalOrder[key[0]][key[1]];
     const side = sideOfSelection(leg);
+    // "Scores the 2nd goal": a match that ENDED with fewer than two goals has no second goal, so a side selection (1 / 2) lost.
+    // Only with the final result (finalResult): in play, or on a half-time score, the second goal may still come.
+    if (finalResult && key[0] === 'goal' && key[1] === 'second' && (side === 'HOME' || side === 'AWAY') && Number.isFinite(homeScore) && Number.isFinite(awayScore) && homeScore + awayScore < 2) return 'LOST';
     // "X" / "no ..." options have no confirmed meaning, and with no such event at all there is nothing to decide
     if (!actual || actual === 'NONE' || (side !== 'HOME' && side !== 'AWAY')) return null;
     return side === actual ? 'WON' : 'LOST';
@@ -1322,7 +1325,7 @@ export async function settleMatch(matchId, homeScore, awayScore, { force = false
           ? decideScorerLeg(leg.selection_name || leg.selection_id, goalScorers, homeScore, awayScore, { autoWin: process.env.PLAYER_SCORER_AUTO_WIN !== '0' })
           : determineLegOutcome(leg, {
           winner, totalGoals, bothScored, homeScore, awayScore, stats, goalOrder, goalMinutes, nextEvents, goalTimeline,
-          htStats, aggregate,
+          htStats, aggregate, finalResult: true,
           htHome: htScore ? htScore.htHome : undefined,
           htAway: htScore ? htScore.htAway : undefined,
         });
@@ -1489,6 +1492,7 @@ export async function settleStuckBets() {
           nextEvents: nextByMatch.get(leg.match_id),
           goalTimeline: timelineByMatch.get(leg.match_id),
           aggregate: aggregateByMatch.get(leg.match_id),
+          finalResult: true,
           winner: home > away ? 'HOME' : away > home ? 'AWAY' : 'DRAW',
           totalGoals: home + away,
           bothScored: home > 0 && away > 0,
