@@ -8,7 +8,7 @@ import { getBetBlockReason, describeBlockReason, nextEventKind, eventOrderOrdina
 import { readNextEventCounters, readLiveCorners, readLiveCards, liveFairProbability, liveEdge, edgeTestApplies } from '../matchSettlement.js';
 import { minuteOf } from '../marketPeriods.js';
 import { certainOutcomeReason } from '../liveCertainty.js';
-import { withLiveTwin } from '../liveTwin.js';
+import { withLiveTwin, fixtureRecordIds } from '../liveTwin.js';
 import { loadMatchStats, isStatsMarketName } from '../matchSettlement.js';
 import { findCorrelatedSelections } from '../ticketCorrelation.js';
 import { findConflictingSelection, validateStakeAmount, isLiveEventLocked } from '../betValidation.js';
@@ -268,8 +268,11 @@ router.post('/', wrap(async (req, res) => {
       }
     }
     if (LIVE_ODDS_MAX_AGE_MS > 0 && (matchRow.status === 'LIVE' || matchRow.live_status != null) && !String(sel.marketId).endsWith('-h2h')) {
+      // The odds are refreshed on whichever record of the fixture the provider has in its live list (the pre-match
+      // record the ticket points at is often not that one), so take the freshest refresh of any of them.
+      const ages = (await fixtureRecordIds(dbq, matchRow)).concat(matchRow.live_source_id || []).map((i) => getLiveDetailAgeMs(i)).filter((a) => a != null);
       const stale = isLiveDetailStale({
-        ageMs: getLiveDetailAgeMs(matchRow.id),
+        ageMs: ages.length ? Math.min(...ages) : null,
         maxAgeMs: LIVE_ODDS_MAX_AGE_MS,
         uptimeMs: process.uptime() * 1000,
       });
