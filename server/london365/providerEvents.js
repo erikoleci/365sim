@@ -164,6 +164,22 @@ const loggedTypes = new Set(); // evidence only: one log line per unconfirmed ty
 const seen = new Map(); // match id -> last result_list handled
 const SEEN_CAP = 3000;
 
+// Corners / cards the socket path logged with OUR clock minute (rounded, and behind the real clock in stoppage time: "90+1'" for a
+// corner the provider dates 94:10). The provider's list holds the real minute, so the stored one is replaced when they differ.
+// Only the minute changes (never created_at / half / minute_exact); a gap above MAX_MINUTE_FIX is not trusted as the same event.
+const MAX_MINUTE_FIX = 10;
+export function minuteCorrections(have, rows) {
+  const stored = new Map((have || []).filter((h) => h.type !== 'GOAL' && h.id != null).map((h) => [h.type + ':' + h.team + ':' + h.detail, h]));
+  const out = [];
+  for (const r of rows) {
+    const h = stored.get(r.type + ':' + r.team + ':' + r.detail);
+    if (!h || h.minute == null) continue;
+    const diff = Math.abs(Number(h.minute) - r.minute);
+    if (diff >= 1 && diff <= MAX_MINUTE_FIX) out.push({ id: h.id, minute: r.minute });
+  }
+  return out;
+}
+
 // Logs the events that are not in the table yet. Same dedupe key as the game-details path (match, type, team, count), so an
 // event both paths know is stored once. Cheap: nothing happens while the list is unchanged.
 export async function ingestProviderEvents(matchId, resultList, currentClock, { db = pool, now = Date.now(), score = null } = {}) {
@@ -187,10 +203,11 @@ export async function ingestProviderEvents(matchId, resultList, currentClock, { 
   const hasGoals = parseResultList(text).some((e) => e.type === 1);
   if (rows.length || hasGoals) {
     // One query for what is already stored (not one per event): this runs for every live game, every cycle that the list changed.
-    const { rows: have } = await db.query("SELECT type, team, detail, minute FROM match_events WHERE match_id = $1 AND type IN ('CORNER','YELLOW_CARD','GOAL')", [matchId]);
+    const { rows: have } = await db.query("SELECT type, team, detail, minute, id FROM match_events WHERE match_id = $1 AND type IN ('CORNER','YELLOW_CARD','GOAL')", [matchId]);
     const known = new Set((have || []).filter((h) => h.type !== 'GOAL').map((h) => h.type + ':' + h.team + ':' + h.detail));
     if (hasGoals) added += await reconcileGoals(matchId, text, score, (have || []).filter((h) => h.type === 'GOAL'), { db, now, nowSec });
     if (hasGoals && /(^|;)40,/.test(text)) await fillScorerNames(matchId, text, { db }).catch(() => 0);
+    for (const c of minuteCorrections(have, rows)) await db.query('UPDATE match_events SET minute = $2 WHERE id = $1', [c.id, c.minute]).catch(() => null);
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       if (known.has(r.type + ':' + r.team + ':' + r.detail)) continue;
