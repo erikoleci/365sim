@@ -354,6 +354,13 @@ const RULES = [
     const n = m[2] === 'home' ? h : m[2] === 'away' ? a : h + a;
     return won((n > 0) === y);
   }],
+  // "Rezultati i pjeses se pare Korne" (1 / X / 2): who had more corners at half-time. Same decision as "1st half - corner 1x2".
+  [/^rezultati i pjeses se 1 korne$/, (m, sel, c) => {
+    if (!/^[1x2]$/.test(sel) || !c.htStats) return null;
+    const h = fin(c.htStats.cornersHome); const a = fin(c.htStats.cornersAway);
+    if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
+    return won(resultOf(h, a) === sel.toUpperCase());
+  }],
   [/^(?:(1st half) - )?corner 1x2$/, (m, sel, c) => {
     if (!/^[1x2]$/.test(sel) || !c.stats) return null;
     let h = fin(c.stats.cornersHome); let a = fin(c.stats.cornersAway);
