@@ -102,7 +102,7 @@ router.use(requireAuth);
 
 // --- Ticket rules (kept simple & proportional to a play-money simulator,
 // not a full enterprise risk-limits system) ---
-const MIN_STAKE = 10;
+const MIN_STAKE = 50;
 // Max stake per ticket; the payout is additionally bounded by
 // MAX_POTENTIAL_RETURN and the per-selection exposure cap below.
 const MAX_STAKE = 1000000; // must match MAX_STAKE in components/BetSlip.tsx
@@ -116,7 +116,7 @@ const MAX_POTENTIAL_RETURN = 1000000;
 const MAX_SELECTION_EXPOSURE = 5000000;
 // Euro tickets use their own limits (must match components/BetSlip.tsx). For the shared risk cap below a euro
 // counts as RISK_EUR_TO_ALL lek, so euro and lek tickets add up on the same scale.
-const MIN_STAKE_EUR = 1;
+const MIN_STAKE_EUR = 0.5;
 const MAX_STAKE_EUR = 10000;
 const MAX_POTENTIAL_RETURN_EUR = 10000;
 const RISK_EUR_TO_ALL = 100;
