@@ -26,8 +26,8 @@ const PENDING_DELAY_MS = 5000;
 
 // Limits per wallet: must match the constants in server/routes/bets.js
 const LIMITS = {
-  ALL: { min: 10, maxStake: 1000000, maxReturn: 1000000, symbol: 'L' },
-  EUR: { min: 1, maxStake: 10000, maxReturn: 10000, symbol: '€' },
+  ALL: { min: 50, maxStake: 1000000, maxReturn: 1000000, symbol: 'L' },
+  EUR: { min: 0.5, maxStake: 10000, maxReturn: 10000, symbol: '€' },
 } as const;
 
 const openBetsOf = (bets: Bet[]) => bets.filter((b) => b.status === BetStatus.PENDING).length;
