@@ -167,6 +167,9 @@ const App: React.FC = () => {
         onLogout={handleLogout}
         users={admin.adminUsers}
         allBets={admin.adminAllBets}
+        betsTotal={admin.adminBetsTotal}
+        onLoadOlderBets={admin.loadOlderBets}
+        loadingOlderBets={admin.loadingOlderBets}
         onCreateUser={admin.createUser}
         onDeleteUser={admin.deleteUser}
         onAddCredit={admin.addCredit}

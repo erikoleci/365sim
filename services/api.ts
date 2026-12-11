@@ -402,6 +402,12 @@ export async function adminFetchAllBets(): Promise<any[]> {
   return data.bets.map((b) => ({ ...mapServerBet(b), user: b.user }));
 }
 
+// One page of tickets (newest first) plus the real number of tickets. The server hands out 500 per page at most.
+export async function adminFetchBetsPage(offset: number, limit = 500): Promise<{ bets: any[]; total: number }> {
+  const data = await request<{ bets: any[]; total: number }>(`/admin/bets?limit=${limit}&offset=${offset}`);
+  return { bets: data.bets.map((b) => ({ ...mapServerBet(b), user: b.user })), total: data.total };
+}
+
 export async function adminFetchAuditLog(): Promise<any[]> {
   const data = await request<{ entries: any[] }>('/admin/audit-log');
   return data.entries;

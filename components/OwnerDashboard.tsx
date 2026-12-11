@@ -20,6 +20,10 @@ interface OwnerDashboardProps {
   onLogout: () => void;
   users: User[];
   allBets: Bet[];
+  /** Real number of tickets (the list holds the newest ones plus whatever was loaded on request). */
+  betsTotal?: number;
+  onLoadOlderBets?: () => void;
+  loadingOlderBets?: boolean;
   onCreateUser: (u: { name: string; username: string; password: string; balance: number; role: 'USER' | 'AGENT' | 'ADMIN' }) => void;
   onDeleteUser: (userId: string) => void;
   onAddCredit: (userId: string, amount: number, amountEur?: number) => void;
@@ -49,7 +53,7 @@ const dual = (lek: any, eur: any) => (<>{money(lek)} L<br />€{money(eur ?? 0)}
 // AdminPanel (user/ticket/audit management) tucked in a second tab for
 // when actual changes (create agent, credit, reset password) are needed.
 const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
-  currentUser, onLogout, users, allBets,
+  currentUser, onLogout, users, allBets, betsTotal, onLoadOlderBets, loadingOlderBets,
   onCreateUser, onDeleteUser, onAddCredit, onResetPassword, onCancelBet, onResolveBet, onResolveLeg, onSetCurrency, onSetBalance,
 }) => {
   const { t } = useI18n();
@@ -572,6 +576,7 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
           <AdminPanel
             viewerRole={currentUser.role}
             users={users} allBets={allBets}
+            betsTotal={betsTotal} onLoadOlderBets={onLoadOlderBets} loadingOlderBets={loadingOlderBets}
             onCreateUser={onCreateUser} onDeleteUser={onDeleteUser}
             onAddCredit={onAddCredit} onResetPassword={onResetPassword}
             onCancelBet={onCancelBet}

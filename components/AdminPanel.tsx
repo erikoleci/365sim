@@ -16,6 +16,9 @@ import MatchupLabel from './MatchupLabel';
 interface AdminPanelProps {
   users: User[];
   allBets: Bet[];
+  betsTotal?: number;
+  onLoadOlderBets?: () => void;
+  loadingOlderBets?: boolean;
   onCreateUser: (u: Omit<User, 'id' | 'role' | 'avatar'> & { role: 'USER' | 'AGENT' | 'ADMIN'; balanceEur?: number; currency?: 'ALL' | 'EUR' | 'BOTH' }) => void;
   /** Role of whoever is looking at the panel (SUPER_ADMIN sees the extra controls). */
   viewerRole?: string;
@@ -29,7 +32,7 @@ interface AdminPanelProps {
   onSetCurrency?: (userId: string, currency: 'ALL' | 'EUR' | 'BOTH') => void;
 }
 
-const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, onDeleteUser, onAddCredit, onResetPassword, onCancelBet, onResolveBet, onResolveLeg, onSetCurrency, viewerRole }) => {
+const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, betsTotal, onLoadOlderBets, loadingOlderBets, onCreateUser, onDeleteUser, onAddCredit, onResetPassword, onCancelBet, onResolveBet, onResolveLeg, onSetCurrency, viewerRole }) => {
   const viewerIsSuper = isSuperAdminRole(viewerRole);
   const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'tickets' | 'audit' | 'markets' | 'pending'>('dashboard');
@@ -220,7 +223,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, o
           onClick={() => setActiveTab('tickets')}
           className={`px-3 sm:px-6 py-3 text-sm font-bold whitespace-nowrap ${activeTab === 'tickets' ? 'bg-brand-panel text-white border-t-2 border-brand-yellow' : 'text-brand-textMuted hover:text-white'}`}
         >
-          All Tickets ({allBets.length})
+          All Tickets ({betsTotal && betsTotal > allBets.length ? `${allBets.length}/${betsTotal}` : allBets.length})
         </button>
         {viewerIsSuper && (
           <button
@@ -646,6 +649,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, onCreateUser, o
                     )}
                   </tbody>
                 </table>
+                {onLoadOlderBets && betsTotal != null && betsTotal > allBets.length && (
+                  <div className="p-4 text-center">
+                    <button
+                      onClick={onLoadOlderBets}
+                      disabled={loadingOlderBets}
+                      className="px-4 py-2 rounded bg-brand-yellow text-black text-xs font-bold disabled:opacity-60"
+                    >
+                      {loadingOlderBets ? 'Duke ngarkuar…' : `Ngarko më të vjetrat (${allBets.length} nga ${betsTotal})`}
+                    </button>
+                  </div>
+                )}
             </div>
           </div>
         ) : (

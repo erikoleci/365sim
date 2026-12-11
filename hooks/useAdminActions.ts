@@ -1,5 +1,5 @@
 import { isAdminRole, isSuperAdminRole } from '../utils/roles';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Match, User, UserRole } from '../types';
 import * as api from '../services/api';
 import { useI18n } from '../i18n';
@@ -22,7 +22,11 @@ export type NewUser = { name: string; username: string; password: string; balanc
 export function useAdminActions({ currentUser, setCurrentUser, panelOpen, reloadMatches }: Options) {
   const { t } = useI18n();
   const [adminUsers, setAdminUsers] = useState<User[]>([]);
-  const [adminAllBets, setAdminAllBets] = useState<any[]>([]);
+  const [latestBets, setAdminAllBets] = useState<any[]>([]);
+  // Older tickets (beyond the newest 500 that reload every few seconds) are loaded once, on request, and then kept.
+  const [olderBets, setOlderBets] = useState<any[]>([]);
+  const [betsTotal, setBetsTotal] = useState(0);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [simulatingMatchId, setSimulatingMatchId] = useState<string | null>(null);
   const isAdmin = isAdminRole(currentUser?.role);
   const isSuper = isSuperAdminRole(currentUser?.role);
@@ -30,9 +34,10 @@ export function useAdminActions({ currentUser, setCurrentUser, panelOpen, reload
   const loadAdminData = useCallback(async () => {
     if (!isAdmin) return;
     try {
-      const [users, bets] = await Promise.all([api.adminFetchUsers(), api.adminFetchAllBets()]);
+      const [users, page] = await Promise.all([api.adminFetchUsers(), api.adminFetchBetsPage(0)]);
       setAdminUsers(users);
-      setAdminAllBets(bets);
+      setAdminAllBets(page.bets);
+      setBetsTotal(page.total);
     } catch (e) {
       console.error('Failed to load admin data', e);
     }
@@ -196,7 +201,27 @@ export function useAdminActions({ currentUser, setCurrentUser, panelOpen, reload
     }
   }, [simulatingMatchId, reloadMatches, loadAdminData, t]);
 
-  const reset = useCallback(() => { setAdminUsers([]); setAdminAllBets([]); }, []);
+  // Merged list: the live newest page first, then the older ones that were loaded on request (no duplicates).
+  const adminAllBets = useMemo(() => {
+    const ids = new Set(latestBets.map((b: any) => b.id));
+    return [...latestBets, ...olderBets.filter((b: any) => !ids.has(b.id))];
+  }, [latestBets, olderBets]);
 
-  return { adminUsers, adminAllBets, simulatingMatchId, createUser, deleteUser, addCredit, resetPassword, cancelBet, resolveBet, resolveLeg, setAccountCurrency, settleMatch, reset };
+  const loadOlderBets = useCallback(async () => {
+    if (loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await api.adminFetchBetsPage(latestBets.length + olderBets.length);
+      setOlderBets((cur) => [...cur, ...page.bets]);
+      setBetsTotal(page.total);
+    } catch (e) {
+      console.error('Failed to load older tickets', e);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [loadingOlder, latestBets.length, olderBets.length]);
+
+  const reset = useCallback(() => { setAdminUsers([]); setAdminAllBets([]); setOlderBets([]); setBetsTotal(0); }, []);
+
+  return { adminUsers, adminAllBets, adminBetsTotal: betsTotal, loadOlderBets, loadingOlderBets: loadingOlder, simulatingMatchId, createUser, deleteUser, addCredit, resetPassword, cancelBet, resolveBet, resolveLeg, setAccountCurrency, settleMatch, reset };
 }
