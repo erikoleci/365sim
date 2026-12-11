@@ -492,6 +492,8 @@ export function getBetBlockReason(row, market, selection, now = Date.now(), { al
       if (market) {
         const goalSpec = liveGoalLineSpec(market.name, { home: row.home_team, away: row.away_team });
         if (goalSpec) return goalLineReason(goalSpec, sel, row, now);
+        const rangeSpec = liveGoalRangeSpec(market.name);
+        if (rangeSpec) return goalRangeReason(rangeSpec, sel, row, now);
         if (isLiveBookingTotals(market.name)) return bookingTotalsReason(sel, row);
         if (isLiveRedCardMarket(market.name)) return redCardReason(row);
       }
@@ -628,6 +630,22 @@ function goalLineReason(spec, sel, row, now) {
   if (!ps || !ou) return NOT_VERIFIABLE;
   const goals = spec.side === 'home' ? ps.h : spec.side === 'away' ? ps.a : ps.h + ps.a;
   return goals >= (spec.asian ? ou.point - 0.25 : ou.point + 0.5) ? DECIDED : null;
+}
+
+// "Sasia Golave në Pjesën e 1rë" (options "0-1" / "2-3" / "4+"): the goals of the half fall in one range. A range is lost
+// for good once the half's goals are above its upper end; every other range stays open. "4+" can never be decided early.
+export function liveGoalRangeSpec(name) {
+  const { period, base } = splitPeriod(norm(name));
+  return period && /^sasia (?:e )?golave$/.test(base) ? { period } : null;
+}
+function goalRangeReason(spec, sel, row, now) {
+  const ps = periodScore(row, spec.period, now);
+  const t = norm(sel.name ?? sel.id);
+  const m = t.match(/^(\d+)\s*[-\u2013]\s*(\d+)$/) || t.match(/^(\d+)$/);
+  if (!ps || (!m && !/^\d+\s*\+$/.test(t))) return NOT_VERIFIABLE;
+  if (!m) return null;
+  const upper = Number(m[2] ?? m[1]);
+  return ps.h + ps.a > upper ? DECIDED : null;
 }
 
 function cardTotalsReason(sel, row) {
