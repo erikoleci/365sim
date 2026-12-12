@@ -117,7 +117,7 @@ const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo((
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true">
       <g transform={mirror}>
         {/* shockwave at the goal mouth */}
-        {fx.burst && [0, 0.5, 1].map((d) => (
+        {fx.burst && [0, 0.75].map((d) => (
           <circle key={d} cx={gx} cy="28" r="3" fill="none" stroke={col} strokeWidth="0.5" style={{ transformOrigin: `${gx}px 28px`, transformBox: 'view-box' as never, animation: `fx-shock 1.5s ease-out ${d}s infinite` }} />
         ))}
         {/* spot ring (free kick / penalty) */}
@@ -130,9 +130,13 @@ const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo((
         {/* the trail: glow underneath, dashed line running along the flight */}
         {fx.arrows ? (
           // waves of chevrons run at the goal: a real "attack" look, not a ball arc
-          [0, 1, 2].map((r) => [0, 1, 2].map((c) => (
-            <path key={`${r}-${c}`} d={`M${30 + c * 11} ${16 + r * 12} l4 3.4 l-4 3.4`} fill="none" stroke={col} strokeWidth={hot ? 1.3 : 1} strokeLinecap="round" strokeLinejoin="round" style={{ animation: `fx-run ${hot ? 0.7 : 1.1}s ease-in ${(c * 0.16 + r * 0.07).toFixed(2)}s infinite` }} />
-          )))
+          [0, 1, 2].map((c) => (
+            <g key={c} style={{ animation: `fx-run ${hot ? 0.7 : 1.1}s ease-in ${(c * 0.16).toFixed(2)}s infinite` }}>
+              {[0, 1, 2].map((r) => (
+                <path key={r} d={`M${30 + c * 11} ${16 + r * 12} l4 3.4 l-4 3.4`} fill="none" stroke={col} strokeWidth={hot ? 1.3 : 1} strokeLinecap="round" strokeLinejoin="round" />
+              ))}
+            </g>
+          ))
         ) : fx.nodes ? (
           <g>
             <polyline points={fx.nodes.map((n) => n.join(',')).join(' ')} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
@@ -149,12 +153,9 @@ const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo((
         ))}
         {/* the ball, flying along the path */}
         <g>
-          <ellipse rx="1.5" ry="0.55" fill="rgba(0,0,0,0.4)" transform="translate(0 1.9)">
-            <animateMotion dur={`${fx.dur}s`} repeatCount="indefinite" path={fx.path} calcMode="spline" keyTimes="0;1" keySplines="0.35 0 0.25 1" />
-          </ellipse>
-          <circle r="1.55" fill="#fff" stroke="#1b1d22" strokeWidth="0.35">
-            <animateMotion dur={`${fx.dur}s`} repeatCount="indefinite" path={fx.path} calcMode="spline" keyTimes="0;1" keySplines="0.35 0 0.25 1" />
-          </circle>
+          <animateMotion dur={`${fx.dur}s`} repeatCount="indefinite" path={fx.path} calcMode="spline" keyTimes="0;1" keySplines="0.35 0 0.25 1" />
+          <ellipse rx="1.5" ry="0.55" fill="rgba(0,0,0,0.4)" transform="translate(0 1.9)" />
+          <circle r="1.55" fill="#fff" stroke="#1b1d22" strokeWidth="0.35" />
         </g>
         {fx.offside != null && (
           <g>
@@ -174,7 +175,7 @@ const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo((
             <path d="M106.4 47.6 l-3.4 1.4 l3.4 1.4z" fill={YELLOW} />
           </g>
         )}
-        {kind === 'goal' && [0, 1, 2, 3, 4, 5].map((i) => (
+        {kind === 'goal' && [0, 2, 4].map((i) => (
           <circle key={i} cx={gx - 4} cy="28" r="0.7" fill={i % 2 ? YELLOW : '#fff'} style={{ ['--dx' as never]: `${-10 - i * 2}px`, ['--dy' as never]: `${(i - 2.5) * 7}px`, animation: `fx-spark 1.2s ease-out ${i * 0.07}s infinite` }} />
         ))}
       </g>
