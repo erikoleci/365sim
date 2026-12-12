@@ -14,6 +14,8 @@ interface LivePitchProps {
   flash?: { kind: 'YELLOW_CARD' | 'RED_CARD'; team: 'home' | 'away' } | null;
   // The small floating copy: no team pills, no text tag, just the pitch, the animation, the clock and the score.
   compact?: boolean;
+  // Off-screen copy (the user scrolled past it and the floating copy is shown): no moving effects, only clock/score/possession.
+  still?: boolean;
 }
 
 type Action = NonNullable<Match['liveAction']>;
@@ -180,7 +182,7 @@ const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo((
   );
 });
 
-const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact }) => {
+const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, still }) => {
   const { t } = useI18n();
   const isLive = match.status === MatchStatus.LIVE;
   const clockSrc = pickClockSource(match, stats);
@@ -192,7 +194,7 @@ const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact }) =
   const fx = action ? FX[action.kind] ?? null : null;
   const home = action?.side === 'home';
   const hasSide = action?.side === 'home' || action?.side === 'away';
-  const showFx = !!(fx && hasSide);
+  const showFx = !still && !!(fx && hasSide);
   const clockLabel = formatLiveClock(liveClock);
   const hasPoss = stats?.possession_home != null;
   const possHome = stats?.possession_home ?? 50;

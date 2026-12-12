@@ -56,7 +56,7 @@ const StadiumPitch: React.FC<{ match: Match; stats: LiveStatistics | null; flash
     <>
       <div ref={frameRef}>
         <div className="relative">
-          <Stadium><LivePitch match={match} stats={stats} flash={flash} /></Stadium>
+          <Stadium><LivePitch match={match} stats={stats} flash={flash} still={scrolledPast} /></Stadium>
           {cornerTeam && (
             <div key={`${action?.side}-corner`} className="absolute top-2 right-2 z-30 w-[96px] md:w-[118px] rounded-lg bg-black/75 backdrop-blur-sm ring-1 ring-white/15 shadow-xl overflow-hidden" style={{ animation: 'pitch-fade-in 0.4s ease both' }}>
               <div className="px-2 pt-1 text-left text-[11px] md:text-xs font-extrabold text-white">{t('Korner')}</div>
