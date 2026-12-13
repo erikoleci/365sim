@@ -35,3 +35,21 @@ describe('auditLegs ("Rregullo vet")', () => {
     expect(auditLegs([leg({ market_name: 'Numri i Golave në Ndeshje', selection_id: 'Lart 1.5', selection_name: 'Lart 1.5' })], by(match()))).toEqual([]);
   });
 });
+
+describe('auditLegs with the corner / card counters (Inter - Torino 13.12, ticket #583)', () => {
+  const m = match({ id: 'm9', home_team: 'Inter', away_team: 'Torino', result_home: 3, result_away: 3 });
+  const cards = (o = {}) => leg({ id: 5, match_id: 'm9', market_name: 'Lart/Poshtë Kartona', selection_id: 'Lart 3.5', selection_name: 'Lart 3.5', status: 'LOST', ...o });
+  const ex = (stats) => new Map([['m9', { stats }]]);
+  it('"Lart 3.5 kartona" closed LOST on 3 cards -> should be WON with the real 4', () => {
+    const r = auditLegs([cards()], by(m), ex({ cardsHome: 1, cardsAway: 3, yellowHome: 1, yellowAway: 2, redHome: 0, redAway: 1 }));
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ legId: 5, current: 'LOST', shouldBe: 'WON' });
+  });
+  it('a card leg that agrees with the counters is not listed', () => {
+    expect(auditLegs([cards({ status: 'WON' })], by(m), ex({ cardsHome: 1, cardsAway: 3, yellowHome: 1, yellowAway: 2, redHome: 0, redAway: 1 }))).toEqual([]);
+  });
+  it('without counters a card leg is left alone', () => {
+    expect(auditLegs([cards()], by(m))).toEqual([]);
+    expect(auditLegs([cards()], by(m), ex(undefined))).toEqual([]);
+  });
+});

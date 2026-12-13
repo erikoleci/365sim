@@ -9,7 +9,7 @@ import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import pool from '../db.js';
 import { requireAuth } from './auth.js';
-import { readLiveCorners, readLiveCards } from '../matchSettlement.js';
+import { readLiveCorners, readLiveCards, loadMatchStats, loadHtStats, legNeedsStats } from '../matchSettlement.js';
 import { settleMatch, recomputeBetStatus, creditWithLedger, refundAdminForWin, settleStuckBets, recoverFinishedWithoutResult, explainSettleBlock, wouldSettleNow } from '../matchSettlement.js';
 import { missedLiveCycles } from '../london365/liveState.js';
 import { logAudit } from '../auditLog.js';
@@ -1133,7 +1133,17 @@ router.post('/bets/:id/recheck', requireSuperAdmin, async (req, res) => {
   const { rows: legs } = await pool.query('SELECT * FROM bet_selections WHERE bet_id = $1 ORDER BY id', [bet.id]);
   const ids = [...new Set(legs.map((l) => l.match_id))];
   const { rows: matches } = ids.length ? await pool.query('SELECT * FROM matches_cache WHERE id = ANY($1::text[])', [ids]) : { rows: [] };
-  const mismatches = auditLegs(legs, new Map(matches.map((m) => [m.id, m])));
+  const matchesById = new Map(matches.map((m) => [m.id, m]));
+  // Corner / card legs need the counters of the finished match (highest over both provider records of the fixture).
+  const extras = new Map();
+  for (const l of legs) {
+    const m = matchesById.get(l.match_id);
+    if (!m || m.status !== 'FINISHED' || !legNeedsStats(l) || extras.has(l.match_id)) continue;
+    const stats = await loadMatchStats(pool, l.match_id).catch(() => undefined);
+    const htStats = await loadHtStats(pool, l.match_id, m).catch(() => undefined);
+    extras.set(l.match_id, { stats, htStats });
+  }
+  const mismatches = auditLegs(legs, matchesById, extras);
   if (!mismatches.length) return res.json({ applied: false, mismatches: [], from: bet.status, to: bet.status });
   const flips = new Map(mismatches.map((x) => [x.legId, x.shouldBe]));
   const [ticket] = planTickets(new Map([[bet.id, { ...bet, legs }]]), flips);

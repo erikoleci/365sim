@@ -110,7 +110,7 @@ function halfWithMoreOutcome(leg, kind, ctx) {
 }
 
 const STATS_MARKET = /korn|corner|karton|\bcards?\b|booking/;
-const legNeedsStats = (leg) => STATS_MARKET.test(norm(leg.market_name));
+export const legNeedsStats = (leg) => STATS_MARKET.test(norm(leg.market_name));
 const legNeedsFirstScorer = (leg) => Boolean(nthGoalSpec(norm(leg.market_name))) || GOAL_ORDER_NAMES.has(norm(leg.market_name)) || FIRST_GOAL_H1_NAMES.has(norm(leg.market_name)) || EVENT_ORDER_RE.test(norm(leg.market_name)) || isCornerRace(leg.market_name)
   || (splitCombo(leg) || []).some((p) => GOAL_ORDER_NAMES.has(norm(p.market_name)));
 

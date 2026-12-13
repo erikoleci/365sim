@@ -7,7 +7,9 @@ import { ctxFor } from './resultCorrection.js';
 
 const safe = (leg, ctx) => { try { return determineLegOutcome(leg, ctx) || null; } catch { return null; } };
 
-export function auditLegs(legs, matchesById) {
+// extrasByMatch (optional): matchId -> { stats, htStats } = the final / half-time corner and card counters, so corner and card legs are judged too.
+// Without it (or without an entry for a match) those legs are left alone, as before.
+export function auditLegs(legs, matchesById, extrasByMatch = new Map()) {
   const out = [];
   for (const leg of legs || []) {
     if (leg.status !== 'WON' && leg.status !== 'LOST') continue;
@@ -16,7 +18,8 @@ export function auditLegs(legs, matchesById) {
     if (m.rt_home != null || m.rt_away != null) continue; // extra time: the score the rules need is the one at 90'
     const home = Number(m.result_home); const away = Number(m.result_away);
     if (!Number.isFinite(home) || !Number.isFinite(away)) continue;
-    const shouldBe = safe(leg, ctxFor(home, away, m));
+    const ex = extrasByMatch.get(leg.match_id) || {};
+    const shouldBe = safe(leg, { ...ctxFor(home, away, m), stats: ex.stats, htStats: ex.htStats });
     if ((shouldBe === 'WON' || shouldBe === 'LOST') && shouldBe !== leg.status) {
       out.push({ legId: leg.id, betId: leg.bet_id, match: `${m.home_team} - ${m.away_team}`, final: `${home}-${away}`,
         market: leg.market_name, selection: leg.selection_name || leg.selection_id, current: leg.status, shouldBe });
