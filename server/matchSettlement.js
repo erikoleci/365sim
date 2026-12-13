@@ -3,7 +3,7 @@ import { isScorerMarketName, decideScorerLeg } from './playerScorer.js';
 import { sameTeam } from './fixtureDedupe.js';
 import pool from './db.js';
 import { sameFixture } from './fixtureDedupe.js';
-import { pickLiveTwin as pickLiveTwinRow, eventSourceIdFor } from './liveTwin.js';
+import { pickLiveTwin as pickLiveTwinRow, eventSourceIdFor, fixtureRecordIds } from './liveTwin.js';
 import { looseSameClub, strictSameFixture, LINK_START_TOLERANCE_MS } from './fixtureLink.js';
 export { strictSameFixture, LINK_START_TOLERANCE_MS };
 import { minuteOf, splitPeriod, marketPeriod, PERIOD_BASE_ALIASES, EXTRA_TIME_STATUSES } from './marketPeriods.js';
@@ -159,7 +159,7 @@ async function loadPenaltyCounts(client, matchId) {
 }
 
 export async function loadMatchStats(client, matchId) {
-  const base = await loadMatchStatsBase(client, matchId);
+  const base = await loadMatchStatsWithTwins(client, matchId);
   const pen = await loadPenaltyCounts(client, matchId);
   if (!pen) return base;
   if (base) return { ...base, ...pen };
@@ -180,6 +180,24 @@ export function mergeStoredWithEvents(stored, evFinal) {
     if (a != null && b != null && Number.isFinite(Number(a)) && Number.isFinite(Number(b))) out[k] = Math.max(Number(a), Number(b));
   }
   return out;
+}
+// One real fixture can exist as two provider records (catalogue + in-play) and each keeps its own event log: Inter - Torino,
+// 13 Dec: the catalogue record had Abate's yellow (63') but not Spence's (90+2'), the in-play record the opposite, so each counted 3 cards
+// and "over 3.5 cards" lost although the match had 4. A log with more events is never wrong, so every counter takes the highest value
+// found on any record of the fixture (same rule as the stored counters vs the event log, see mergeStoredWithEvents).
+async function loadMatchStatsWithTwins(client, matchId) {
+  const own = await loadMatchStatsBase(client, matchId);
+  let twinIds = [];
+  try {
+    const { rows } = await client.query('SELECT id, home_team, away_team, start_time FROM matches_cache WHERE id = $1', [matchId]);
+    if (rows && rows[0]) twinIds = (await fixtureRecordIds((sql, params) => client.query(sql, params), rows[0])).filter((id) => id !== matchId);
+  } catch { twinIds = []; }
+  let merged = own;
+  for (const id of twinIds) {
+    const other = await loadMatchStatsBase(client, id).catch(() => undefined);
+    if (other) merged = merged ? mergeStoredWithEvents(merged, other) : other;
+  }
+  return merged;
 }
 async function loadMatchStatsBase(client, matchId) {
   const stored = await loadStoredMatchStats(client, matchId);
