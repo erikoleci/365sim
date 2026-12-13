@@ -183,11 +183,55 @@ const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo((
   );
 });
 
+// Adaptive "lite" mode. The moving effects (ball, chevrons, rings) are cheap on a good phone and too much for a weak one,
+// where they make the whole page stutter. While an effect is running we count frames for ~2 s; below LITE_FPS the pitch
+// drops to a still picture (zone glow + the action tag, nothing loops) and remembers that on this device for 24 h.
+const LITE_KEY = 'pitchLiteUntil';
+const LITE_FPS = 40;
+let fpsVerified = false; // this page load already showed a smooth frame rate: no need to measure again
+const readLite = (): boolean => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('lite'); // ?lite=1 forces the still pitch, ?lite=0 the moving one (for testing)
+    if (q === '1') return true;
+    if (q === '0') { localStorage.removeItem(LITE_KEY); return false; }
+  } catch { /* no window / no storage */ }
+  try { return Number(localStorage.getItem(LITE_KEY) || 0) > Date.now(); } catch { return false; }
+};
+function usePitchLite(measure: boolean): boolean {
+  const [lite, setLite] = React.useState<boolean>(readLite);
+  React.useEffect(() => {
+    if (!measure || lite || fpsVerified || typeof requestAnimationFrame === 'undefined') return;
+    let raf = 0;
+    let frames = 0;
+    let start = 0;
+    let aborted = false;
+    const onVis = () => { aborted = true; };
+    document.addEventListener('visibilitychange', onVis);
+    const tick = (now: number) => {
+      if (aborted) return;
+      if (!start) start = now;
+      const elapsed = now - start;
+      if (elapsed > 300) frames++; // ignore the first 300 ms (layout / first paint)
+      if (elapsed < 2300) { raf = requestAnimationFrame(tick); return; }
+      const fps = frames / ((elapsed - 300) / 1000);
+      if (fps < LITE_FPS) {
+        try { localStorage.setItem(LITE_KEY, String(Date.now() + 24 * 3600 * 1000)); } catch { /* storage blocked: lite only for this visit */ }
+        setLite(true);
+      } else fpsVerified = true;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
+  }, [measure, lite]);
+  return lite;
+}
+
 const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, still }) => {
   const { t } = useI18n();
   const isLive = match.status === MatchStatus.LIVE;
   const clockSrc = pickClockSource(match, stats);
   const liveClock = useTickingClock(isLive ? clockSrc.raw : undefined, clockSrc.stamp, isLive && !isHalftime(match), clockSrc.estimated);
+  const fxWanted = !still && isLive && !isHalftime(match) && Boolean(match.liveAction && (match.liveAction.side === 'home' || match.liveAction.side === 'away'));
+  const lite = usePitchLite(fxWanted);
   if (!isLive) return null;
 
   const halftime = isHalftime(match);
@@ -225,25 +269,25 @@ const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, sti
             [home ? 'right' : 'left']: 0, width: `${fx.zoneDepth}%`,
             background: ZONE_BG(fx.tone, !!home),
             borderRadius: home ? '60% 0 0 60% / 50% 0 0 50%' : '0 60% 60% 0 / 0 50% 50% 0',
-            animation: `${hot ? 'fx-heat 1.2s' : 'pitch-fade-in 0.6s'} ease-in-out ${hot ? 'infinite' : 'both'}`,
-            willChange: hot ? 'opacity' : undefined,
+            animation: lite ? undefined : `${hot ? 'fx-heat 1.2s' : 'pitch-fade-in 0.6s'} ease-in-out ${hot ? 'infinite' : 'both'}`,
+            willChange: hot && !lite ? 'opacity' : undefined,
           }}
         />
       )}
 
       <PitchLines />
 
-      {showFx && fx && action && <ActionFx key={`${action.side}-${action.kind}`} kind={action.kind} home={!!home} fx={fx} />}
+      {showFx && !lite && fx && action && <ActionFx key={`${action.side}-${action.kind}`} kind={action.kind} home={!!home} fx={fx} />}
 
       {action && (action.kind === 'injury' || action.kind === 'substitution') && (
         <svg key={`${action.kind}-i`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true">
           {action.kind === 'injury' ? (
-            <g style={{ transformOrigin: '55px 28px', animation: 'fx-pulse 0.9s ease-in-out infinite' }}>
+            <g style={{ transformOrigin: '55px 28px', animation: lite ? undefined : 'fx-pulse 0.9s ease-in-out infinite' }}>
               <circle cx="55" cy="28" r="7" fill="rgba(0,0,0,0.35)" stroke="#fff" strokeWidth="0.5" />
               <path d="M55 23.5v9M50.5 28h9" stroke="#ff3b3b" strokeWidth="2.2" strokeLinecap="round" />
             </g>
           ) : (
-            <g style={{ animation: 'fx-pulse 1.1s ease-in-out infinite', transformOrigin: '55px 28px' }}>
+            <g style={{ animation: lite ? undefined : 'fx-pulse 1.1s ease-in-out infinite', transformOrigin: '55px 28px' }}>
               <circle cx="55" cy="28" r="8" fill="rgba(0,0,0,0.35)" stroke="#fff" strokeWidth="0.5" />
               <path d="M50.5 31 l0 -8 m-2 2.4 l2 -2.4 l2 2.4" fill="none" stroke="#3ee05a" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M59.5 25 l0 8 m-2 -2.4 l2 2.4 l2 -2.4" fill="none" stroke="#ff4d4d" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -256,7 +300,7 @@ const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, sti
       {bigText && (
         <div key={`${action?.side}-${action?.kind}-b`} className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
           <div className="text-center" style={{ animation: 'fx-banner 0.5s cubic-bezier(0.2,0.9,0.3,1.3) both' }}>
-            <div className="text-base sm:text-2xl font-black uppercase tracking-tight text-white" style={{ textShadow: `0 0 18px ${accent}, 0 2px 0 rgba(0,0,0,0.5)`, animation: hot ? 'fx-shake 0.6s ease-in-out infinite' : undefined }}>{bigText}</div>
+            <div className="text-base sm:text-2xl font-black uppercase tracking-tight text-white" style={{ textShadow: `0 0 18px ${accent}, 0 2px 0 rgba(0,0,0,0.5)`, animation: hot && !lite ? 'fx-shake 0.6s ease-in-out infinite' : undefined }}>{bigText}</div>
             {teamName && <div className="mt-0.5 text-[10px] sm:text-xs font-bold text-white/85 truncate max-w-[70vw]">{teamName}</div>}
           </div>
         </div>
@@ -291,7 +335,7 @@ const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, sti
 
       {/* clock */}
       <div className={`absolute top-1.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] md:text-sm font-bold tabular-nums whitespace-nowrap shadow-md ${halftime ? 'bg-brand-yellow text-black' : 'bg-black/60 text-white'}`}>
-        {!halftime && <span className="w-1.5 h-1.5 rounded-full bg-brand-accent animate-pulse" />}
+        {!halftime && <span className={`w-1.5 h-1.5 rounded-full bg-brand-accent${lite ? '' : ' animate-pulse'}`} />}
         <span>{halftime ? t('Pushim') : (clockLabel ?? formatLiveStatus(match))}</span>
         {compact && <span className="text-brand-yellow">{homeGoals}-{awayGoals}</span>}
       </div>
