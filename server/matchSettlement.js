@@ -1,5 +1,5 @@
 import { getProviderCorners } from './providerCounters.js';
-import { isScorerMarketName, decideScorerLeg } from './playerScorer.js';
+import { isScorerMarketName, scorerMarketSpec, decideScorerLeg } from './playerScorer.js';
 import { sameTeam } from './fixtureDedupe.js';
 import pool from './db.js';
 import { sameFixture } from './fixtureDedupe.js';
@@ -1322,7 +1322,7 @@ export async function settleMatch(matchId, homeScore, awayScore, { force = false
       for (const leg of legs) {
         affectedBetIds.add(leg.bet_id);
         const outcome = isScorerMarketName(leg.market_name)
-          ? decideScorerLeg(leg.selection_name || leg.selection_id, goalScorers, homeScore, awayScore, { autoWin: process.env.PLAYER_SCORER_AUTO_WIN !== '0' })
+          ? decideScorerLeg(leg.selection_name || leg.selection_id, goalScorers, homeScore, awayScore, { autoWin: process.env.PLAYER_SCORER_AUTO_WIN !== '0', need: scorerMarketSpec(leg.market_name).need })
           : determineLegOutcome(leg, {
           winner, totalGoals, bothScored, homeScore, awayScore, stats, goalOrder, goalMinutes, nextEvents, goalTimeline,
           htStats, aggregate, finalResult: true,
