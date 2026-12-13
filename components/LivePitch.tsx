@@ -107,79 +107,148 @@ const PitchLines: React.FC = () => {
   );
 };
 
-// The moving picture of the action: ball flight with a glowing trail, spot rings, goal shockwave.
+// The picture of the action. Everything that MOVES is a plain HTML element animated with transform / opacity only through the
+// Web Animations API, which the browser runs on the graphics chip without touching the page's main thread (the old SVG
+// animations repainted on the main thread every frame, which made weak phones stutter). Everything else (trail, rings,
+// wall, flag ...) is a still SVG drawn once.
+const sampleFlight = (path: string, mirror: boolean): Array<[number, number]> => {
+  const out: Array<[number, number]> = [];
+  try {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', path);
+    const len = el.getTotalLength();
+    for (let i = 0; i <= 10; i++) {
+      const pt = el.getPointAtLength((len * i) / 10);
+      out.push([mirror ? W - pt.x : pt.x, pt.y]);
+    }
+  } catch { /* no SVG geometry available: the ball just stays out */ }
+  return out;
+};
+
 const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo(({ kind, home, fx }) => {
   const hot = fx.tone === 'danger';
   const col = hot ? HOT : '#ffffff';
   const mirror = home ? '' : `translate(${W} 0) scale(-1 1)`;
   const gx = 107.5;
+  const boxRef = React.useRef<HTMLDivElement | null>(null);
+  const ballRef = React.useRef<HTMLDivElement | null>(null);
+  const ringRef = React.useRef<HTMLDivElement | null>(null);
+  const waveRefs = React.useRef<Array<HTMLDivElement | null>>([]);
+
+  React.useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof box.animate !== 'function') return;
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const w = box.clientWidth;
+    const h = box.clientHeight;
+    if (!w || !h) return;
+    const px = (x: number) => (x / W) * w;
+    const py = (y: number) => (y / H) * h;
+    const running: Animation[] = [];
+    const ball = ballRef.current;
+    if (ball) {
+      const pts = sampleFlight(fx.path, !home);
+      if (pts.length > 1) {
+        running.push(ball.animate(
+          pts.map(([x, y]) => ({ transform: `translate(${px(x)}px, ${py(y)}px) translate(-50%, -50%)` })),
+          { duration: fx.dur * 1000, iterations: Infinity, easing: 'cubic-bezier(0.35, 0, 0.25, 1)' },
+        ));
+        ball.style.visibility = 'visible';
+      }
+    }
+    const ring = ringRef.current;
+    if (ring) {
+      running.push(ring.animate(
+        [{ transform: 'translate(-50%, -50%) scale(0.4)', opacity: 0.9 }, { transform: 'translate(-50%, -50%) scale(3.2)', opacity: 0 }],
+        { duration: 1500, iterations: Infinity, easing: 'ease-out' },
+      ));
+    }
+    waveRefs.current.forEach((el, r) => {
+      if (!el) return;
+      el.style.fontSize = `${w * (hot ? 0.07 : 0.06)}px`;
+      const dx = px(18) * (home ? 1 : -1);
+      running.push(el.animate(
+        [{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: `translateX(${dx}px)`, opacity: 0 }],
+        { duration: (hot ? 0.7 : 1.1) * 1000, iterations: Infinity, delay: r * 120, easing: 'ease-in' },
+      ));
+    });
+    return () => running.forEach((a) => a.cancel());
+  }, [fx, home]);
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true">
-      <g transform={mirror}>
-        {/* shockwave at the goal mouth */}
-        {fx.burst && [0, 0.75].map((d) => (
-          <circle key={d} cx={gx} cy="28" r="3" fill="none" stroke={col} strokeWidth="0.5" style={{ transformOrigin: `${gx}px 28px`, transformBox: 'view-box' as never, animation: `fx-shock 1.5s ease-out ${d}s infinite` }} />
-        ))}
-        {/* spot ring (free kick / penalty) */}
-        {fx.target && (
-          <g style={{ transformOrigin: `${fx.target.x}px ${fx.target.y}px`, animation: 'fx-pulse 1s ease-in-out infinite' }}>
-            <circle cx={fx.target.x} cy={fx.target.y} r="2.2" fill="none" stroke={YELLOW} strokeWidth="0.5" />
-            <circle cx={fx.target.x} cy={fx.target.y} r="0.7" fill={YELLOW} />
-          </g>
-        )}
-        {/* the trail: glow underneath, dashed line running along the flight */}
-        {fx.arrows ? (
-          // waves of chevrons run at the goal: a real "attack" look, not a ball arc
-          [0, 1, 2].map((c) => (
-            <g key={c} style={{ animation: `fx-run ${hot ? 0.7 : 1.1}s ease-in ${(c * 0.16).toFixed(2)}s infinite` }}>
-              {[0, 1, 2].map((r) => (
-                <path key={r} d={`M${30 + c * 11} ${16 + r * 12} l4 3.4 l-4 3.4`} fill="none" stroke={col} strokeWidth={hot ? 1.3 : 1} strokeLinecap="round" strokeLinejoin="round" />
-              ))}
+    <>
+      {/* still drawings */}
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true">
+        <g transform={mirror}>
+          {fx.target && (
+            <g>
+              <circle cx={fx.target.x} cy={fx.target.y} r="2.2" fill="none" stroke={YELLOW} strokeWidth="0.5" />
+              <circle cx={fx.target.x} cy={fx.target.y} r="0.7" fill={YELLOW} />
             </g>
-          ))
-        ) : fx.nodes ? (
-          <g>
-            <polyline points={fx.nodes.map((n) => n.join(',')).join(' ')} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
-            {fx.nodes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.1" fill="none" stroke="#fff" strokeWidth="0.4" style={{ transformOrigin: `${x}px ${y}px`, animation: `fx-pulse 1.2s ease-in-out ${i * 0.25}s infinite` }} />)}
-          </g>
-        ) : (
-          <>
-            <path d={fx.path} fill="none" stroke={col} strokeWidth="2.6" strokeLinecap="round" opacity="0.2" />
-            <path d={fx.path} fill="none" stroke={col} strokeWidth="0.7" strokeLinecap="round" strokeDasharray={fx.wall != null ? undefined : '2 1.8'} />
-          </>
-        )}
-        {fx.wall != null && [-4.5, -1.5, 1.5, 4.5].map((dy, i) => (
-          <rect key={i} x={fx.wall! - 0.6} y={28 + dy - 1.2} width="1.2" height="2.4" rx="0.6" fill="#fff" opacity="0.9" style={{ animation: `fx-pulse 0.8s ease-in-out ${i * 0.1}s infinite`, transformOrigin: `${fx.wall}px ${28 + dy}px` }} />
-        ))}
-        {/* the ball, flying along the path */}
-        <g>
-          <animateMotion dur={`${fx.dur}s`} repeatCount="indefinite" path={fx.path} calcMode="spline" keyTimes="0;1" keySplines="0.35 0 0.25 1" />
-          <ellipse rx="1.5" ry="0.55" fill="rgba(0,0,0,0.4)" transform="translate(0 1.9)" />
-          <circle r="1.55" fill="#fff" stroke="#1b1d22" strokeWidth="0.35" />
+          )}
+          {fx.nodes ? (
+            <g>
+              <polyline points={fx.nodes.map((n) => n.join(',')).join(' ')} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
+              {fx.nodes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.1" fill="none" stroke="#fff" strokeWidth="0.4" />)}
+            </g>
+          ) : !fx.arrows && (
+            <>
+              <path d={fx.path} fill="none" stroke={col} strokeWidth="2.6" strokeLinecap="round" opacity="0.2" />
+              <path d={fx.path} fill="none" stroke={col} strokeWidth="0.7" strokeLinecap="round" strokeDasharray={fx.wall != null ? undefined : '2 1.8'} />
+            </>
+          )}
+          {fx.wall != null && [-4.5, -1.5, 1.5, 4.5].map((dy, i) => (
+            <rect key={i} x={fx.wall! - 0.6} y={28 + dy - 1.2} width="1.2" height="2.4" rx="0.6" fill="#fff" opacity="0.9" />
+          ))}
+          {fx.offside != null && (
+            <g>
+              <line x1={fx.offside} y1="2" x2={fx.offside} y2="54" stroke="#fff" strokeWidth="0.5" strokeDasharray="2 1.6" />
+              <path d={`M${fx.offside} 3 l5 1.8 l-5 1.8z`} fill={YELLOW} />
+            </g>
+          )}
+          {fx.touch && (
+            <g>
+              <path d="M74 54 h12" stroke={YELLOW} strokeWidth="0.9" strokeLinecap="round" />
+              <circle cx="80" cy="54" r="1.6" fill="none" stroke={YELLOW} strokeWidth="0.5" />
+            </g>
+          )}
+          {kind === 'corner' && (
+            <g>
+              <line x1="106.4" y1="52.6" x2="106.4" y2="47.6" stroke="#fff" strokeWidth="0.4" />
+              <path d="M106.4 47.6 l-3.4 1.4 l3.4 1.4z" fill={YELLOW} />
+            </g>
+          )}
         </g>
-        {fx.offside != null && (
-          <g>
-            <line x1={fx.offside} y1="2" x2={fx.offside} y2="54" stroke="#fff" strokeWidth="0.5" strokeDasharray="2 1.6" />
-            <path d={`M${fx.offside} 3 l5 1.8 l-5 1.8z`} fill={YELLOW} />
-          </g>
+      </svg>
+      {/* moving parts: HTML elements, transform / opacity only */}
+      <div ref={boxRef} className="absolute inset-0 z-[5] pointer-events-none" aria-hidden="true">
+        {fx.burst && (
+          <div
+            ref={ringRef}
+            className="absolute rounded-full"
+            style={{ left: `${((home ? gx : W - gx) / W) * 100}%`, top: '50%', width: '6%', aspectRatio: '1', border: `2px solid ${col}`, willChange: 'transform, opacity' }}
+          />
         )}
-        {fx.touch && (
-          <g style={{ animation: 'fx-pulse 0.9s ease-in-out infinite', transformOrigin: '80px 54px' }}>
-            <path d="M74 54 h12" stroke={YELLOW} strokeWidth="0.9" strokeLinecap="round" />
-            <circle cx="80" cy="54" r="1.6" fill="none" stroke={YELLOW} strokeWidth="0.5" />
-          </g>
-        )}
-        {kind === 'corner' && (
-          <g style={{ transformOrigin: '106.4px 52.6px', animation: 'fx-wave 0.9s ease-in-out infinite' }}>
-            <line x1="106.4" y1="52.6" x2="106.4" y2="47.6" stroke="#fff" strokeWidth="0.4" />
-            <path d="M106.4 47.6 l-3.4 1.4 l3.4 1.4z" fill={YELLOW} />
-          </g>
-        )}
-        {kind === 'goal' && [0, 2, 4].map((i) => (
-          <circle key={i} cx={gx - 4} cy="28" r="0.7" fill={i % 2 ? YELLOW : '#fff'} style={{ ['--dx' as never]: `${-10 - i * 2}px`, ['--dy' as never]: `${(i - 2.5) * 7}px`, animation: `fx-spark 1.2s ease-out ${i * 0.07}s infinite` }} />
+        {fx.arrows && [0, 1, 2].map((r) => (
+          <div
+            key={r}
+            ref={(el) => { waveRefs.current[r] = el; }}
+            className="absolute font-black leading-none select-none"
+            style={{
+              left: home ? '28%' : '72%', top: `${((16 + r * 12 + 3.4) / H) * 100}%`, transform: 'translate(-50%, -50%)',
+              color: col, opacity: 0, willChange: 'transform, opacity',
+            }}
+          >
+            {home ? '❯❯❯' : '❮❮❮'}
+          </div>
         ))}
-      </g>
-    </svg>
+        <div
+          ref={ballRef}
+          className="absolute rounded-full bg-white"
+          style={{ left: 0, top: 0, width: '2.8%', aspectRatio: '1', border: '1.5px solid #1b1d22', visibility: 'hidden', willChange: 'transform' }}
+        />
+      </div>
+    </>
   );
 });
 
