@@ -311,6 +311,8 @@ export function eventOrderOrdinal(marketName) {
   if (/\b(pjes\w*|half|p[12]|minut\w*|lojtar\w*|player)\b/.test(n)) return null;
   const goal = n.match(/^shenon golin e (pare|dyte)\b/);
   if (goal) return { kind: 'goal', n: goal[1] === 'pare' ? 1 : 2 };
+  const nthGoal = nthGoalSpec(n); // "Shenon golin e peste (skuadra)": the Nth goal of the match (the half-1 form returned null above)
+  if (nthGoal && !nthGoal.half1) return { kind: 'goal', n: nthGoal.n };
   const nthCorner = n.match(/^godet kornen e (pare|dyte|trete|katert|peste|gjashte|shtate|tete|nente|dhjete)\b/);
   if (nthCorner) return { kind: 'corner', n: CORNER_ORDINALS[nthCorner[1]] }; // the Nth corner of the match
   if (/^godet kornen e fundit\b/.test(n)) return { kind: 'corner', n: 0, last: true }; // the final corner of the match
