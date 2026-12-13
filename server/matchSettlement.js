@@ -1,6 +1,7 @@
 import { getProviderCorners } from './providerCounters.js';
 import { isScorerMarketName, scorerMarketSpec, decideScorerLeg } from './playerScorer.js';
 import { sameTeam } from './fixtureDedupe.js';
+import { secondYellowReds } from './cardCount.js';
 import pool from './db.js';
 import { sameFixture } from './fixtureDedupe.js';
 import { pickLiveTwin as pickLiveTwinRow, eventSourceIdFor, fixtureRecordIds } from './liveTwin.js';
@@ -119,6 +120,14 @@ const legNeedsFirstScorer = (leg) => Boolean(nthGoalSpec(norm(leg.market_name)))
 // Corner / card totals rebuilt from the match events list ("Ngjarjet"): every corner / card event carries the
 // running total of its side in `detail`, so the highest value per type and side is the total at that moment.
 // `half` (1 = first half) gives the half-time totals. undefined when the match has no events at all (nothing to rebuild from).
+// Reds of this match that ended a player's second yellow (see cardCount.js), from the logged card events in order. undefined when the lookup fails.
+async function loadSecondYellows(client, matchId) {
+  try {
+    const { rows } = await client.query(
+      `SELECT type, team, player, detail FROM match_events WHERE match_id = $1 AND type IN ('YELLOW_CARD','RED_CARD') ORDER BY created_at, id`, [matchId]);
+    return secondYellowReds(rows);
+  } catch { return undefined; }
+}
 async function loadEventCounters(client, matchId) {
   let rows;
   try {
@@ -145,7 +154,10 @@ async function loadEventCounters(client, matchId) {
     return { cornersHome: pick('CORNER', 'home', h1), cornersAway: pick('CORNER', 'away', h1), yellowHome: yh, yellowAway: ya, redHome: rh, redAway: ra, cardsHome: yh + rh, cardsAway: ya + ra };
   };
   const hasHalf = rows.some((r) => r.half != null);
-  return { final: pack(false), ht: hasHalf ? pack(true) : undefined };
+  const sy = await loadSecondYellows(client, matchId);
+  const final = pack(false);
+  if (sy) { final.redSecondHome = sy.home; final.redSecondAway = sy.away; }
+  return { final, ht: hasHalf ? pack(true) : undefined };
 }
 
 // Penalty kicks logged as PENALTY events (VC x1236, see london365GameDetails.js), per side. undefined when the lookup fails.
@@ -170,7 +182,7 @@ export async function loadMatchStats(client, matchId) {
 // while a match is on and fall behind when the server restarts mid-match (Inter - Stuttgart, 25 Nov: stored corners 10-5, event log 11-6,
 // the real match 11-6, and the "8th corner" ticket stayed open). The log comes from the provider's own list, one row per event, so
 // a log that has more is never wrong, and one that has fewer is simply incomplete and leaves the stored value alone.
-const STAT_KEYS = ['cornersHome', 'cornersAway', 'cardsHome', 'cardsAway', 'yellowHome', 'yellowAway', 'redHome', 'redAway'];
+const STAT_KEYS = ['cornersHome', 'cornersAway', 'cardsHome', 'cardsAway', 'yellowHome', 'yellowAway', 'redHome', 'redAway', 'redSecondHome', 'redSecondAway'];
 export function mergeStoredWithEvents(stored, evFinal) {
   if (!stored) return evFinal;
   if (!evFinal) return stored;
@@ -549,7 +561,10 @@ export async function readLiveCards(client, matchId, now = Date.now(), maxAgeMs 
       }
     }
   } catch { fromDb = null; }
-  if (fromDb && fromDb.fresh) return fromDb;
+  if (fromDb && fromDb.fresh) {
+    const sy = await loadSecondYellows(client, matchId); // the counters do not say which reds were second yellows: the event log does
+    return sy ? { ...fromDb, redSecondHome: sy.home, redSecondAway: sy.away } : fromDb;
+  }
   return (await cardsFromEvents(client, matchId, now, maxAgeMs)) || fromDb;
 }
 // The statistics feed does not deliver for every match (no live_statistics row at all), yet the game-details socket still logs each
@@ -570,9 +585,11 @@ export async function cardsFromEvents(client, matchId, now = Date.now(), maxAgeM
       if (row.team !== 'home' && row.team !== 'away') return null;
       c[row.type][row.team] += Number(row.n);
     }
+    const sy = await loadSecondYellows(client, matchId);
     return {
       home: c.YELLOW_CARD.home + c.RED_CARD.home, away: c.YELLOW_CARD.away + c.RED_CARD.away, fresh: true,
       yellowHome: c.YELLOW_CARD.home, yellowAway: c.YELLOW_CARD.away, redHome: c.RED_CARD.home, redAway: c.RED_CARD.away,
+      ...(sy ? { redSecondHome: sy.home, redSecondAway: sy.away } : {}),
     };
   } catch { return null; }
 }
@@ -757,9 +774,9 @@ function statsOutcome(leg, marketName, stats, { home, away }) {
   const kind = isCorners ? 'corners' : /\bkuq\b|\bred\b/.test(marketName) ? 'red' : /\bverdh|\byellow\b/.test(marketName) ? 'yellow' : 'cards';
   let h = numOrNaN(stats[kind + 'Home']);
   let a = numOrNaN(stats[kind + 'Away']);
-  if (kind === 'cards' && /karton|\bcards?\b/.test(marketName)) { // red = 2 cards, see cardsCounted (marketRules.js)
-    h = cardsCounted(numOrNaN(stats.yellowHome), numOrNaN(stats.redHome), h);
-    a = cardsCounted(numOrNaN(stats.yellowAway), numOrNaN(stats.redAway), a);
+  if (kind === 'cards' && /karton|\bcards?\b/.test(marketName)) { // second-yellow red = 2 cards, see cardCount.js
+    h = cardsCounted(numOrNaN(stats.yellowHome), numOrNaN(stats.redHome), h, numOrNaN(stats.redSecondHome));
+    a = cardsCounted(numOrNaN(stats.yellowAway), numOrNaN(stats.redAway), a, numOrNaN(stats.redSecondAway));
   }
   if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
   let total = h + a;

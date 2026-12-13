@@ -54,19 +54,25 @@ describe('auditLegs with the corner / card counters (Inter - Torino 13.12, ticke
   });
 });
 
-describe('card totals: a yellow is 1 card, a red is 2', () => {
+describe('card totals: yellow 1, straight red 1, red after a second yellow 2', () => {
   const m = match({ id: 'm9', home_team: 'Inter', away_team: 'Torino', result_home: 3, result_away: 3 });
   const l = (sel, status = 'WON', name = 'Lart/Poshtë Kartona') => leg({ id: 7, match_id: 'm9', market_name: name, selection_id: sel, selection_name: sel, status });
-  const st = (o) => new Map([['m9', { stats: { cardsHome: 1, cardsAway: 3, yellowHome: 1, yellowAway: 2, redHome: 0, redAway: 1, ...o } }]]); // 3 yellows + 1 red = 5
-  it('Over 4.5 wins on 3 yellows + 1 red (5), Over 5.5 does not', () => {
-    expect(auditLegs([l('Lart 4.5', 'LOST')], by(m), st({}))[0]).toMatchObject({ shouldBe: 'WON' });
-    expect(auditLegs([l('Lart 5.5', 'WON')], by(m), st({}))[0]).toMatchObject({ shouldBe: 'LOST' });
-    expect(auditLegs([l('Lart 4.5', 'WON')], by(m), st({}))).toEqual([]);
+  // Inter - Torino: away yellows Comuzzo + Abate, Comuzzo sent off on his second yellow; home yellow Spence
+  const inter = (o) => new Map([['m9', { stats: { cardsHome: 1, cardsAway: 3, yellowHome: 1, yellowAway: 2, redHome: 0, redAway: 1, redSecondHome: 0, redSecondAway: 1, ...o } }]]);
+  it('Inter - Torino = 5 cards: Over 4.5 wins, Over 5.5 does not', () => {
+    expect(auditLegs([l('Lart 4.5', 'LOST')], by(m), inter({}))[0]).toMatchObject({ shouldBe: 'WON' });
+    expect(auditLegs([l('Lart 5.5', 'WON')], by(m), inter({}))[0]).toMatchObject({ shouldBe: 'LOST' });
+    expect(auditLegs([l('Lart 4.5', 'WON')], by(m), inter({}))).toEqual([]);
   });
-  it('team totals use the same weight (away: 2 yellows + 1 red = 4)', () => {
-    expect(auditLegs([l('Lart 3.5', 'LOST', 'Udhetuesi Total Kartona')], by(m), st({}))[0]).toMatchObject({ shouldBe: 'WON' });
+  it('the same cards with a STRAIGHT red are 4: Over 4.5 does not win', () => {
+    expect(auditLegs([l('Lart 4.5', 'WON')], by(m), inter({ redSecondAway: 0 }))[0]).toMatchObject({ shouldBe: 'LOST' });
+    expect(auditLegs([l('Lart 3.5', 'LOST')], by(m), inter({ redSecondAway: 0 }))[0]).toMatchObject({ shouldBe: 'WON' });
   });
-  it('without the colour split the feed total is used (4)', () => {
+  it('team totals use the same count (away: 2 yellows + red after a second yellow = 4)', () => {
+    expect(auditLegs([l('Lart 3.5', 'LOST', 'Udhetuesi Total Kartona')], by(m), inter({}))[0]).toMatchObject({ shouldBe: 'WON' });
+    expect(auditLegs([l('Lart 4.5', 'WON', 'Udhetuesi Total Kartona')], by(m), inter({}))[0]).toMatchObject({ shouldBe: 'LOST' });
+  });
+  it('without the colour split the feed total is used', () => {
     const noSplit = new Map([['m9', { stats: { cardsHome: 1, cardsAway: 3 } }]]);
     expect(auditLegs([l('Lart 4.5', 'LOST')], by(m), noSplit)).toEqual([]);
   });

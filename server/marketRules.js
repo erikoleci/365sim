@@ -21,6 +21,8 @@
 
 import { isScorerMarketName, playerScorerOffered } from './playerScorer.js';
 import { isPenaltyLocked } from './penaltyLock.js';
+import { cardsCounted } from './cardCount.js';
+export { cardsCounted };
 import { isGoalPaused } from './goalPause.js';
 import { matchExtraMarket, UNSETTLEABLE_NAME } from './extraMarkets.js';
 import { parseProviderMarket, teamGoalsOption } from './providerMarkets.js';
@@ -650,18 +652,10 @@ function goalRangeReason(spec, sel, row, now) {
   return ps.h + ps.a > upper ? DECIDED : null;
 }
 
-// Card COUNT markets ("Lart/Poshtë Kartona", team card totals, exact / range): a yellow counts 1 card and a red card 2 (a second yellow that
-// ends in a red is the red, never counted on top: the feed logs it as one RED_CARD). Owner's decision 13.12 (Inter - Torino: yellows 62' 63'
-// 90+2' and Comuzzo's second yellow 84' = 1 + 1 + 1 + 2 = 5 cards). `plain` = the feed's own yellow + red total, used only when the colour
-// split is missing. Booking POINTS markets and the order of cards ("next card") are not affected.
-export const RED_CARD_WEIGHT = 2;
-export function cardsCounted(yellow, red, plain) {
-  return Number.isFinite(yellow) && Number.isFinite(red) ? yellow + RED_CARD_WEIGHT * red : plain;
-}
 function cardTotalsReason(sel, row) {
   const lc = liveCounterFreshAndEarly(row.live_cards, row);
   if (!lc) return NOT_VERIFIABLE;
-  const total = cardsCounted(lc.yellowHome, lc.redHome, lc.home) + cardsCounted(lc.yellowAway, lc.redAway, lc.away);
+  const total = cardsCounted(lc.yellowHome, lc.redHome, lc.home, lc.redSecondHome) + cardsCounted(lc.yellowAway, lc.redAway, lc.away, lc.redSecondAway);
   const ou = parseOverUnder(sel.id) || parseOverUnder(sel.name);
   if (ou) return total > ou.point ? DECIDED : null; // Over already won / Under already lost
   const m = norm(sel.name ?? sel.id).match(/^sakte\s+(\d+)$/);
