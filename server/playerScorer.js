@@ -8,7 +8,16 @@ const norm = (s) => String(s ?? '')
   .replace(/\s+/g, ' ').trim();
 
 export const SCORER_MARKET_NAME = 'shenon gol lojtari';
-export const isScorerMarketName = (name) => norm(name) === SCORER_MARKET_NAME;
+// The provider's scorer markets that are settled from the goal log: "Shenon Gol Lojtari" and its twin "Shenon gol gjate ndeshjes
+// Lojtari" (scores at least once), "Shenon 2 / 3 ose me shume gola lojtari" (scores at least that many). -> { need } or null.
+const MULTI_SCORER_RE = /^shenon (2|3) ose me shume gola lojtari$/;
+export function scorerMarketSpec(name) {
+  const n = norm(name);
+  if (n === SCORER_MARKET_NAME || n === 'shenon gol gjate ndeshjes lojtari') return { need: 1 };
+  const m = n.match(MULTI_SCORER_RE);
+  return m ? { need: Number(m[1]) } : null;
+}
+export const isScorerMarketName = (name) => scorerMarketSpec(name) !== null;
 
 const leagueSet = () => new Set(String(process.env.PLAYER_SCORER_LEAGUES || '').split(',').map((s) => s.trim()).filter(Boolean));
 // Pre-match only: once the match has started the market is closed (a goal already in would decide it).
@@ -35,7 +44,7 @@ const withoutOwnGoalTag = (s) => String(s || '').replace(/\(\s*a\.?\s*g\.?\s*\)|
 //  WON  : a goal carries this player's name (a goal marked as an own goal never counts: the bet is left to the admin).
 //  LOST : the final score is known, EVERY goal of the match is logged with a name, and none of them is this player's
 //         (0-0: no goal, no scorer: LOST).
-export function decideScorerLeg(selectionName, goals, homeScore, awayScore, { autoWin = false } = {}) {
+export function decideScorerLeg(selectionName, goals, homeScore, awayScore, { autoWin = false, need = 1 } = {}) {
   const total = Number(homeScore) + Number(awayScore);
   if (!Number.isFinite(total)) return null;
   const list = Array.isArray(goals) ? goals : [];
@@ -44,7 +53,7 @@ export function decideScorerLeg(selectionName, goals, homeScore, awayScore, { au
   // own-goal scorer's name (Everton - Liverpool 29.11: Frimpong, a Liverpool player, appears as an Everton goal). Without a squad list
   // a win can be wrong for an own-goal scorer. The settlement turns the automatic win ON by default (owner's decision 29.11);
   // PLAYER_SCORER_AUTO_WIN=0 leaves every win to the admin. A goal marked (a.g.) / own goal is always left to the admin.
-  if (hit.length) return autoWin && !hit.some((g) => OWN_GOAL_RE.test(String(g.player) + ' ' + String(g.detail || ''))) ? 'WON' : null;
+  if (hit.length >= need) return autoWin && !hit.some((g) => OWN_GOAL_RE.test(String(g.player) + ' ' + String(g.detail || ''))) ? 'WON' : null;
   if (total === 0) return list.length === 0 ? 'LOST' : null;
   if (list.length !== total) return null; // a goal is missing from the log: cannot say nobody else scored
   if (list.some((g) => !g || !String(g.player || '').trim())) return null; // a goal without a name might be this player's
