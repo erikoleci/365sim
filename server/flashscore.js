@@ -1,5 +1,5 @@
-// Flashscore, SCORERS' NAMES ONLY. The bundled scraper is started by the app itself (flashscoreProc.js); FLASHSCORE=0 turns it off.
-// It only fills in the player name of GOAL rows our provider already logged: never scores, minutes, halves, clocks, statuses, odds, corners, cards, and it never settles anything.
+// Flashscore: SCORERS' and CARDED players' NAMES, plus which red card was a second yellow. The bundled scraper is started by the app itself (flashscoreProc.js); FLASHSCORE=0 turns it off.
+// It only fills in the player name of GOAL / YELLOW_CARD / RED_CARD rows our provider already logged (and marks a red as "(2nd yellow)"): never scores, minutes, halves, clocks, statuses, odds, corners, and it never adds a card or settles anything.
 // Matches are linked to their Flashscore fixture by team names + kick-off; a match whose incidents do not add up to Flashscore's score is skipped.
 // Optional: FLASHSCORE_URL (external service)   FLASHSCORE_INTERVAL_MS (default 90000, min 30000)   FLASHSCORE_BACKFILL_HOURS (default 30)
 import { pool } from './db.js';
@@ -33,6 +33,45 @@ async function logGoals(row, goals) {
     if (e.__set) { await pool.query('UPDATE match_events SET player = $2 WHERE id = $1 AND player IS NULL', [e.id, e.player]); named++; }
   }
   return named;
+}
+
+// Cards: the provider's card rows get the carded player's NAME, and a red card that Flashscore shows as a second yellow ("Yellow/Red") is marked
+// "(2nd yellow)" in the player field (like "(a.g.)" on own goals), because the provider logs it as a plain red and the card markets count it as 2
+// (cardCount.js). Linked by side + type + minute (+-1), NOT by order: a card the provider missed (Inter - Torino 13.12) must not shift the others.
+// Nothing is ever added or moved; an already written name is kept, only the mark is added.
+export const SECOND_YELLOW_MARK = ' (2nd yellow)';
+const nameKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\(.*?\)/g, ' ').split(/[^a-z0-9]+/).filter((t) => t.length >= 3).sort((a, b) => b.length - a.length)[0] || '';
+async function logCards(row, fsCards) {
+  const { rows: mine } = await pool.query(
+    "SELECT id, team, type, player, minute FROM match_events WHERE match_id = $1 AND type IN ('YELLOW_CARD','RED_CARD') ORDER BY created_at, id", [row.id]);
+  if (!mine || !mine.length) return 0;
+  const sideOf = (team) => (team === row.home_team ? 'home' : team === row.away_team ? 'away' : team);
+  // a Flashscore red is a second yellow when the same player (surname) already has a yellow of that side, the "Yellow/Red" row's own yellow included
+  const cards = fsCards.map((c) => ({ ...c, side: sideOf(c.team) }));
+  for (const c of cards) {
+    c.second = c.type === 'RED_CARD' && cards.some((y) => y.type === 'YELLOW_CARD' && y.side === c.side && nameKey(y.player) && nameKey(y.player) === nameKey(c.player) && Number(y.minute) <= Number(c.minute));
+  }
+  const used = new Set();
+  let changed = 0;
+  for (const e of mine) {
+    if (!Number.isFinite(Number(e.minute))) continue;
+    let best = null;
+    for (const c of cards) {
+      if (used.has(c) || c.type !== e.type || c.side !== e.team) continue;
+      const d = Math.abs(Number(c.minute) - Number(e.minute));
+      if (d <= 1 && (!best || d < best.d)) best = { c, d };
+    }
+    if (!best) continue;
+    used.add(best.c);
+    let name = e.player || best.c.player || null;
+    if (best.c.second && name && !/\(2nd yellow\)/i.test(name)) name += SECOND_YELLOW_MARK;
+    else if (best.c.second && !name) name = SECOND_YELLOW_MARK.trim();
+    if (name && name !== e.player) {
+      await pool.query('UPDATE match_events SET player = $2 WHERE id = $1', [e.id, name]);
+      changed++;
+    }
+  }
+  return changed;
 }
 
 const doneFinished = new Set();
@@ -70,6 +109,7 @@ export async function runFlashscore({ now = Date.now(), fetchImpl = globalThis.f
       const ev = incidentRows(summary, f, row.home_team, row.away_team);
       if (ev) {
         out.named += await logGoals(row, ev.filter((e) => e.type === 'GOAL'));
+        out.cards = (out.cards || 0) + await logCards(row, ev.filter((e) => e.type === 'YELLOW_CARD' || e.type === 'RED_CARD'));
         if (row.status === 'FINISHED') doneFinished.add(row.id);
       } else {
         const msg = incidentDiag(summary, f);

@@ -77,3 +77,18 @@ describe('card totals: yellow 1, straight red 1, red after a second yellow 2', (
     expect(auditLegs([l('Lart 4.5', 'LOST')], by(m), noSplit)).toEqual([]);
   });
 });
+
+describe('card totals when the logs cannot tell whether a red was a second yellow', () => {
+  const m = match({ id: 'm9', home_team: 'Inter', away_team: 'Torino', result_home: 3, result_away: 3 });
+  const l = (sel, status) => leg({ id: 8, match_id: 'm9', market_name: 'Lart/Poshtë Kartona', selection_id: sel, selection_name: sel, status });
+  // 3 yellows + 1 red that may or may not have been a second yellow: 4 or 5 cards
+  const unsure = new Map([['m9', { stats: { cardsHome: 1, cardsAway: 3, yellowHome: 1, yellowAway: 2, redHome: 0, redAway: 1, redSecondHome: 0, redSecondAway: 0, redPossibleHome: 0, redPossibleAway: 1 } }]]);
+  it('a result that is the same at 4 and at 5 cards is judged (Over 3.5: both WON)', () => {
+    expect(auditLegs([l('Lart 3.5', 'LOST')], by(m), unsure)[0]).toMatchObject({ shouldBe: 'WON' });
+    expect(auditLegs([l('Lart 5.5', 'WON')], by(m), unsure)[0]).toMatchObject({ shouldBe: 'LOST' });
+  });
+  it('a result that differs (Over 4.5: LOST at 4, WON at 5) is never decided: left alone / PENDING', () => {
+    expect(auditLegs([l('Lart 4.5', 'LOST')], by(m), unsure)).toEqual([]);
+    expect(auditLegs([l('Lart 4.5', 'WON')], by(m), unsure)).toEqual([]);
+  });
+});

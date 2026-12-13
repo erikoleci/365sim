@@ -156,7 +156,7 @@ async function loadEventCounters(client, matchId) {
   const hasHalf = rows.some((r) => r.half != null);
   const sy = await loadSecondYellows(client, matchId);
   const final = pack(false);
-  if (sy) { final.redSecondHome = sy.home; final.redSecondAway = sy.away; }
+  if (sy) { final.redSecondHome = sy.home; final.redSecondAway = sy.away; final.redPossibleHome = sy.possibleHome; final.redPossibleAway = sy.possibleAway; }
   return { final, ht: hasHalf ? pack(true) : undefined };
 }
 
@@ -182,7 +182,7 @@ export async function loadMatchStats(client, matchId) {
 // while a match is on and fall behind when the server restarts mid-match (Inter - Stuttgart, 25 Nov: stored corners 10-5, event log 11-6,
 // the real match 11-6, and the "8th corner" ticket stayed open). The log comes from the provider's own list, one row per event, so
 // a log that has more is never wrong, and one that has fewer is simply incomplete and leaves the stored value alone.
-const STAT_KEYS = ['cornersHome', 'cornersAway', 'cardsHome', 'cardsAway', 'yellowHome', 'yellowAway', 'redHome', 'redAway', 'redSecondHome', 'redSecondAway'];
+const STAT_KEYS = ['cornersHome', 'cornersAway', 'cardsHome', 'cardsAway', 'yellowHome', 'yellowAway', 'redHome', 'redAway', 'redSecondHome', 'redSecondAway', 'redPossibleHome', 'redPossibleAway'];
 export function mergeStoredWithEvents(stored, evFinal) {
   if (!stored) return evFinal;
   if (!evFinal) return stored;
@@ -764,7 +764,17 @@ function parseHandicap(leg) {
 // or undefined when we have no counters for the match -- then the leg stays PENDING.
 // cards = yellow + red per team (how the feed counts them); booking-points, "red card"
 // and first-half corner/card markets are NOT decided here (no data), they stay PENDING.
-function statsOutcome(leg, marketName, stats, { home, away }) {
+// Card counts depend on which reds were second yellows (cardCount.js). Where the logs cannot tell (no player names), the leg is judged with
+// those reds counted 1 and counted 2: the same result both ways settles, a different result stays PENDING for the admin (never guessed).
+function statsOutcome(leg, marketName, stats, teams) {
+  const low = statsOutcomeAt(leg, marketName, stats, teams, 0, 0);
+  if (!low || !stats) return low;
+  const unsureHome = Math.max(0, (numOrNaN(stats.redPossibleHome) || 0) - (numOrNaN(stats.redSecondHome) || 0));
+  const unsureAway = Math.max(0, (numOrNaN(stats.redPossibleAway) || 0) - (numOrNaN(stats.redSecondAway) || 0));
+  if (!unsureHome && !unsureAway) return low;
+  return statsOutcomeAt(leg, marketName, stats, teams, unsureHome, unsureAway) === low ? low : null;
+}
+function statsOutcomeAt(leg, marketName, stats, { home, away }, bumpHome, bumpAway) {
   const isCorners = /korn|corner/.test(marketName);
   const isCards = /karton|\bcards?\b|booking/.test(marketName);
   if (!isCorners && !isCards) return undefined; // not a stats market
@@ -777,6 +787,7 @@ function statsOutcome(leg, marketName, stats, { home, away }) {
   if (kind === 'cards' && /karton|\bcards?\b/.test(marketName)) { // second-yellow red = 2 cards, see cardCount.js
     h = cardsCounted(numOrNaN(stats.yellowHome), numOrNaN(stats.redHome), h, numOrNaN(stats.redSecondHome));
     a = cardsCounted(numOrNaN(stats.yellowAway), numOrNaN(stats.redAway), a, numOrNaN(stats.redSecondAway));
+    h += bumpHome; a += bumpAway; // upper bound: the reds that may have been second yellows (see statsOutcome)
   }
   if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
   let total = h + a;
