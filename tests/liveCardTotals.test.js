@@ -184,3 +184,18 @@ describe('more markets open in play from live data', () => {
     expect(g(R(), '1st half - Total bookings', 'Lart 1.5')).toBe('FIRST_HALF_OVER'); // halves stay closed (at 60')
   });
 });
+
+describe('live card totals: a red card counts 2', () => {
+  const colours = (yh, ya, rh, ra) => ({ home: yh + rh, away: ya + ra, yellowHome: yh, yellowAway: ya, redHome: rh, redAway: ra, fresh: true });
+  it('3 yellows + 1 red = 5 cards: Over 4.5 is already decided, Under 5.5 is still open', () => {
+    const r = row({ live_cards: colours(1, 2, 0, 1) });
+    expect(reason(r, 'Lart 4.5')).toBe('OUTCOME_DECIDED');
+    expect(reason(r, 'Lart 5.5')).toBeNull();
+    expect(reason(r, 'Poshte 4.5')).toBe('OUTCOME_DECIDED'); // Under 4.5 is lost
+  });
+  it('without the colour split the plain total is used', () => {
+    const r = row({ live_cards: { home: 2, away: 2, fresh: true } });
+    expect(reason(r, 'Lart 3.5')).toBe('OUTCOME_DECIDED');
+    expect(reason(r, 'Lart 4.5')).toBeNull();
+  });
+});

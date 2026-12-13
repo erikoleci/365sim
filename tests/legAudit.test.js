@@ -40,7 +40,7 @@ describe('auditLegs with the corner / card counters (Inter - Torino 13.12, ticke
   const m = match({ id: 'm9', home_team: 'Inter', away_team: 'Torino', result_home: 3, result_away: 3 });
   const cards = (o = {}) => leg({ id: 5, match_id: 'm9', market_name: 'Lart/Poshtë Kartona', selection_id: 'Lart 3.5', selection_name: 'Lart 3.5', status: 'LOST', ...o });
   const ex = (stats) => new Map([['m9', { stats }]]);
-  it('"Lart 3.5 kartona" closed LOST on 3 cards -> should be WON with the real 4', () => {
+  it('"Lart 3.5 kartona" closed LOST on 3 cards -> should be WON (3 yellows + a red = 3 + 2 = 5 cards)', () => {
     const r = auditLegs([cards()], by(m), ex({ cardsHome: 1, cardsAway: 3, yellowHome: 1, yellowAway: 2, redHome: 0, redAway: 1 }));
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ legId: 5, current: 'LOST', shouldBe: 'WON' });
@@ -51,5 +51,23 @@ describe('auditLegs with the corner / card counters (Inter - Torino 13.12, ticke
   it('without counters a card leg is left alone', () => {
     expect(auditLegs([cards()], by(m))).toEqual([]);
     expect(auditLegs([cards()], by(m), ex(undefined))).toEqual([]);
+  });
+});
+
+describe('card totals: a yellow is 1 card, a red is 2', () => {
+  const m = match({ id: 'm9', home_team: 'Inter', away_team: 'Torino', result_home: 3, result_away: 3 });
+  const l = (sel, status = 'WON', name = 'Lart/Poshtë Kartona') => leg({ id: 7, match_id: 'm9', market_name: name, selection_id: sel, selection_name: sel, status });
+  const st = (o) => new Map([['m9', { stats: { cardsHome: 1, cardsAway: 3, yellowHome: 1, yellowAway: 2, redHome: 0, redAway: 1, ...o } }]]); // 3 yellows + 1 red = 5
+  it('Over 4.5 wins on 3 yellows + 1 red (5), Over 5.5 does not', () => {
+    expect(auditLegs([l('Lart 4.5', 'LOST')], by(m), st({}))[0]).toMatchObject({ shouldBe: 'WON' });
+    expect(auditLegs([l('Lart 5.5', 'WON')], by(m), st({}))[0]).toMatchObject({ shouldBe: 'LOST' });
+    expect(auditLegs([l('Lart 4.5', 'WON')], by(m), st({}))).toEqual([]);
+  });
+  it('team totals use the same weight (away: 2 yellows + 1 red = 4)', () => {
+    expect(auditLegs([l('Lart 3.5', 'LOST', 'Udhetuesi Total Kartona')], by(m), st({}))[0]).toMatchObject({ shouldBe: 'WON' });
+  });
+  it('without the colour split the feed total is used (4)', () => {
+    const noSplit = new Map([['m9', { stats: { cardsHome: 1, cardsAway: 3 } }]]);
+    expect(auditLegs([l('Lart 4.5', 'LOST')], by(m), noSplit)).toEqual([]);
   });
 });

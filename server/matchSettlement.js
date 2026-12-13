@@ -13,7 +13,7 @@ import { ticketOutcome } from './ticketOutcome.js';
 import {
   goalCountOption, TOTAL_GOALS_PREFIXES, H2H_NAMES, BTTS_NAMES, DOUBLE_CHANCE_NAMES, CORRECT_SCORE_NAMES, HANDICAP_NAMES, parseOverUnder,
   STATS_UNDECIDABLE, EVENT_ORDER_RE, FIRST_TEAM_TO_SCORE_NAMES, LAST_TEAM_TO_SCORE_NAMES, FIRST_GOAL_NAMES, LAST_GOAL_NAMES, BOTH_HALVES_NAMES, GOAL_ORDER_NAMES, FIRST_GOAL_H1_NAMES, nthGoalSpec,
-  nextEventKind, CORNER_ORDINALS, isCornerRace, parseCornerRaceOption,
+  nextEventKind, CORNER_ORDINALS, isCornerRace, parseCornerRaceOption, cardsCounted,
 } from './marketRules.js';
 import { parseProviderMarket, providerOutcome, goalTimelineFromRows } from './providerMarkets.js';
 
@@ -755,8 +755,12 @@ function statsOutcome(leg, marketName, stats, { home, away }) {
   if (STATS_UNDECIDABLE.test(marketName.replace(/p1\s*\+\s*p2/g, ''))) return null;
   // red-only / yellow-only card markets use their own counters; plain card markets yellow+red.
   const kind = isCorners ? 'corners' : /\bkuq\b|\bred\b/.test(marketName) ? 'red' : /\bverdh|\byellow\b/.test(marketName) ? 'yellow' : 'cards';
-  const h = numOrNaN(stats[kind + 'Home']);
-  const a = numOrNaN(stats[kind + 'Away']);
+  let h = numOrNaN(stats[kind + 'Home']);
+  let a = numOrNaN(stats[kind + 'Away']);
+  if (kind === 'cards' && /karton|\bcards?\b/.test(marketName)) { // red = 2 cards, see cardsCounted (marketRules.js)
+    h = cardsCounted(numOrNaN(stats.yellowHome), numOrNaN(stats.redHome), h);
+    a = cardsCounted(numOrNaN(stats.yellowAway), numOrNaN(stats.redAway), a);
+  }
   if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
   let total = h + a;
   const rest = marketName.replace(/p1\s*\+\s*p2/g, '');
