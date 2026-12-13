@@ -107,87 +107,200 @@ const PitchLines: React.FC = () => {
   );
 };
 
-// The moving picture of the action: ball flight with a glowing trail, spot rings, goal shockwave.
+// The picture of the action. Everything that MOVES is a plain HTML element animated with transform / opacity only through the
+// Web Animations API, which the browser runs on the graphics chip without touching the page's main thread (the old SVG
+// animations repainted on the main thread every frame, which made weak phones stutter). Everything else (trail, rings,
+// wall, flag ...) is a still SVG drawn once.
+const sampleFlight = (path: string, mirror: boolean): Array<[number, number]> => {
+  const out: Array<[number, number]> = [];
+  try {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', path);
+    const len = el.getTotalLength();
+    for (let i = 0; i <= 10; i++) {
+      const pt = el.getPointAtLength((len * i) / 10);
+      out.push([mirror ? W - pt.x : pt.x, pt.y]);
+    }
+  } catch { /* no SVG geometry available: the ball just stays out */ }
+  return out;
+};
+
 const ActionFx: React.FC<{ kind: string; home: boolean; fx: Fx }> = React.memo(({ kind, home, fx }) => {
   const hot = fx.tone === 'danger';
   const col = hot ? HOT : '#ffffff';
   const mirror = home ? '' : `translate(${W} 0) scale(-1 1)`;
   const gx = 107.5;
+  const boxRef = React.useRef<HTMLDivElement | null>(null);
+  const ballRef = React.useRef<HTMLDivElement | null>(null);
+  const ringRef = React.useRef<HTMLDivElement | null>(null);
+  const waveRefs = React.useRef<Array<HTMLDivElement | null>>([]);
+
+  React.useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof box.animate !== 'function') return;
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const w = box.clientWidth;
+    const h = box.clientHeight;
+    if (!w || !h) return;
+    const px = (x: number) => (x / W) * w;
+    const py = (y: number) => (y / H) * h;
+    const running: Animation[] = [];
+    const ball = ballRef.current;
+    if (ball) {
+      const pts = sampleFlight(fx.path, !home);
+      if (pts.length > 1) {
+        running.push(ball.animate(
+          pts.map(([x, y]) => ({ transform: `translate(${px(x)}px, ${py(y)}px) translate(-50%, -50%)` })),
+          { duration: fx.dur * 1000, iterations: Infinity, easing: 'cubic-bezier(0.35, 0, 0.25, 1)' },
+        ));
+        ball.style.visibility = 'visible';
+      }
+    }
+    const ring = ringRef.current;
+    if (ring) {
+      running.push(ring.animate(
+        [{ transform: 'translate(-50%, -50%) scale(0.4)', opacity: 0.9 }, { transform: 'translate(-50%, -50%) scale(3.2)', opacity: 0 }],
+        { duration: 1500, iterations: Infinity, easing: 'ease-out' },
+      ));
+    }
+    waveRefs.current.forEach((el, r) => {
+      if (!el) return;
+      el.style.fontSize = `${w * (hot ? 0.07 : 0.06)}px`;
+      const dx = px(18) * (home ? 1 : -1);
+      running.push(el.animate(
+        [{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: `translateX(${dx}px)`, opacity: 0 }],
+        { duration: (hot ? 0.7 : 1.1) * 1000, iterations: Infinity, delay: r * 120, easing: 'ease-in' },
+      ));
+    });
+    return () => running.forEach((a) => a.cancel());
+  }, [fx, home]);
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true">
-      <g transform={mirror}>
-        {/* shockwave at the goal mouth */}
-        {fx.burst && [0, 0.75].map((d) => (
-          <circle key={d} cx={gx} cy="28" r="3" fill="none" stroke={col} strokeWidth="0.5" style={{ transformOrigin: `${gx}px 28px`, transformBox: 'view-box' as never, animation: `fx-shock 1.5s ease-out ${d}s infinite` }} />
-        ))}
-        {/* spot ring (free kick / penalty) */}
-        {fx.target && (
-          <g style={{ transformOrigin: `${fx.target.x}px ${fx.target.y}px`, animation: 'fx-pulse 1s ease-in-out infinite' }}>
-            <circle cx={fx.target.x} cy={fx.target.y} r="2.2" fill="none" stroke={YELLOW} strokeWidth="0.5" />
-            <circle cx={fx.target.x} cy={fx.target.y} r="0.7" fill={YELLOW} />
-          </g>
-        )}
-        {/* the trail: glow underneath, dashed line running along the flight */}
-        {fx.arrows ? (
-          // waves of chevrons run at the goal: a real "attack" look, not a ball arc
-          [0, 1, 2].map((c) => (
-            <g key={c} style={{ animation: `fx-run ${hot ? 0.7 : 1.1}s ease-in ${(c * 0.16).toFixed(2)}s infinite` }}>
-              {[0, 1, 2].map((r) => (
-                <path key={r} d={`M${30 + c * 11} ${16 + r * 12} l4 3.4 l-4 3.4`} fill="none" stroke={col} strokeWidth={hot ? 1.3 : 1} strokeLinecap="round" strokeLinejoin="round" />
-              ))}
+    <>
+      {/* still drawings */}
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true">
+        <g transform={mirror}>
+          {fx.target && (
+            <g>
+              <circle cx={fx.target.x} cy={fx.target.y} r="2.2" fill="none" stroke={YELLOW} strokeWidth="0.5" />
+              <circle cx={fx.target.x} cy={fx.target.y} r="0.7" fill={YELLOW} />
             </g>
-          ))
-        ) : fx.nodes ? (
-          <g>
-            <polyline points={fx.nodes.map((n) => n.join(',')).join(' ')} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
-            {fx.nodes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.1" fill="none" stroke="#fff" strokeWidth="0.4" style={{ transformOrigin: `${x}px ${y}px`, animation: `fx-pulse 1.2s ease-in-out ${i * 0.25}s infinite` }} />)}
-          </g>
-        ) : (
-          <>
-            <path d={fx.path} fill="none" stroke={col} strokeWidth="2.6" strokeLinecap="round" opacity="0.2" />
-            <path d={fx.path} fill="none" stroke={col} strokeWidth="0.7" strokeLinecap="round" strokeDasharray={fx.wall != null ? undefined : '2 1.8'} />
-          </>
-        )}
-        {fx.wall != null && [-4.5, -1.5, 1.5, 4.5].map((dy, i) => (
-          <rect key={i} x={fx.wall! - 0.6} y={28 + dy - 1.2} width="1.2" height="2.4" rx="0.6" fill="#fff" opacity="0.9" style={{ animation: `fx-pulse 0.8s ease-in-out ${i * 0.1}s infinite`, transformOrigin: `${fx.wall}px ${28 + dy}px` }} />
-        ))}
-        {/* the ball, flying along the path */}
-        <g>
-          <animateMotion dur={`${fx.dur}s`} repeatCount="indefinite" path={fx.path} calcMode="spline" keyTimes="0;1" keySplines="0.35 0 0.25 1" />
-          <ellipse rx="1.5" ry="0.55" fill="rgba(0,0,0,0.4)" transform="translate(0 1.9)" />
-          <circle r="1.55" fill="#fff" stroke="#1b1d22" strokeWidth="0.35" />
+          )}
+          {fx.nodes ? (
+            <g>
+              <polyline points={fx.nodes.map((n) => n.join(',')).join(' ')} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
+              {fx.nodes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.1" fill="none" stroke="#fff" strokeWidth="0.4" />)}
+            </g>
+          ) : !fx.arrows && (
+            <>
+              <path d={fx.path} fill="none" stroke={col} strokeWidth="2.6" strokeLinecap="round" opacity="0.2" />
+              <path d={fx.path} fill="none" stroke={col} strokeWidth="0.7" strokeLinecap="round" strokeDasharray={fx.wall != null ? undefined : '2 1.8'} />
+            </>
+          )}
+          {fx.wall != null && [-4.5, -1.5, 1.5, 4.5].map((dy, i) => (
+            <rect key={i} x={fx.wall! - 0.6} y={28 + dy - 1.2} width="1.2" height="2.4" rx="0.6" fill="#fff" opacity="0.9" />
+          ))}
+          {fx.offside != null && (
+            <g>
+              <line x1={fx.offside} y1="2" x2={fx.offside} y2="54" stroke="#fff" strokeWidth="0.5" strokeDasharray="2 1.6" />
+              <path d={`M${fx.offside} 3 l5 1.8 l-5 1.8z`} fill={YELLOW} />
+            </g>
+          )}
+          {fx.touch && (
+            <g>
+              <path d="M74 54 h12" stroke={YELLOW} strokeWidth="0.9" strokeLinecap="round" />
+              <circle cx="80" cy="54" r="1.6" fill="none" stroke={YELLOW} strokeWidth="0.5" />
+            </g>
+          )}
+          {kind === 'corner' && (
+            <g>
+              <line x1="106.4" y1="52.6" x2="106.4" y2="47.6" stroke="#fff" strokeWidth="0.4" />
+              <path d="M106.4 47.6 l-3.4 1.4 l3.4 1.4z" fill={YELLOW} />
+            </g>
+          )}
         </g>
-        {fx.offside != null && (
-          <g>
-            <line x1={fx.offside} y1="2" x2={fx.offside} y2="54" stroke="#fff" strokeWidth="0.5" strokeDasharray="2 1.6" />
-            <path d={`M${fx.offside} 3 l5 1.8 l-5 1.8z`} fill={YELLOW} />
-          </g>
+      </svg>
+      {/* moving parts: HTML elements, transform / opacity only */}
+      <div ref={boxRef} className="absolute inset-0 z-[5] pointer-events-none" aria-hidden="true">
+        {fx.burst && (
+          <div
+            ref={ringRef}
+            className="absolute rounded-full"
+            style={{ left: `${((home ? gx : W - gx) / W) * 100}%`, top: '50%', width: '6%', aspectRatio: '1', border: `2px solid ${col}`, willChange: 'transform, opacity' }}
+          />
         )}
-        {fx.touch && (
-          <g style={{ animation: 'fx-pulse 0.9s ease-in-out infinite', transformOrigin: '80px 54px' }}>
-            <path d="M74 54 h12" stroke={YELLOW} strokeWidth="0.9" strokeLinecap="round" />
-            <circle cx="80" cy="54" r="1.6" fill="none" stroke={YELLOW} strokeWidth="0.5" />
-          </g>
-        )}
-        {kind === 'corner' && (
-          <g style={{ transformOrigin: '106.4px 52.6px', animation: 'fx-wave 0.9s ease-in-out infinite' }}>
-            <line x1="106.4" y1="52.6" x2="106.4" y2="47.6" stroke="#fff" strokeWidth="0.4" />
-            <path d="M106.4 47.6 l-3.4 1.4 l3.4 1.4z" fill={YELLOW} />
-          </g>
-        )}
-        {kind === 'goal' && [0, 2, 4].map((i) => (
-          <circle key={i} cx={gx - 4} cy="28" r="0.7" fill={i % 2 ? YELLOW : '#fff'} style={{ ['--dx' as never]: `${-10 - i * 2}px`, ['--dy' as never]: `${(i - 2.5) * 7}px`, animation: `fx-spark 1.2s ease-out ${i * 0.07}s infinite` }} />
+        {fx.arrows && [0, 1, 2].map((r) => (
+          <div
+            key={r}
+            ref={(el) => { waveRefs.current[r] = el; }}
+            className="absolute font-black leading-none select-none"
+            style={{
+              left: home ? '28%' : '72%', top: `${((16 + r * 12 + 3.4) / H) * 100}%`, transform: 'translate(-50%, -50%)',
+              color: col, opacity: 0, willChange: 'transform, opacity',
+            }}
+          >
+            {home ? '❯❯❯' : '❮❮❮'}
+          </div>
         ))}
-      </g>
-    </svg>
+        <div
+          ref={ballRef}
+          className="absolute rounded-full bg-white"
+          style={{ left: 0, top: 0, width: '2.8%', aspectRatio: '1', border: '1.5px solid #1b1d22', visibility: 'hidden', willChange: 'transform' }}
+        />
+      </div>
+    </>
   );
 });
+
+// Adaptive "lite" mode. The moving effects (ball, chevrons, rings) are cheap on a good phone and too much for a weak one,
+// where they make the whole page stutter. While an effect is running we count frames for ~2 s; below LITE_FPS the pitch
+// drops to a still picture (zone glow + the action tag, nothing loops) and remembers that on this device for 24 h.
+const LITE_KEY = 'pitchLiteUntil';
+const LITE_FPS = 40;
+let fpsVerified = false; // this page load already showed a smooth frame rate: no need to measure again
+const readLite = (): boolean => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('lite'); // ?lite=1 forces the still pitch, ?lite=0 the moving one (for testing)
+    if (q === '1') return true;
+    if (q === '0') { localStorage.removeItem(LITE_KEY); return false; }
+  } catch { /* no window / no storage */ }
+  try { return Number(localStorage.getItem(LITE_KEY) || 0) > Date.now(); } catch { return false; }
+};
+function usePitchLite(measure: boolean): boolean {
+  const [lite, setLite] = React.useState<boolean>(readLite);
+  React.useEffect(() => {
+    if (!measure || lite || fpsVerified || typeof requestAnimationFrame === 'undefined') return;
+    let raf = 0;
+    let frames = 0;
+    let start = 0;
+    let aborted = false;
+    const onVis = () => { aborted = true; };
+    document.addEventListener('visibilitychange', onVis);
+    const tick = (now: number) => {
+      if (aborted) return;
+      if (!start) start = now;
+      const elapsed = now - start;
+      if (elapsed > 300) frames++; // ignore the first 300 ms (layout / first paint)
+      if (elapsed < 2300) { raf = requestAnimationFrame(tick); return; }
+      const fps = frames / ((elapsed - 300) / 1000);
+      if (fps < LITE_FPS) {
+        try { localStorage.setItem(LITE_KEY, String(Date.now() + 24 * 3600 * 1000)); } catch { /* storage blocked: lite only for this visit */ }
+        setLite(true);
+      } else fpsVerified = true;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
+  }, [measure, lite]);
+  return lite;
+}
 
 const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, still }) => {
   const { t } = useI18n();
   const isLive = match.status === MatchStatus.LIVE;
   const clockSrc = pickClockSource(match, stats);
   const liveClock = useTickingClock(isLive ? clockSrc.raw : undefined, clockSrc.stamp, isLive && !isHalftime(match), clockSrc.estimated);
+  const fxWanted = !still && isLive && !isHalftime(match) && Boolean(match.liveAction && (match.liveAction.side === 'home' || match.liveAction.side === 'away'));
+  const lite = usePitchLite(fxWanted);
   if (!isLive) return null;
 
   const halftime = isHalftime(match);
@@ -225,25 +338,25 @@ const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, sti
             [home ? 'right' : 'left']: 0, width: `${fx.zoneDepth}%`,
             background: ZONE_BG(fx.tone, !!home),
             borderRadius: home ? '60% 0 0 60% / 50% 0 0 50%' : '0 60% 60% 0 / 0 50% 50% 0',
-            animation: `${hot ? 'fx-heat 1.2s' : 'pitch-fade-in 0.6s'} ease-in-out ${hot ? 'infinite' : 'both'}`,
-            willChange: hot ? 'opacity' : undefined,
+            animation: lite ? undefined : `${hot ? 'fx-heat 1.2s' : 'pitch-fade-in 0.6s'} ease-in-out ${hot ? 'infinite' : 'both'}`,
+            willChange: hot && !lite ? 'opacity' : undefined,
           }}
         />
       )}
 
       <PitchLines />
 
-      {showFx && fx && action && <ActionFx key={`${action.side}-${action.kind}`} kind={action.kind} home={!!home} fx={fx} />}
+      {showFx && !lite && fx && action && <ActionFx key={`${action.side}-${action.kind}`} kind={action.kind} home={!!home} fx={fx} />}
 
       {action && (action.kind === 'injury' || action.kind === 'substitution') && (
         <svg key={`${action.kind}-i`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full z-[5] pointer-events-none" aria-hidden="true">
           {action.kind === 'injury' ? (
-            <g style={{ transformOrigin: '55px 28px', animation: 'fx-pulse 0.9s ease-in-out infinite' }}>
+            <g style={{ transformOrigin: '55px 28px', animation: lite ? undefined : 'fx-pulse 0.9s ease-in-out infinite' }}>
               <circle cx="55" cy="28" r="7" fill="rgba(0,0,0,0.35)" stroke="#fff" strokeWidth="0.5" />
               <path d="M55 23.5v9M50.5 28h9" stroke="#ff3b3b" strokeWidth="2.2" strokeLinecap="round" />
             </g>
           ) : (
-            <g style={{ animation: 'fx-pulse 1.1s ease-in-out infinite', transformOrigin: '55px 28px' }}>
+            <g style={{ animation: lite ? undefined : 'fx-pulse 1.1s ease-in-out infinite', transformOrigin: '55px 28px' }}>
               <circle cx="55" cy="28" r="8" fill="rgba(0,0,0,0.35)" stroke="#fff" strokeWidth="0.5" />
               <path d="M50.5 31 l0 -8 m-2 2.4 l2 -2.4 l2 2.4" fill="none" stroke="#3ee05a" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M59.5 25 l0 8 m-2 -2.4 l2 2.4 l2 -2.4" fill="none" stroke="#ff4d4d" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -256,7 +369,7 @@ const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, sti
       {bigText && (
         <div key={`${action?.side}-${action?.kind}-b`} className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
           <div className="text-center" style={{ animation: 'fx-banner 0.5s cubic-bezier(0.2,0.9,0.3,1.3) both' }}>
-            <div className="text-base sm:text-2xl font-black uppercase tracking-tight text-white" style={{ textShadow: `0 0 18px ${accent}, 0 2px 0 rgba(0,0,0,0.5)`, animation: hot ? 'fx-shake 0.6s ease-in-out infinite' : undefined }}>{bigText}</div>
+            <div className="text-base sm:text-2xl font-black uppercase tracking-tight text-white" style={{ textShadow: `0 0 18px ${accent}, 0 2px 0 rgba(0,0,0,0.5)`, animation: hot && !lite ? 'fx-shake 0.6s ease-in-out infinite' : undefined }}>{bigText}</div>
             {teamName && <div className="mt-0.5 text-[10px] sm:text-xs font-bold text-white/85 truncate max-w-[70vw]">{teamName}</div>}
           </div>
         </div>
@@ -291,7 +404,7 @@ const LivePitch: React.FC<LivePitchProps> = ({ match, stats, flash, compact, sti
 
       {/* clock */}
       <div className={`absolute top-1.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] md:text-sm font-bold tabular-nums whitespace-nowrap shadow-md ${halftime ? 'bg-brand-yellow text-black' : 'bg-black/60 text-white'}`}>
-        {!halftime && <span className="w-1.5 h-1.5 rounded-full bg-brand-accent animate-pulse" />}
+        {!halftime && <span className={`w-1.5 h-1.5 rounded-full bg-brand-accent${lite ? '' : ' animate-pulse'}`} />}
         <span>{halftime ? t('Pushim') : (clockLabel ?? formatLiveStatus(match))}</span>
         {compact && <span className="text-brand-yellow">{homeGoals}-{awayGoals}</span>}
       </div>
