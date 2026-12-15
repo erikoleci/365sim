@@ -10,6 +10,7 @@ import { forgetLiveState } from '../london365GameDetails.js';
 import { unsubscribeGameDetails } from '../london365Socket.js';
 import { canSettleFromLiveScore, settleMatch, explainSettleBlock } from '../matchSettlement.js';
 import { minuteOf } from '../marketPeriods.js';
+import { trackClock, isRegularTimeFinished } from '../regularTimeClose.js';
 import { LIVE_INTERVAL_MS, ENABLED, DETAIL_DELAY_MS, sleep, SPORTS_RAW } from './config.js';
 import { ensureMarketNamesLoaded, fetchLiveRows, parseOddString, usableLiveOdds, buildEvent, FULL_LIVE_MIN_MARKETS } from './markets.js';
 import { resolveSports, api } from './api.js';
@@ -121,6 +122,7 @@ export function holdForStoppageTime({ liveMinute, missingSince, now = Date.now()
   return Number.isFinite(missingSince) && now - missingSince < holdMs;
 }
 const missingSinceById = new Map();
+const clockSeen = new Map(); // id -> { text, since }: since when the clock shows the same value
 // Pure decision logic, exported for direct testing: should a match that's
 // marked LIVE in the DB but missing from the provider's current live list
 // be settled as finished right now?
@@ -448,6 +450,25 @@ export async function syncLondon365LiveOnce() {
       if (liveIds.has(row.id) && !overdue) {
         missedLiveCycles.delete(row.id);
         missingSinceById.delete(row.id);
+        // Penalties / clock stopped at full time: the 90 minutes are over although the match is still listed, settle on them.
+        const frozenSince = trackClock(clockSeen, row.id, row.live_minute);
+        if (isRegularTimeFinished(row, { frozenSince })) {
+          const home = Number(row.live_home_score), away = Number(row.live_away_score);
+          try {
+            await pool.query("UPDATE matches_cache SET live_status = 'ended' WHERE id = $1 AND live_status IS DISTINCT FROM 'ended'", [row.id]);
+            await settleMatch(row.id, home, away);
+            pushMatchEnded(row.id, { homeScore: home, awayScore: away });
+            forgetLiveState(row.id);
+            unsubscribeGameDetails(row.id);
+            noteMatchStatus(row.id, 'FINISHED');
+            forgetLiveRow(row.id);
+            clockSeen.delete(row.id);
+            bump('endDetection.regular_time_over');
+            console.log('[london365] regular time over, settled ' + row.id + ' ' + home + '-' + away + ' (live_status=' + JSON.stringify(row.live_status) + ' minute=' + JSON.stringify(row.live_minute) + ')');
+          } catch (err) {
+            console.error('[london365] regular-time settle ' + row.id + ' failed:', err.message);
+          }
+        }
         continue;
       }
       if (!missingSinceById.has(row.id)) missingSinceById.set(row.id, Date.now());
