@@ -5,8 +5,8 @@
 import { minuteOf } from './marketPeriods.js';
 
 export const SHOOTOUT_STATUSES = new Set(['PEN', 'PENALTIES', 'PENALTY_SHOOTOUT']);
-// The clock sits on the same value (>= 90') this long (8 min): the 90 minutes are over and nothing is moving any more.
-export const FROZEN_AT_FULL_TIME_MS = Math.max(0, Number(process.env.SETTLE_FROZEN_FULLTIME_MIN ?? 8)) * 60000;
+// The clock sits on the same value (>= 90') this long (13 min, longer than any stoppage time): the 90 minutes are over and nothing is moving any more.
+export const FROZEN_AT_FULL_TIME_MS = Math.max(0, Number(process.env.SETTLE_FROZEN_FULLTIME_MIN ?? 13)) * 60000;
 
 // Remember since when the clock of a match shows the same WHOLE minute (the display keeps counting seconds, 90:30, 90:34 ...,
 // but past full time the minute never moves on). Returns that moment (ms).
