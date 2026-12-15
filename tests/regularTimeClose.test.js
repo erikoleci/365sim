@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { trackClock, isRegularTimeFinished, FROZEN_AT_FULL_TIME_MS } from '../server/regularTimeClose.js';
+import { trackClock, isRegularTimeFinished, FROZEN_AT_FULL_TIME_MS, noteFullTime, fullTimeWasSeen, forgetFullTime } from '../server/regularTimeClose.js';
 
 const row = (o = {}) => ({ live_home_score: 1, live_away_score: 1, live_minute: "90:00'", live_status: '2H', ...o });
 const MIN = 60000;
@@ -26,5 +26,12 @@ describe('regular time over while the match is still listed', () => {
     expect(trackClock(seen, 'a', "90:00'", 900)).toBe(100);
     expect(trackClock(seen, 'a', "90:34'", 1200)).toBe(100); // seconds keep counting, the minute is the same
     expect(trackClock(seen, 'a', "91:02'", 1500)).toBe(1500);
+  });
+  it("the provider's final whistle (VC 1017, clock >= 5400 s) closes at once, with a score", () => {
+    noteFullTime('x', 2700); expect(fullTimeWasSeen('x')).toBe(false);
+    noteFullTime('x', 5400); expect(fullTimeWasSeen('x')).toBe(true);
+    expect(isRegularTimeFinished(row({ live_minute: "90:00'" }), { fullTime: true })).toBe(true);
+    expect(isRegularTimeFinished(row({ live_home_score: null }), { fullTime: true })).toBe(false);
+    forgetFullTime('x'); expect(fullTimeWasSeen('x')).toBe(false);
   });
 });

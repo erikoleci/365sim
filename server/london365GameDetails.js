@@ -61,6 +61,7 @@ import { isHalfTimeLatched, enterHalfTime, maybeReleaseHalfTime, __resetHalfTime
 import { queueClockWrite } from './clockWrites.js';
 import { sampleFeedKeys, recordEventFrame } from './feedKeySampler.js';
 import { announceGoalIfChanged, clearGoalAnnounced } from './goalAnnouncer.js';
+import { noteFullTime } from './regularTimeClose.js';
 import { setPenaltyLock, clearPenaltyLock, releasesPenaltyLock, __resetPenaltyLockForTests } from './penaltyLock.js';
 export { parseGameDetails };
 
@@ -582,6 +583,7 @@ async function applyGameDetailsNow(raw) {
   // another) and it stays until the next one arrives; nothing suppresses a newer action.
   const suppressed = false;
   if (decodedAction && decodedAction.kind === 'full_time') {
+    noteFullTime(matchId, attrs.T);
     held = null;
   } else if (incoming && !suppressed) {
     held = { action: incoming, until: nowMs + ACTION_HOLD_MS, stickyUntil: 0 };
