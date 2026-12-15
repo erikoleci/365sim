@@ -805,6 +805,8 @@ function statsOutcomeAt(leg, marketName, stats, { home, away }, bumpHome, bumpAw
   if (ou) return overUnderOutcome(ou.side, ou.point, total);
   let m = text.match(/^sakte\s+(\d+)$/); // "Sakte 10" = exactly 10 (Lart/Poshtë Korne Totali)
   if (m) return total === Number(m[1]) ? 'WON' : 'LOST';
+  m = text.match(/^(\d+)\s*fiks$/); // "8Fiks" = exactly 8 (Shuma total e korneve)
+  if (m) return total === Number(m[1]) ? 'WON' : 'LOST';
   m = text.match(/^(\d+)\s*\+$/); // "5+" = at least 5
   if (m) return total >= Number(m[1]) ? 'WON' : 'LOST';
   m = text.match(/^(\d+)\s*[-\u2013]\s*(\d+)$/); // "3-5"

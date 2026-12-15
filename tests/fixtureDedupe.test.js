@@ -186,6 +186,7 @@ describe('displayClubName: the player sees the club without its legal prefix', (
   it('SSC Napoli -> Napoli, SL Benfica -> Benfica, SCU Torreense -> Torreense', () => {
     expect(displayClubName('SSC Napoli')).toBe('Napoli');
     expect(displayClubName('SL Benfica')).toBe('Benfica');
+    expect(displayClubName('Real Betis Seville')).toBe('Real Betis');
     expect(displayClubName('SCU Torreense')).toBe('Torreense');
     expect(displayClubName('AS Roma')).toBe('Roma');
   });

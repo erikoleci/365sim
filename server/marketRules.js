@@ -520,7 +520,9 @@ export function getBetBlockReason(row, market, selection, now = Date.now(), { al
 function cornerTotalsSpec(name) {
   const { period, base } = splitPeriod(norm(name));
   // splitPeriod leaves the ordinal suffix of "Pjesa 1-rë" / "Pjesa 2-të" behind ("re" / "te")
-  return /^lart\s*\/\s*poshte korne( totali)?( (re|te))?$/.test(base) ? { period } : null;
+  if (/^lart\s*\/\s*poshte korne( totali)?( (re|te))?$/.test(base)) return { period };
+  // the provider's own corner total: options are ranges ("7+", "6-8", "0-5") and exact counts ("8Fiks"); full time only
+  return !period && /^shuma total e korneve$/.test(base) ? { period, ranges: true } : null;
 }
 export const isLiveCornerTotals = (name) => Boolean(cornerTotalsSpec(name));
 export const isCornerRace = (name) => /^gara e korneve$/.test(norm(name));
@@ -674,6 +676,18 @@ function cornerTotalsReason(sel, row, spec, now) {
   if (ou) return total > ou.point ? DECIDED : null; // Over already won / Under already lost
   const m = norm(sel.name ?? sel.id).match(/^sakte\s+(\d+)$/);
   if (m) return total > Number(m[1]) ? DECIDED : null; // exactly N is lost once there are more
+  if (spec.ranges) return cornerRangeReason(norm(sel.name ?? sel.id), total);
+  return NOT_VERIFIABLE;
+}
+
+// "Shuma total e korneve" options: "N+" (won once reached), "A-B" (lost once above B), "NFiks" (exactly N, lost once above N).
+function cornerRangeReason(text, total) {
+  let m = text.match(/^(\d+)\s*\+$/);
+  if (m) return total >= Number(m[1]) ? DECIDED : null;
+  m = text.match(/^(\d+)\s*[-\u2013]\s*(\d+)$/);
+  if (m) return total > Number(m[2]) ? DECIDED : null;
+  m = text.match(/^(\d+)\s*fiks$/);
+  if (m) return total > Number(m[1]) ? DECIDED : null;
   return NOT_VERIFIABLE;
 }
 

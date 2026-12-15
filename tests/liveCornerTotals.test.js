@@ -154,3 +154,37 @@ describe('Godet kornen e N-te (Nth corner of the match)', () => {
     expect(determineLegOutcome(leg('1'), ctx)).toBe('LOST');
   });
 });
+
+describe('provider corner total "Shuma total e korneve" (ranges, N+, NFiks)', () => {
+  const name = 'Shuma total e korneve';
+  const r = (sel, over) => reason(row(over), sel, name); // 9 corners so far (4 + 5)
+  it('is recognised as a live corner total (full time only)', () => {
+    expect(isLiveCornerTotals(name)).toBe(true);
+    expect(isLiveCornerTotals('Shuma total e korneve ne P1')).toBe(false);
+    expect(isLiveCornerTotals('Shuma e korneve P1+P2')).toBe(false);
+  });
+  it('opens options the count has not decided and closes the decided ones', () => {
+    expect(r('12+')).toBeNull();
+    expect(r('9+')).toBe('OUTCOME_DECIDED'); // already reached
+    expect(r('10-12')).toBeNull();
+    expect(r('6-8')).toBe('OUTCOME_DECIDED'); // 9 > 8: lost for good
+    expect(r('9-11')).toBeNull();
+    expect(r('0-5')).toBe('OUTCOME_DECIDED');
+    expect(r('9Fiks')).toBeNull();
+    expect(r('8Fiks')).toBe('OUTCOME_DECIDED');
+    expect(r('10Fiks')).toBeNull();
+  });
+  it('stays open late in the match while the counter is fresh, closed when it is stale', () => {
+    expect(r('12+', { live_minute: '95:09' })).toBeNull();
+    expect(r('12+', { live_corners: { home: 4, away: 5, fresh: false } })).toBe('NOT_VERIFIABLE_LIVE');
+    expect(r('abc')).toBe('NOT_VERIFIABLE_LIVE');
+  });
+  it('settles the exact-count option "NFiks" with the other options', () => {
+    const leg = (sel) => ({ market_name: name, market_id: 'l365-1-corners', selection_id: sel, selection_name: sel, match_home: 'A', match_away: 'B' });
+    const ctx = { winner: 'DRAW', totalGoals: 2, homeScore: 1, awayScore: 1, stats: { cornersHome: 4, cornersAway: 4 } };
+    expect(determineLegOutcome(leg('8Fiks'), ctx)).toBe('WON');
+    expect(determineLegOutcome(leg('9Fiks'), ctx)).toBe('LOST');
+    expect(determineLegOutcome(leg('6-8'), ctx)).toBe('WON');
+    expect(determineLegOutcome(leg('9+'), ctx)).toBe('LOST');
+  });
+});
