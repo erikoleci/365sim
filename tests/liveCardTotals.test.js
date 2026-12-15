@@ -43,10 +43,14 @@ describe('live card totals', () => {
     expect(reason(row(), 'Sakte 2')).toBe('OUTCOME_DECIDED');
   });
 
-  it('stays closed when the counter is missing, stale, or the end is too close', () => {
+  it('stays open late in the match while the counter is fresh', () => {
+    expect(reason(row({ live_minute: '95:09' }), 'Lart 4.5')).toBeNull();
+    expect(reason(row({ live_minute: '95:09' }), 'Lart 2.5')).toBe('OUTCOME_DECIDED');
+  });
+
+  it('stays closed when the counter is missing, or stale', () => {
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row({ live_cards: undefined }), 'Lart 4.5'));
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row({ live_cards: { home: 2, away: 1, fresh: false } }), 'Lart 4.5'));
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row({ live_minute: '89:10' }), 'Lart 4.5'));
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row(), 'Ndoshta'));
   });
 

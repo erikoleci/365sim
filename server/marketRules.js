@@ -555,19 +555,10 @@ export function parseCornerRaceOption(text, home, away) {
   return r ? done(r.n, r.side) : null;
 }
 
-// A live counter ({ home, away, fresh }) that may be trusted right now: delivered recently, and the match is
-// not so close to the end that the bettor could already know the final count.
-function liveCounterFreshAndEarly(counter, row) {
-  if (!counter || !counter.fresh || !Number.isFinite(counter.home) || !Number.isFinite(counter.away)) return null;
-  const minute = parseInt(String(row.live_minute || ''), 10);
-  if (!Number.isFinite(minute) || minute >= LAST_EVENT_CUTOFF_MINUTE) return null; // the end is too close
-  return counter;
-}
-// Corner markets stay open to the final whistle (owner's decision): only a fresh counter is required, no minute cutoff.
-const cornersFresh = (row) => {
-  const c = row.live_corners;
-  return c && c.fresh && Number.isFinite(c.home) && Number.isFinite(c.away) ? c : null;
-};
+// Corner and card markets stay open to the final whistle (owner's decision): only a fresh counter is required,
+// no minute cutoff. (The "last corner" market keeps its cutoff: the last one cannot be known before the end.)
+const liveCounterFresh = (c) => (c && c.fresh && Number.isFinite(c.home) && Number.isFinite(c.away) ? c : null);
+const cornersFresh = (row) => liveCounterFresh(row.live_corners);
 
 // ---- card markets in play -----------------------------------------------------------------
 // Same idea as the corner totals: the live feed keeps the card counters current (YC1/YC2/RC1/RC2 ->
@@ -599,7 +590,7 @@ export const isLiveRedCardMarket = (name) => {
 export const isLiveCardMarket = (name) => isLiveCardTotals(name) || isLiveBookingTotals(name) || isLiveRedCardMarket(name);
 
 function bookingTotalsReason(sel, row) {
-  const lc = liveCounterFreshAndEarly(row.live_cards, row);
+  const lc = liveCounterFresh(row.live_cards);
   if (!lc) return NOT_VERIFIABLE;
   const { yellowHome, yellowAway, redHome, redAway } = lc;
   if (![yellowHome, yellowAway, redHome, redAway].every((v) => Number.isFinite(v) && v >= 0)) return NOT_VERIFIABLE;
@@ -611,7 +602,7 @@ function bookingTotalsReason(sel, row) {
 }
 
 function redCardReason(row) {
-  const lc = liveCounterFreshAndEarly(row.live_cards, row);
+  const lc = liveCounterFresh(row.live_cards);
   if (!lc) return NOT_VERIFIABLE;
   if (!Number.isFinite(lc.redHome) || !Number.isFinite(lc.redAway)) return NOT_VERIFIABLE;
   return lc.redHome + lc.redAway > 0 ? DECIDED : null; // a red card is out: Po is certain, Jo is lost
@@ -657,7 +648,7 @@ function goalRangeReason(spec, sel, row, now) {
 }
 
 function cardTotalsReason(sel, row) {
-  const lc = liveCounterFreshAndEarly(row.live_cards, row);
+  const lc = liveCounterFresh(row.live_cards);
   if (!lc) return NOT_VERIFIABLE;
   const total = cardsCounted(lc.yellowHome, lc.redHome, lc.home, lc.redSecondHome) + cardsCounted(lc.yellowAway, lc.redAway, lc.away, lc.redSecondAway);
   const ou = parseOverUnder(sel.id) || parseOverUnder(sel.name);
