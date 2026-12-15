@@ -39,10 +39,14 @@ describe('live corner totals', () => {
     expect(reason(row(), 'Sakte 9')).toBeNull(); // exactly 9 still possible
   });
 
-  it('stays closed when the counter is missing, stale, or the end is too close', () => {
+  it('stays open late in the match while the counter is fresh', () => {
+    expect(reason(row({ live_minute: '95:09' }), 'Lart 10.5')).toBe(null);
+    expect(reason(row({ live_minute: '95:09', live_corners: { home: 6, away: 6, fresh: true } }), 'Lart 10.5')).toBe('OUTCOME_DECIDED');
+  });
+
+  it('stays closed when the counter is missing, stale, ', () => {
     expect(reason(row({ live_corners: undefined }), 'Lart 10.5')).toBe('NOT_VERIFIABLE_LIVE');
     expect(reason(row({ live_corners: { home: 4, away: 5, fresh: false } }), 'Lart 10.5')).toBe('NOT_VERIFIABLE_LIVE');
-    expect(reason(row({ live_minute: '89:10' }), 'Lart 10.5')).toBe('NOT_VERIFIABLE_LIVE');
     expect(reason(row(), 'Ndoshta')).toBe('NOT_VERIFIABLE_LIVE'); // unknown option text
   });
 

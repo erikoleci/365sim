@@ -563,7 +563,11 @@ function liveCounterFreshAndEarly(counter, row) {
   if (!Number.isFinite(minute) || minute >= LAST_EVENT_CUTOFF_MINUTE) return null; // the end is too close
   return counter;
 }
-const cornersFreshAndEarly = (row) => liveCounterFreshAndEarly(row.live_corners, row);
+// Corner markets stay open to the final whistle (owner's decision): only a fresh counter is required, no minute cutoff.
+const cornersFresh = (row) => {
+  const c = row.live_corners;
+  return c && c.fresh && Number.isFinite(c.home) && Number.isFinite(c.away) ? c : null;
+};
 
 // ---- card markets in play -----------------------------------------------------------------
 // Same idea as the corner totals: the live feed keeps the card counters current (YC1/YC2/RC1/RC2 ->
@@ -664,7 +668,7 @@ function cardTotalsReason(sel, row) {
 }
 
 function cornerTotalsReason(sel, row, spec, now) {
-  const lc = cornersFreshAndEarly(row);
+  const lc = cornersFresh(row);
   if (!lc) return NOT_VERIFIABLE;
   let total = lc.home + lc.away;
   if (spec.period === 'H2') { // corners of the second half only: final counter minus the half-time snapshot
@@ -683,7 +687,7 @@ function cornerTotalsReason(sel, row, spec, now) {
 }
 
 function cornerRaceReason(sel, row) {
-  const lc = cornersFreshAndEarly(row);
+  const lc = cornersFresh(row);
   if (!lc) return NOT_VERIFIABLE;
   const o = parseCornerRaceOption(sel.name ?? sel.id, row.home_team, row.away_team);
   if (!o) return NOT_VERIFIABLE;
