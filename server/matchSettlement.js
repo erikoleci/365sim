@@ -3,6 +3,8 @@ import { isScorerMarketName, scorerMarketSpec, decideScorerLeg } from './playerS
 import { sameTeam } from './fixtureDedupe.js';
 import { secondYellowReds } from './cardCount.js';
 import pool from './db.js';
+import { isShootoutMarket, shootoutLegOutcome } from './shootout.js';
+import { loadShootout } from './shootoutStore.js';
 import { sameFixture } from './fixtureDedupe.js';
 import { pickLiveTwin as pickLiveTwinRow, eventSourceIdFor, fixtureRecordIds } from './liveTwin.js';
 import { looseSameClub, strictSameFixture, LINK_START_TOLERANCE_MS } from './fixtureLink.js';
@@ -1332,7 +1334,8 @@ async function archiveResult(client, matchId, homeScore, awayScore) {
   } catch { /* table not migrated yet: nothing to keep it in */ }
 }
 
-export async function settleMatch(matchId, homeScore, awayScore, { force = false } = {}) {
+// keepLive: settle every 90-minute leg but leave the match LIVE (status, settled_at untouched), because a penalty shootout is still being played.
+export async function settleMatch(matchId, homeScore, awayScore, { force = false, keepLive = false } = {}) {
   const client = await pool.connect();
   try {
     const { rows: matchRows } = await client.query('SELECT * FROM matches_cache WHERE id = $1', [matchId]);
@@ -1373,12 +1376,16 @@ export async function settleMatch(matchId, homeScore, awayScore, { force = false
     const nextEvents = legs.some(legNeedsNextEvent) ? await loadNextEvents(client, match, homeScore, awayScore) : undefined;
     const goalTimeline = legs.some(legNeedsTimeline) ? await loadGoalTimeline(client, match, homeScore, awayScore) : undefined;
     const aggregate = legs.some(legNeedsAggregate) ? await loadAggregate(client, matchId, homeScore, awayScore) : undefined;
+    // Shootout markets (penalty shootout of a cup tie): decided by the shootout, which can end after the 90 minutes are settled.
+    const shootout = legs.some((l) => isShootoutMarket(l.market_name)) ? await loadShootout(matchId) : null;
 
     await client.query('BEGIN');
     try {
       for (const leg of legs) {
         affectedBetIds.add(leg.bet_id);
-        const outcome = isScorerMarketName(leg.market_name)
+        const outcome = isShootoutMarket(leg.market_name)
+          ? shootoutLegOutcome(leg.market_name, leg.selection_name || leg.selection_id, shootout)
+          : isScorerMarketName(leg.market_name)
           ? decideScorerLeg(leg.selection_name || leg.selection_id, goalScorers, homeScore, awayScore, { autoWin: process.env.PLAYER_SCORER_AUTO_WIN !== '0', need: scorerMarketSpec(leg.market_name).need })
           : determineLegOutcome(leg, {
           winner, totalGoals, bothScored, homeScore, awayScore, stats, goalOrder, goalMinutes, nextEvents, goalTimeline,
@@ -1392,14 +1399,18 @@ export async function settleMatch(matchId, homeScore, awayScore, { force = false
           autoSettledCount++;
         } else {
           leftPendingCount++;
-          noteUnrecognizedMarket(leg);
+          if (!isShootoutMarket(leg.market_name)) noteUnrecognizedMarket(leg);
         }
       }
 
-      await client.query(
-        `UPDATE matches_cache SET status = 'FINISHED', result_home = $1, result_away = $2, settled_at = $3 WHERE id = $4`,
-        [homeScore, awayScore, Date.now(), matchId]
-      );
+      if (keepLive) {
+        await client.query('UPDATE matches_cache SET result_home = $1, result_away = $2 WHERE id = $3', [homeScore, awayScore, matchId]);
+      } else {
+        await client.query(
+          `UPDATE matches_cache SET status = 'FINISHED', result_home = $1, result_away = $2, settled_at = $3 WHERE id = $4`,
+          [homeScore, awayScore, Date.now(), matchId]
+        );
+      }
 
       for (const betId of affectedBetIds) await recomputeBetStatus(betId, client);
 

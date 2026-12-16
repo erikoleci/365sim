@@ -26,6 +26,7 @@ export { cardsCounted };
 import { isGoalPaused } from './goalPause.js';
 import { matchExtraMarket, UNSETTLEABLE_NAME } from './extraMarkets.js';
 import { parseProviderMarket, teamGoalsOption } from './providerMarkets.js';
+import { isOfferedShootoutMarket, isShootoutMarket, shootoutBlockReason } from './shootout.js';
 import { normMarketText as norm, splitPeriod, PERIOD_BASE_ALIASES, isPastFirstHalf, getMarketClosedReason } from './marketPeriods.js';
 
 // Shared with the settlement code (matchSettlement.js): both sides must agree on
@@ -196,13 +197,13 @@ export function describeMarket(marketId, marketName) {
     period: c.period || null,
     // A rule exists when the kind is settled by the generic code, or the name is one of the extra
     // markets (server/extraMarkets.js); names known to need data / a meaning we lack never count.
-    autoSettles: isScorerMarketName(marketName) || !UNSETTLEABLE_NAME.test(norm(marketName)) && (
+    autoSettles: isOfferedShootoutMarket(marketName) || isScorerMarketName(marketName) || !UNSETTLEABLE_NAME.test(norm(marketName)) && (
       (AUTO_SETTLES.has(c.kind) && !((c.kind === 'corners' || c.kind === 'cards') && STATS_UNDECIDABLE.test(stripP1P2(norm(marketName)))))
       || matchExtraMarket(norm(marketName)) || FIRST_GOAL_H1_NAMES.has(norm(marketName)) || FIRST_GOAL_NAMES.has(norm(marketName)) || LAST_GOAL_NAMES.has(norm(marketName)) || EVENT_ORDER_RE.test(norm(marketName))
       || Boolean(nextEventKind(marketName))
       || Boolean(parseProviderMarket(norm(marketName))) || Boolean(nthGoalSpec(norm(marketName)))
     ),
-    inPlay: OPEN_IN_PLAY.has(c.kind) || nextEventKind(marketName) || parseProviderMarket(norm(marketName)) ? 'open' : 'blocked',
+    inPlay: isOfferedShootoutMarket(marketName) || OPEN_IN_PLAY.has(c.kind) || nextEventKind(marketName) || parseProviderMarket(norm(marketName)) ? 'open' : 'blocked',
   };
 }
 
@@ -371,6 +372,12 @@ export function getBetBlockReason(row, market, selection, now = Date.now(), { al
 
   if (settlementRuleRequired() && !describeMarket(market && market.id, market && market.name).autoSettles) return NO_RULE;
   if (market && isUnofferedEventOrderOption(market.name, selection)) return NO_RULE;
+
+  // Penalty shootout markets: only while the shootout is being played (see shootout.js); hidden otherwise.
+  if (market && isShootoutMarket(market.name)) {
+    if (!isOfferedShootoutMarket(market.name)) return NO_RULE;
+    return shootoutBlockReason(row.id, market.name, selection && (selection.name ?? selection.id), now);
+  }
 
   // Player markets / player options: never offered (no scorer names to settle them with).
   if (market && isHiddenMarketName(market.name)) return NO_RULE;

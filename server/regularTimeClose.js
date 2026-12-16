@@ -3,6 +3,7 @@
 // (Bologna - Palermo 15.12: 1-1 after 90', penalties, tickets #647 #654 #656 open). The result of the 90 minutes is known the
 // moment the shootout starts, and settleMatch already settles on the regular-time score, so these matches can be closed then.
 import { minuteOf } from './marketPeriods.js';
+import { markFullTime, hasFullTime, clearFullTime } from './shootout.js';
 
 export const SHOOTOUT_STATUSES = new Set(['PEN', 'PENALTIES', 'PENALTY_SHOOTOUT']);
 // The clock sits on the same value (>= 90') this long (13 min, longer than any stoppage time): the 90 minutes are over and nothing is moving any more.
@@ -11,14 +12,9 @@ export const FROZEN_AT_FULL_TIME_MS = Math.max(0, Number(process.env.SETTLE_FROZ
 // The provider's own final whistle of the 90 minutes: VC 1017 "Ndeshja mbaroi" with the clock at 5400 s or more (Bologna - Palermo 15.12:
 // 1017 came at 22:51:43, the penalties followed for 12 minutes with the clock still at 5400 and the same 1-1). Kept in memory per match;
 // after a restart the frozen-clock rule below takes over.
-const fullTimeSeen = new Set();
-export function noteFullTime(id, clockSeconds) {
-  if (!id || !(Number(clockSeconds) >= 5400)) return;
-  if (fullTimeSeen.size > 2000) fullTimeSeen.clear();
-  fullTimeSeen.add(id);
-}
-export const fullTimeWasSeen = (id) => fullTimeSeen.has(id);
-export const forgetFullTime = (id) => { fullTimeSeen.delete(id); };
+export const noteFullTime = markFullTime;
+export const fullTimeWasSeen = hasFullTime;
+export const forgetFullTime = clearFullTime;
 
 // Remember since when the clock of a match shows the same WHOLE minute (the display keeps counting seconds, 90:30, 90:34 ...,
 // but past full time the minute never moves on). Returns that moment (ms).

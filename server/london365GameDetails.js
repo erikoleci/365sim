@@ -61,7 +61,10 @@ import { isHalfTimeLatched, enterHalfTime, maybeReleaseHalfTime, __resetHalfTime
 import { queueClockWrite } from './clockWrites.js';
 import { sampleFeedKeys, recordEventFrame } from './feedKeySampler.js';
 import { announceGoalIfChanged, clearGoalAnnounced } from './goalAnnouncer.js';
-import { noteFullTime } from './regularTimeClose.js';
+import { noteFullTime, fullTimeWasSeen } from './regularTimeClose.js';
+import { applyShootoutCode } from './shootout.js';
+import { saveShootout, settleShootoutLegs } from './shootoutStore.js';
+import { recomputeBetStatus, settleMatch } from './matchSettlement.js';
 import { setPenaltyLock, clearPenaltyLock, releasesPenaltyLock, __resetPenaltyLockForTests } from './penaltyLock.js';
 export { parseGameDetails };
 
@@ -582,6 +585,10 @@ async function applyGameDetailsNow(raw) {
   // The newest action ALWAYS replaces the one on the pitch (attack, dangerous attack, possession, corner... none is more important than
   // another) and it stays until the next one arrives; nothing suppresses a newer action.
   const suppressed = false;
+  // Penalty shootout after the final whistle (codes in server/shootout.js): kept kick by kick, its legs settle when it ends.
+  if (fullTimeWasSeen(matchId) && applyShootoutCode(matchId, vcText)) {
+    saveShootout(matchId).then(() => (vcText === '1021' ? finishAfterShootout(matchId, row, score) : null)).catch((err) => console.error('[shootout]', err.message));
+  }
   if (decodedAction && decodedAction.kind === 'full_time') {
     noteFullTime(matchId, attrs.T);
     held = null;
@@ -905,4 +912,12 @@ export function getGameDetailsMemoryDiagnostics() {
     unknownEidWarned: unknownEidWarned.size,
     lastBroadcast: lastBroadcast.size,
   };
+}
+
+// The shootout is over: settle its legs, then close the match for good (its 90 minutes were settled at the final whistle).
+async function finishAfterShootout(matchId, row, score) {
+  await settleShootoutLegs(matchId, recomputeBetStatus);
+  const home = score && Number.isFinite(score.home) ? score.home : Number(row.live_home_score);
+  const away = score && Number.isFinite(score.away) ? score.away : Number(row.live_away_score);
+  if (Number.isFinite(home) && Number.isFinite(away)) await settleMatch(matchId, home, away);
 }
