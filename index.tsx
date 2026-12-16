@@ -4,6 +4,13 @@ import App from './App';
 import './index.css';
 import { LanguageProvider } from './i18n';
 import { registerServiceWorker } from './utils/webPush';
+import LiveTerminalApp from './components/live-terminal/LiveTerminalApp';
+
+/**
+ * The live terminal is public: /terminal (board) and /terminal/ndeshje/<id> (one match) render
+ * before sign-in and never touch the sportsbook shell. Every other address is the normal app.
+ */
+const isTerminalPath = () => /^\/terminal(\/|$)/.test(window.location.pathname);
 
 const startApp = () => {
   const rootElement = document.getElementById('root');
@@ -16,7 +23,7 @@ const startApp = () => {
   root.render(
     <React.StrictMode>
       <LanguageProvider>
-        <App />
+        {isTerminalPath() ? <LiveTerminalApp /> : <App />}
       </LanguageProvider>
     </React.StrictMode>
   );

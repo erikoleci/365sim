@@ -109,3 +109,40 @@ body {
 }
 .event-banner { animation: event-banner-in 3s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .event-banner { animation: none; } }
+
+/* ---------------------------------------------------------------- live terminal ---- */
+/* /terminal: the live odds board. Prices that move flash once (lime = lengthened, red = shortened)
+   and a small dot marks the matches in play. Nothing animates when the user asked for less motion. */
+@keyframes lt-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(38, 255, 190, 0.5); }
+  70% { box-shadow: 0 0 0 5px rgba(38, 255, 190, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(38, 255, 190, 0); }
+}
+@keyframes lt-tick-up {
+  0% { background-color: rgba(38, 255, 190, 0.22); }
+  100% { background-color: transparent; }
+}
+@keyframes lt-tick-down {
+  0% { background-color: rgba(248, 113, 113, 0.22); }
+  100% { background-color: transparent; }
+}
+
+.lt-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #26ffbe;
+  animation: lt-live-pulse 1.8s ease-out infinite;
+}
+.lt-tick-up { animation: lt-tick-up 900ms ease-out; }
+.lt-tick-down { animation: lt-tick-down 900ms ease-out; }
+
+.lt-scroll-x { scrollbar-width: none; }
+.lt-scroll-x::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lt-live-dot,
+  .lt-tick-up,
+  .lt-tick-down { animation: none !important; }
+}
