@@ -555,6 +555,7 @@ export async function readLiveCards(client, matchId, now = Date.now(), maxAgeMs 
         const at = Number(r.updated_at);
         fromDb = {
           home, away, fresh: Number.isFinite(at) && now - at <= maxAgeMs,
+          ageMs: Number.isFinite(at) ? Math.max(0, now - at) : NaN, // how long the counter has been silent (a long silence closes the card markets)
           // split by colour (NaN when the feed never delivered it: a missing value never counts as 0)
           yellowHome: numOrNaN(r.yellow_home), yellowAway: numOrNaN(r.yellow_away), redHome: numOrNaN(r.red_home), redAway: numOrNaN(r.red_away),
         };

@@ -55,6 +55,15 @@ describe('live card totals', () => {
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row(), 'Ndoshta'));
   });
 
+  it('a counter that was delivering and went silent for over 10 minutes closes the card markets until it is back', () => {
+    const lc = (ageMs) => ({ home: 2, away: 1, fresh: false, ageMs });
+    expect(reason(row({ live_cards: lc(3 * 60000) }), 'Lart 4.5')).toBeNull();                       // brief silence: still open
+    expect(reason(row({ live_cards: lc(11 * 60000) }), 'Lart 4.5')).toBe('NOT_VERIFIABLE_LIVE');     // feed stuck: closed
+    expect(reason(row({ live_cards: lc(11 * 60000) }), 'Lart 2.5')).toBe('NOT_VERIFIABLE_LIVE');
+    expect(reason(row({ live_cards: { ...lc(11 * 60000), fresh: true } }), 'Lart 4.5')).toBeNull();  // back: open again
+    expect(reason(row({ live_cards: undefined }), 'Lart 4.5')).toBeNull();                           // never had one: open
+  });
+
   it('other card markets stay open in play too, and nothing changes before kick-off', () => {
     expect(reason(row(), 'Lart 1.5', 'Lart/Poshtë Kartona Skuadra 1')).toBeNull();
     expect(reason(row(), 'Lart 40.5', 'Pritesi Total Bookings')).toBe('NO_SETTLEMENT_RULE'); // the one thing that still stays closed: a market nothing can settle
