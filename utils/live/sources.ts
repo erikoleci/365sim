@@ -381,12 +381,14 @@ function reconcileEvents(
 export function mergeOdds(
   server: ServerMatch,
   modelOdds: OddsBook,
-): { odds: OddsBook; filledMarkets: string[] } {
+): { odds: OddsBook; filledMarkets: string[]; filledIds: string[] } {
   const sent = extractOdds(server);
   const filledMarkets: string[] = [];
-  const take = (providerValue: number | undefined, modelValue: number, label: string) => {
+  const filledIds: string[] = [];
+  const take = (providerValue: number | undefined, modelValue: number, label: string, id: string) => {
     if (Number.isFinite(providerValue) && Number(providerValue) > 0) return Number(providerValue);
     filledMarkets.push(label);
+    filledIds.push(id);
     return modelValue;
   };
 
@@ -394,25 +396,25 @@ export function mergeOdds(
   const cardsLine = Number.isFinite(sent.cardsLine) ? Number(sent.cardsLine) : modelOdds.cardsLine;
 
   const odds: OddsBook = {
-    home: take(sent.home, modelOdds.home, '1'),
-    draw: take(sent.draw, modelOdds.draw, 'X'),
-    away: take(sent.away, modelOdds.away, '2'),
-    over25: take(sent.over25, modelOdds.over25, 'Mbi 2.5'),
-    under25: take(sent.under25, modelOdds.under25, 'Nën 2.5'),
-    bttsYes: take(sent.bttsYes, modelOdds.bttsYes, 'GG'),
-    bttsNo: take(sent.bttsNo, modelOdds.bttsNo, 'NG'),
+    home: take(sent.home, modelOdds.home, '1', 'home'),
+    draw: take(sent.draw, modelOdds.draw, 'X', 'draw'),
+    away: take(sent.away, modelOdds.away, '2', 'away'),
+    over25: take(sent.over25, modelOdds.over25, 'Mbi 2.5', 'over25'),
+    under25: take(sent.under25, modelOdds.under25, 'Nën 2.5', 'under25'),
+    bttsYes: take(sent.bttsYes, modelOdds.bttsYes, 'GG', 'bttsYes'),
+    bttsNo: take(sent.bttsNo, modelOdds.bttsNo, 'NG', 'bttsNo'),
     nextHome: modelOdds.nextHome,
     nextNone: modelOdds.nextNone,
     nextAway: modelOdds.nextAway,
     cornersLine,
-    cornersOver: take(sent.cornersOver, modelOdds.cornersOver, 'Kënde +'),
-    cornersUnder: take(sent.cornersUnder, modelOdds.cornersUnder, 'Kënde −'),
+    cornersOver: take(sent.cornersOver, modelOdds.cornersOver, 'Kënde +', 'cornersOver'),
+    cornersUnder: take(sent.cornersUnder, modelOdds.cornersUnder, 'Kënde −', 'cornersUnder'),
     cardsLine,
-    cardsOver: take(sent.cardsOver, modelOdds.cardsOver, 'Kartonë +'),
-    cardsUnder: take(sent.cardsUnder, modelOdds.cardsUnder, 'Kartonë −'),
+    cardsOver: take(sent.cardsOver, modelOdds.cardsOver, 'Kartonë +', 'cardsOver'),
+    cardsUnder: take(sent.cardsUnder, modelOdds.cardsUnder, 'Kartonë −', 'cardsUnder'),
   };
 
-  return { odds, filledMarkets: Array.from(new Set(filledMarkets)) };
+  return { odds, filledMarkets: Array.from(new Set(filledMarkets)), filledIds: Array.from(new Set(filledIds)) };
 }
 
 /** Appends this tick's 1X2 price to the movement chart, keeping the series short. */

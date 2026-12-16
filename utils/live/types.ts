@@ -81,6 +81,8 @@ export interface OddsPoint {
 export interface MatchSources {
   primary: boolean;
   filled: string[];
+  /** Ids of the selections provider 1 did not quote, filled by a later step (shown as "model"). */
+  filledIds?: string[];
 }
 
 export interface Match {
