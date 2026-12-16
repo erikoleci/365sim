@@ -42,8 +42,10 @@ function normTeamRaw(s) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/^1\.?\s/, '') // "1. FC Koeln" / "FC Koeln"
     .replace(/\b(praha|muenchen|munchen|wien|kobenhavn|bruxelles|brussel|antwerpen|lisboa|cologne)\b/g, (w) => CITY_ALIAS[w]) // the same city, written differently by the two providers
+    .replace(/\bacademy\b/g, 'akademia') // "Puskas Academy" / "Puskas Akademia"
+    .replace(/\b(budapest|felcsut)\b/g, ' ') // the home town added by one feed: "Ferencvarosi Budapest" / "Ferencvarosi TC", "Puskas Akademia FC Felcsut" / "Puskas Academy" (15.12: two records of one match, the tickets stayed on the one that never got a result)
     .replace(/\bsint\b/g, 'st') // Dutch / Belgian "Sint-Truidense" = "St. Truidense"
-    .replace(/\b(fc|cf|sc|ac|afc|fk|if|bk|sk|cd|sd|ud|club|hnk|nk|vv|calcio)\b/g, ' ') // legal tags: Croatian HNK / NK, Dutch VV, Italian "Calcio" ("Parma Calcio" = "Parma": the short name was under 6 letters, so the two records of one match stayed apart)
+    .replace(/\b(fc|cf|sc|ac|afc|fk|if|bk|sk|cd|sd|ud|club|hnk|nk|vv|calcio|tc)\b/g, ' ') // legal tags: Croatian HNK / NK, Dutch VV, Italian "Calcio" ("Parma Calcio" = "Parma": the short name was under 6 letters, so the two records of one match stayed apart)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
