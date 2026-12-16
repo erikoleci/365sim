@@ -1,10 +1,13 @@
 import { advanceFeed, buildOdds, createInitialFeed } from './engine';
+import { LEAGUE_BY_ID, LEAGUES } from './data';
 import { fromServerMatch, mergeOdds, pushHistory } from './sources';
 import type { FeedState, Match } from './types';
 import type { Match as ServerMatch } from '../../types';
 
 /** How often provider 1 (the fixture list this app already runs on) is read. */
 const PRIMARY_POLL_MS = 6000;
+/** Provider 2's own match clock steps slower than the UI tick, so its fixtures last, not flicker. */
+const MODEL_STEP_MS = 4000;
 
 export interface FeedAdapter {
   id: string;
@@ -55,8 +58,32 @@ function compose(serverMatches: ServerMatch[], previous: Match[], now: number): 
   });
 }
 
+/**
+ * Competitions provider 1 did not send at all are taken from provider 2: the local model's board is
+ * kept running for those leagues only, so a championship missing from the feed still has fixtures
+ * (with goals, cards, corners and prices) instead of disappearing from the terminal.
+ */
+function missingLeaguesMatches(modelBoard: FeedState, primaryLeagueIds: Set<string>): Match[] {
+  return modelBoard.matches
+    .filter((match) => !primaryLeagueIds.has(match.leagueId))
+    .map((match) => ({
+      ...match,
+      leagueName: match.leagueName ?? LEAGUE_BY_ID[match.leagueId]?.name ?? match.leagueId,
+      country: match.country ?? LEAGUE_BY_ID[match.leagueId]?.country ?? '',
+      sources: { primary: false, filled: ['ligë e plotësuar nga provideri i dytë'] },
+    }));
+}
+
+/** A model fixture that has all finished is replaced, so every competition keeps a live card. */
+function refreshIfDrained(board: FeedState, now: number): FeedState {
+  const inPlay = board.matches.filter((match) => match.status === 'live' || match.status === 'halftime').length;
+  return inPlay >= LEAGUES.length ? board : createInitialFeed(now);
+}
+
 function createCombinedAdapter(): FeedAdapter {
   let snapshot = createInitialFeed();
+  let modelBoard = createInitialFeed();
+  let modelAdvancedAt = Date.now();
   let primary: ServerMatch[] = [];
   let primaryState: 'unknown' | 'ok' | 'error' = 'unknown';
   let lastFetch = 0;
@@ -92,20 +119,33 @@ function createCombinedAdapter(): FeedAdapter {
         void pull();
       }
 
+      // Provider 2's clock, only stepped every few seconds so its competitions behave like a real card.
+      if (now - modelAdvancedAt >= MODEL_STEP_MS) {
+        modelAdvancedAt = now;
+        modelBoard = refreshIfDrained(advanceFeed(modelBoard, now), now);
+      }
+
       if (primary.length > 0) {
-        // Provider 1 answered: its fixtures are the board, completed by the model.
-        const matches = compose(primary, state.matches, now);
-        snapshot = { matches, tick: state.tick + 1, updatedAt: now };
+        const primaryLeagueIds = new Set(primary.map((server) => matchLeagueId(server)));
+        const covered = compose(primary, state.matches, now);
+        const missing = missingLeaguesMatches(modelBoard, primaryLeagueIds);
+        snapshot = { matches: [...covered, ...missing], tick: state.tick + 1, updatedAt: now };
         return snapshot;
       }
 
       // Provider 1 has nothing (cold start, outage, signed-out): provider 2 carries the board alone
       // rather than showing an empty page.
-      const next = advanceFeed(state.tick === 0 ? createInitialFeed(now) : state, now);
-      snapshot = next;
+      snapshot = { matches: modelBoard.matches, tick: state.tick + 1, updatedAt: now };
       return snapshot;
     },
   };
+}
+
+/** The competition id provider 1's fixture will be filed under (same rules as `resolveLeague`). */
+function matchLeagueId(server: ServerMatch): string {
+  const known = LEAGUES.find((league) => league.name.toLowerCase() === String(server.league ?? '').toLowerCase());
+  if (known) return known.id;
+  return `other-${String(server.league ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 }
 
 export const feedAdapter: FeedAdapter = createCombinedAdapter();
