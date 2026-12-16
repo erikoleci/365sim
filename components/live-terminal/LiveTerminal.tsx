@@ -16,6 +16,7 @@ import MonogramBadge from './MonogramBadge';
 import MatchRow from './MatchRow';
 import TerminalFilterBar, { type TerminalSort, type TerminalStatusFilter } from './TerminalFilterBar';
 import TerminalStatusBar from './TerminalStatusBar';
+import GreyhoundRaces from './GreyhoundRaces';
 
 const inPlay = (match: Match) => match.status === 'live' || match.status === 'halftime';
 
@@ -59,6 +60,7 @@ function leaguesFrom(matches: Match[]): LeagueOption[] {
 
 const LiveTerminal: React.FC<LiveTerminalProps> = ({ onOpenMatch }) => {
   const { matches } = useLiveFeed();
+  const [view, setView] = useState<'football' | 'greyhound'>('football');
   const [status, setStatus] = useState<TerminalStatusFilter>('all');
   const [league, setLeague] = useState('all');
   const [query, setQuery] = useState('');
@@ -148,6 +150,25 @@ const LiveTerminal: React.FC<LiveTerminalProps> = ({ onOpenMatch }) => {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
+            <div className="mr-1 flex items-center gap-0.5 rounded border border-brand-divider bg-black/30 p-0.5">
+              {([
+                { id: 'football', label: 'Futboll' },
+                { id: 'greyhound', label: 'Greyhound' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setView(tab.id)}
+                  aria-pressed={view === tab.id}
+                  className={cn(
+                    'h-6 rounded px-2 text-[10px] font-bold uppercase tracking-wide transition-colors',
+                    view === tab.id ? 'bg-brand-accent text-black' : 'text-brand-textMuted hover:text-white',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
             <Kpi label="Gola" value={goals} />
             <Kpi label="Kënde" value={corners} />
             <Kpi label="Kartonë" value={cards} />
