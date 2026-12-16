@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { User } from '../types';
 import * as api from '../services/api';
 import CommissionReport from './CommissionReport';
+import CasinoResults from './CasinoResults';
 import AgentCommissionCredits from './AgentCommissionCredits';
 import { useI18n, getLocale } from '../i18n';
 import TicketDetailModal, { TicketView } from './TicketDetailModal';
@@ -25,7 +26,7 @@ interface AgentUsersPanelProps {
 // Agent already plays through unchanged.
 const AgentUsersPanel: React.FC<AgentUsersPanelProps> = ({ onBalanceChanged }) => {
   const { t } = useI18n();
-  const [tab, setTab] = useState<'users' | 'tickets' | 'monthly' | 'commission'>('users');
+  const [tab, setTab] = useState<'users' | 'tickets' | 'monthly' | 'commission' | 'casino'>('users');
   const [me, setMe] = useState<User | null>(null);
   const [users, setUsers] = useState<api.AgentUserPerformance[]>([]);
   const [loading, setLoading] = useState(false);
@@ -211,13 +212,13 @@ const AgentUsersPanel: React.FC<AgentUsersPanelProps> = ({ onBalanceChanged }) =
     <div className="p-3 md:p-4 max-w-[1200px] mx-auto">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div className="flex gap-1">
-          {(['users', 'tickets', 'monthly', 'commission'] as const).map((tabKey) => (
+          {(['users', 'tickets', 'monthly', 'commission', 'casino'] as const).map((tabKey) => (
             <button
               key={tabKey}
               onClick={() => setTab(tabKey)}
               className={'px-4 py-2 text-xs font-bold rounded uppercase tracking-wide ' + (tab === tabKey ? 'bg-brand-yellow text-black' : 'bg-brand-panel text-brand-textMuted hover:text-white border border-[#444]')}
             >
-              {tabKey === 'users' ? t('Userat e Mi') : tabKey === 'tickets' ? t('Biletat') : tabKey === 'commission' ? t('Komisioni') : t('Raporti Mujor')}
+              {tabKey === 'users' ? t('Userat e Mi') : tabKey === 'tickets' ? t('Biletat') : tabKey === 'commission' ? t('Komisioni') : tabKey === 'casino' ? t('Bastet / Kazino') : t('Raporti Mujor')}
             </button>
           ))}
         </div>
@@ -396,6 +397,7 @@ const AgentUsersPanel: React.FC<AgentUsersPanelProps> = ({ onBalanceChanged }) =
         </div>
       )}
 
+      {tab === 'casino' && <CasinoResults scope="agent" />}
       {tab === 'commission' && <><AgentCommissionCredits /><CommissionReport scope="agent" /></>}
 
       {tab === 'monthly' && (

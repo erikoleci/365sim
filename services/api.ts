@@ -1225,3 +1225,20 @@ export const tpSetEnabled = (enabled: boolean) => request<{ enabled: boolean }>(
 export const tpLogin = () => request<{ ok: boolean; expiresAt?: string | null; error?: string }>('/admin/1-3plus/login', { method: 'POST', body: '{}' });
 export const tpSetModel = (enabled: boolean) => request<{ modelMarkets: boolean }>('/admin/1-3plus/model', { method: 'POST', body: JSON.stringify({ enabled }) });
 export const tpSetToken = (token: string) => request<{ saved: boolean; expiresAt: string | null }>('/admin/1-3plus/token', { method: 'POST', body: JSON.stringify({ token }) });
+
+// Bets and casino kept apart (same wallet). Net is from the PLAYER's side: positive = the player is ahead.
+export interface BetsPart { tickets: number; stake: number; won: number; net: number }
+export interface CasinoPart { rounds: number; stake: number; payout: number; net: number }
+export interface ResultsPart { bets: BetsPart; casino: CasinoPart }
+export interface ResultsByCur { ALL: ResultsPart; EUR: ResultsPart }
+export interface ResultsRow extends ResultsByCur { id: string; name: string; username: string; agentId: string | null; agentName?: string | null; isActive: boolean }
+export interface ResultsReportData { month: string; from?: string | null; to?: string | null; rows: ResultsRow[]; totals: ResultsByCur }
+export async function fetchMyResults(period?: string | ReportPeriod) {
+  return request<ResultsByCur & { month: string }>(`/bets/my-results${periodQuery(period)}`);
+}
+export async function adminFetchResults(period?: string | ReportPeriod) {
+  return request<ResultsReportData>(`/admin/reports/results${periodQuery(period)}`);
+}
+export async function agentFetchResults(period?: string | ReportPeriod) {
+  return request<ResultsReportData>(`/agent/reports/results${periodQuery(period)}`);
+}

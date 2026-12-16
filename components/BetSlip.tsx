@@ -5,6 +5,7 @@ import MatchupLabel from './MatchupLabel';
 import LegWhen from './LegWhen';
 import TicketDetailModal, { TicketView } from './TicketDetailModal';
 import SupportPanel from './SupportPanel';
+import { MyResultsCard } from './CasinoResults';
 import { supportUnread } from '../services/api';
 import { findSlipConflicts, legKey, stakeAfterPlacement } from '../utils/betSlipRules';
 
@@ -349,6 +350,7 @@ const BetSlip: React.FC<BetSlipProps> = ({ selections, onRemoveSelection, onClea
           </>
         ) : (
             <div className="space-y-3">
+                <MyResultsCard />
                 {myBets.length === 0 && (
                     <div className="flex flex-col items-center text-center mt-14 px-4">
                         <div className="w-12 h-12 rounded-full border-2 border-dashed border-brand-divider flex items-center justify-center text-brand-textMuted text-lg mb-3">🎟</div>

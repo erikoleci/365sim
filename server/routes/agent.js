@@ -7,6 +7,7 @@ import { logAudit } from '../auditLog.js';
 import { transferBalance, transferBalances, amountParts, readWallet, normalizeAccountCurrency, disallowedPart, accountCurrencyError } from '../ledger.js';
 import { deleteUserIfUnused, deleteBlockedMessage } from '../userDeletion.js';
 import { userMetrics, buildCommissionReport, reportRange } from '../commission.js';
+import { resultsReport } from '../casinoStats.js';
 import { agentCommissionHistory } from '../agentCommissionCredit.js';
 
 // Lek (bets.currency = 'ALL') and euro are never added together: each money column exists once per currency (_eur = euro).
@@ -388,6 +389,15 @@ router.get('/reports/commission', async (req, res) => {
   const me = { id: req.user.id, name: self?.name ?? '', username: self?.username ?? '', is_active: true, admin_id: self?.admin_id ?? null, agent_id: null };
   const report = buildCommissionReport({ admins: [{ id: me.admin_id, name: '', username: '' }], agents: [me], users: players, metrics });
   res.json({ month: label, from, to, ...report });
+});
+
+// Bets and casino of every player of this agent, kept apart (the credit is the same). Report only: no commission on it.
+router.get('/reports/results', async (req, res) => {
+  const { rangeStart, rangeEnd, label, from = null, to = null } = reportRange(req.query, monthRange);
+  const { rows: people } = await pool.query(
+    `SELECT id, name, username, agent_id, is_active FROM users WHERE role = 'USER' AND agent_id = $1 ORDER BY name`, [req.user.id]);
+  const { rows, totals } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people });
+  res.json({ month: label, from, to, rows, totals });
 });
 
 // The commission added to this agent's credit every night (and any taken back for a ticket cancelled later).

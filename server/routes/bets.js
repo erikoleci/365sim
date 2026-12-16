@@ -15,6 +15,9 @@ import { findConflictingSelection, validateStakeAmount, isLiveEventLocked } from
 import { getLiveRisk, riskPolicy } from '../liveRisk.js';
 import { getLiveDetailAgeMs, isLiveDetailStale } from '../liveDetailPlan.js';
 import { wrap } from '../asyncHandler.js';
+import { resultsReport } from '../casinoStats.js';
+import { reportRange } from '../commission.js';
+import { monthRange } from './agent.js';
 import { noteBetOnMatches } from '../oddsHistoryPolicy.js';
 import { walletColumn, normalizeCurrency, accountCurrencyOf, allowsCurrency, accountCurrencyError } from '../ledger.js';
 
@@ -147,6 +150,14 @@ function isBoostEligible(matchRow, sel) {
   const favorite = priced.reduce((min, o) => (o.odds < min.odds ? o : min), priced[0]);
   return favorite.id === sel.selectionId;
 }
+
+// The player's own result, bets and casino kept apart (same wallet). ?from=YYYY-MM-DD&to=YYYY-MM-DD, default this month.
+router.get('/my-results', wrap(async (req, res) => {
+  const { rangeStart, rangeEnd, label, from = null, to = null } = reportRange(req.query, monthRange);
+  const people = [{ id: req.user.id, name: '', username: '', agent_id: null, is_active: true }];
+  const { rows, totals } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people });
+  res.json({ month: label, from, to, ...totals });
+}));
 
 router.get('/', wrap(async (req, res) => {
   const { rows: bets } = await pool.query('SELECT * FROM bets WHERE user_id = $1 ORDER BY created_at DESC', [req.user.id]);
