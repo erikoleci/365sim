@@ -7,7 +7,7 @@ import {
   GoalIcon,
   LayersIcon,
 } from './Icons';
-import { LEAGUES } from '../../utils/live/data';
+import { LEAGUE_BY_ID, LEAGUES } from '../../utils/live/data';
 import { minuteLabel, totalCards, totalCorners } from '../../utils/live/format';
 import { useLiveFeed } from '../../utils/live/LiveFeedContext';
 import type { Match, MatchEvent } from '../../utils/live/types';
@@ -23,16 +23,47 @@ interface LiveTerminalProps {
   onOpenMatch: (id: string) => void;
 }
 
+interface LeagueOption {
+  id: string;
+  name: string;
+  country: string;
+  hue: number;
+}
+
 /**
- * The live board: every fixture with its minute, score, goals, cards and corners next to the
- * running 1X2 price, grouped by league and refreshed every 1.5 seconds.
+ * The competitions shown are the ones provider 1 actually sends, not a fixed list: the known
+ * dataset keeps its order and colours, and a competition the feed introduces appears with the name
+ * and country it came with instead of being dropped from the board.
  */
+function leaguesFrom(matches: Match[]): LeagueOption[] {
+  const seen = new Map<string, LeagueOption>();
+  matches.forEach((match) => {
+    if (seen.has(match.leagueId)) return;
+    const known = LEAGUE_BY_ID[match.leagueId];
+    seen.set(
+      match.leagueId,
+      known
+        ? { id: known.id, name: known.name, country: known.country, hue: known.hue }
+        : {
+            id: match.leagueId,
+            name: match.leagueName ?? match.leagueId,
+            country: match.country ?? '',
+            hue: match.home.hue,
+          },
+    );
+  });
+  const known = LEAGUES.filter((item) => seen.has(item.id)).map((item) => seen.get(item.id) as LeagueOption);
+  const extra = Array.from(seen.values()).filter((item) => !LEAGUES.some((knownLeague) => knownLeague.id === item.id));
+  return [...known, ...extra];
+}
+
 const LiveTerminal: React.FC<LiveTerminalProps> = ({ onOpenMatch }) => {
   const { matches } = useLiveFeed();
   const [status, setStatus] = useState<TerminalStatusFilter>('all');
   const [league, setLeague] = useState('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<TerminalSort>('league');
+  const leagues = useMemo(() => leaguesFrom(matches), [matches]);
 
   const counts = useMemo<Record<TerminalStatusFilter, number>>(
     () => ({
@@ -53,7 +84,7 @@ const LiveTerminal: React.FC<LiveTerminalProps> = ({ onOpenMatch }) => {
         if (status === 'finished' && match.status !== 'finished') return false;
         if (league !== 'all' && match.leagueId !== league) return false;
         if (!needle) return true;
-        const leagueName = LEAGUES.find((item) => item.id === match.leagueId)?.name ?? '';
+        const leagueName = match.leagueName ?? LEAGUE_BY_ID[match.leagueId]?.name ?? '';
         return [match.home.name, match.away.name, leagueName].some((value) =>
           value.toLowerCase().includes(needle),
         );
@@ -77,11 +108,11 @@ const LiveTerminal: React.FC<LiveTerminalProps> = ({ onOpenMatch }) => {
       list.push(match);
       map.set(match.leagueId, list);
     });
-    return LEAGUES.filter((item) => map.has(item.id)).map((item) => ({
+    return leagues.filter((item) => map.has(item.id)).map((item) => ({
       league: item,
       matches: map.get(item.id) ?? [],
     }));
-  }, [filtered]);
+  }, [filtered, leagues]);
 
   const latestEvents = useMemo(() => {
     const entries: { match: Match; event: MatchEvent }[] = [];
@@ -133,6 +164,7 @@ const LiveTerminal: React.FC<LiveTerminalProps> = ({ onOpenMatch }) => {
               onStatus={setStatus}
               league={league}
               onLeague={setLeague}
+              leagues={leagues}
               query={query}
               onQuery={setQuery}
               sort={sort}

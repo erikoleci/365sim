@@ -1,16 +1,24 @@
 import React from 'react';
 import { SearchIcon, SlidersIcon } from './Icons';
-import { LEAGUES } from '../../utils/live/data';
 import { cn } from '../../utils/live/cn';
 
 export type TerminalStatusFilter = 'live' | 'scheduled' | 'finished' | 'all';
 export type TerminalSort = 'league' | 'minute' | 'goals';
+
+interface LeagueChip {
+  id: string;
+  name: string;
+  country: string;
+  hue: number;
+}
 
 interface TerminalFilterBarProps {
   status: TerminalStatusFilter;
   onStatus: (value: TerminalStatusFilter) => void;
   league: string;
   onLeague: (value: string) => void;
+  /** Competitions present in the feed right now, in board order. */
+  leagues: LeagueChip[];
   query: string;
   onQuery: (value: string) => void;
   sort: TerminalSort;
@@ -30,6 +38,7 @@ const TerminalFilterBar: React.FC<TerminalFilterBarProps> = ({
   onStatus,
   league,
   onLeague,
+  leagues,
   query,
   onQuery,
   sort,
@@ -96,7 +105,7 @@ const TerminalFilterBar: React.FC<TerminalFilterBarProps> = ({
       >
         Të gjitha ligat
       </button>
-      {LEAGUES.map((item) => (
+      {leagues.map((item) => (
         <button
           key={item.id}
           type="button"
