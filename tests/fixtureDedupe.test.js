@@ -345,3 +345,15 @@ describe('Hungarian pair written differently by the two feeds (15.12)', () => {
     expect(sameTeam('Honved Budapest', 'Ujpest')).toBe(false);
   });
 });
+
+describe('same kick-off, both clubs share their first distinctive word', () => {
+  it('joins the two records even when the endings differ', async () => {
+    const { sameFixtureFuzzy } = await import('../server/fixtureDedupe.js');
+    expect(sameFixtureFuzzy({ homeTeam: 'Ferencvarosi Pest', awayTeam: 'Puskas Akademia Felcsut Town' }, { homeTeam: 'Ferencvarosi Hungary', awayTeam: 'Puskas Academy' })).toBe(true);
+  });
+  it('generic first words and different clubs never join', async () => {
+    const { sameFixtureFuzzy } = await import('../server/fixtureDedupe.js');
+    expect(sameFixtureFuzzy({ homeTeam: 'Real Madrid', awayTeam: 'Real Betis' }, { homeTeam: 'Real Sociedad', awayTeam: 'Real Oviedo' })).toBe(false);
+    expect(sameFixtureFuzzy({ homeTeam: 'Manchester City', awayTeam: 'Arsenal' }, { homeTeam: 'Manchester United', awayTeam: 'Chelsea' })).toBe(false);
+  });
+});

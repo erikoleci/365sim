@@ -333,11 +333,20 @@ function coreSim(x, y) {
   for (const t of ga) if (gb.has(t)) c++;
   return (2 * c) / (ga.size + gb.size);
 }
+function sharesLeadWord(x, y) {
+  const wx = normTeam(x).split(' ').filter(Boolean), wy = normTeam(y).split(' ').filter(Boolean);
+  const a = wx[0], b = wy[0];
+  return Boolean(a) && a === b && a.length >= 5 && !GENERIC_WORDS.has(a);
+}
 export function sameFixtureFuzzy(a, b) {
   const orient = (x1, y1, x2, y2) => {
     if (teamQualifier(x1) !== teamQualifier(y1) || teamQualifier(x2) !== teamQualifier(y2)) return false;
     const s1 = coreSim(x1, y1), s2 = coreSim(x2, y2);
-    return (Math.max(s1, s2) >= 0.9 && Math.min(s1, s2) >= 0.5);
+    if (Math.max(s1, s2) >= 0.9 && Math.min(s1, s2) >= 0.5) return true;
+    // Both clubs of the match start with the same distinctive word in the two records, whatever follows (a town, TC / Budapest,
+    // Academy / Akademia ...): "Ferencvarosi Budapest" / "Ferencvarosi TC" and "Puskas Akademia FC Felcsut" / "Puskas Academy".
+    // Only used at the same kick-off (the caller's window), where one club cannot play two matches.
+    return sharesLeadWord(x1, y1) && sharesLeadWord(x2, y2);
   };
   return orient(a.homeTeam, b.homeTeam, a.awayTeam, b.awayTeam) || orient(a.homeTeam, b.awayTeam, a.awayTeam, b.homeTeam);
 }
