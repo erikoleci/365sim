@@ -50,3 +50,20 @@ describe('LondonPro365 bare "Handikap" is not offered; 1-3plus fills in', () => 
     expect([...londonFamilies(e)].some((f) => /handicap/.test(f))).toBe(false);
   });
 });
+
+describe('LondonPro365 Asian handicaps with "1 X / 2 X" options are closed until their side is confirmed', () => {
+  const mk = (key, label, names) => ({ key, label, outcomes: names.map((name, i) => ({ name, price: 1.8 + i / 10 })) });
+  it('closes every such handicap, keeps the European one and the 1-3plus one', () => {
+    const e = { id: 'm1', home_team: 'A', away_team: 'B', bookmakers: [{ title: 'L', markets: [
+      mk('l_ah', 'Handikap Aziatik', ['1 -0.5', '2 -0.5', '1 0', '2 0']),
+      mk('l_ah1', 'Handikap - Pjesa 1rë', ['1 -0.25', '2 -0.25']),
+      mk('l_ah2', 'Handikap Aziatik Pjesa 2-të', ['1 -0.25', '2 -0.25']),
+      mk('l_ahc', 'Handika Aziatik Korne Pj1', ['1 -0.5', '2 -0.5']),
+      mk('l_eh', 'Handikap Europian', ['1 0:1', 'X 0:1', '2 0:1']),
+      mk('x3p_ah', 'Handikap', ['1 -0.5', '2 +0.5']),
+      mk('l_1x2', 'Rezultat Final', ['1', 'X', '2']),
+    ] }] };
+    const m = mapEventToMatch({ id: 'm1', raw_json: JSON.stringify(e), home_team: 'A', away_team: 'B', start_time: new Date(Date.now() + 864e5).toISOString(), status: 'UPCOMING' });
+    expect(m.markets.map((x) => x.marketKey).sort()).toEqual(['l_1x2', 'l_eh', 'x3p_ah']);
+  });
+});

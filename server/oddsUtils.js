@@ -230,8 +230,18 @@ export function marketCategory(name, category) {
 // "2 -2.5" is the away team +2.5). Settlement reads "2 X" as away X, the opposite sign, so this market is not offered
 // (not on the board, cannot be bet). The 1-3plus Asian handicap (signed per side: "1 -0.5" / "2 +0.5") fills in for it.
 const BARE_SIDE_LINE = /^[12]\s+[+-]?\d+(?:[.,]\d+)?$/;
+// The same shape in LondonPro365's other Asian handicaps ("Handikap Aziatik", "Handikap - Pjesa 1rë", "Handikap Aziatik
+// Pjesa 2-të", "Handika Aziatik Korne Pj1" ...: "1 -0.25" next to "2 -0.25"): closed too until their prices confirm which
+// side the line belongs to. The European handicap ("1 0:1") and the fill providers' markets (x3p_ / x1x_) are not touched.
+const ASIAN_HANDICAP_NAME = /handika/i;
+const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export function isUnsignedHomeLineHandicap(market) {
-  if (!market || String(market.key) !== 'spreads') return false;
+  if (!market) return false;
+  const key = String(market.key || '');
+  if (/^x3p_|^x1x_/.test(key)) return false;
+  const name = fold(market.label || key);
+  const isHandicap = key === 'spreads' || (ASIAN_HANDICAP_NAME.test(name) && !/europ/i.test(name));
+  if (!isHandicap) return false;
   const outs = market.outcomes || [];
   return outs.length > 0 && outs.every((o) => o && o.point === undefined && BARE_SIDE_LINE.test(String(o.name || '').trim()));
 }
