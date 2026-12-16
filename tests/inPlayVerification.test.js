@@ -52,7 +52,7 @@ describe('getBetBlockReason in play', () => {
   });
   it('blocks corners, cards, player and unknown markets (no live data)', () => {
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(block(live(), 'Shuma e korneve P1+P2', '5+'));
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(block(live(), 'Totali i kartonave', 'Lart 3.5'));
+    expect(block(live(), 'Totali i kartonave', 'Lart 3.5')).toBeNull(); // card totals stay open without a counter (the provider prices them live)
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(block(live(), 'Minuta e Golit', '1-15'));
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(block(live(), 'Gol brenda 10 minutash', 'Po'));
     // next goal / corner / card by side is open in play (settled from the events after the bet);

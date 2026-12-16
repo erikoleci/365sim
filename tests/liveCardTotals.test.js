@@ -48,9 +48,10 @@ describe('live card totals', () => {
     expect(reason(row({ live_minute: '95:09' }), 'Lart 2.5')).toBe('OUTCOME_DECIDED');
   });
 
-  it('stays closed when the counter is missing, or stale', () => {
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row({ live_cards: undefined }), 'Lart 4.5'));
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row({ live_cards: { home: 2, away: 1, fresh: false } }), 'Lart 4.5'));
+  it('stays OPEN when there is no counter at all; a stale counter still closes a line that is already decided', () => {
+    expect(reason(row({ live_cards: undefined }), 'Lart 4.5')).toBeNull();
+    expect(reason(row({ live_cards: { home: 2, away: 1, fresh: false } }), 'Lart 4.5')).toBeNull();
+    expect(reason(row({ live_cards: { home: 2, away: 1, fresh: false } }), 'Lart 2.5')).toBe('OUTCOME_DECIDED'); // counts only go up
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row(), 'Ndoshta'));
   });
 
@@ -171,11 +172,11 @@ describe('more markets open in play from live data', () => {
     expect(g(r, 'Sa gola shënon Udhëtuesi në pjesën e 2', 'Lart 0.5')).toBeNull();
   });
 
-  it('red card Po/Jo: open while no red card, decided after one; needs a fresh counter', () => {
+  it('red card Po/Jo: open while no red card, decided after one; open when there is no counter', () => {
     expect(g(R(), 'Sending off', 'Po')).toBeNull();
     expect(g(R({ live_cards: { home: 3, away: 1, fresh: true, yellowHome: 2, yellowAway: 1, redHome: 1, redAway: 0 } }), 'Sending off', 'Jo')).toBe('OUTCOME_DECIDED');
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(g(R({ live_cards: { home: 2, away: 1, fresh: true, yellowHome: NaN, yellowAway: NaN, redHome: NaN, redAway: NaN } }), 'Karton i kuq', 'Po'));
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(g(R({ live_cards: undefined }), 'Sending off', 'Po'));
+    expect(g(R({ live_cards: { home: 2, away: 1, fresh: true, yellowHome: NaN, yellowAway: NaN, redHome: NaN, redAway: NaN } }), 'Karton i kuq', 'Po')).toBeNull(); // no colour split: stays open
+    expect(g(R({ live_cards: undefined }), 'Sending off', 'Po')).toBeNull(); // no counter: stays open
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(g(R(), 'Home Sending off', 'Po')); // team-only red card stays closed
   });
 
@@ -184,7 +185,7 @@ describe('more markets open in play from live data', () => {
     expect(g(R(), 'Total bookings', 'Lart 2.5')).toBe('OUTCOME_DECIDED');
     expect(g(R(), 'Total bookings', 'Lart 40.5')).toBeNull();           // 30 points
     expect(g(R(), 'Total bookings', 'Lart 29.5')).toBe('OUTCOME_DECIDED');
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(g(R({ live_cards: { home: 2, away: 1, fresh: true, yellowHome: NaN, yellowAway: NaN, redHome: NaN, redAway: NaN } }), 'Total bookings', 'Lart 3.5'));
+    expect(g(R({ live_cards: { home: 2, away: 1, fresh: true, yellowHome: NaN, yellowAway: NaN, redHome: NaN, redAway: NaN } }), 'Total bookings', 'Lart 3.5')).toBeNull();
     expect(g(R(), '1st half - Total bookings', 'Lart 1.5')).toBe('FIRST_HALF_OVER'); // halves stay closed (at 60')
   });
 });
