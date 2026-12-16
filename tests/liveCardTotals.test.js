@@ -55,9 +55,9 @@ describe('live card totals', () => {
     expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row(), 'Ndoshta'));
   });
 
-  it('other card markets stay closed in play, and nothing changes before kick-off', () => {
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row(), 'Lart 1.5', 'Lart/Poshtë Kartona Skuadra 1'));
-    expect(['NOT_VERIFIABLE_LIVE', 'NO_SETTLEMENT_RULE']).toContain(reason(row(), 'Lart 40.5', 'Pritesi Total Bookings'));
+  it('other card markets stay open in play too, and nothing changes before kick-off', () => {
+    expect(reason(row(), 'Lart 1.5', 'Lart/Poshtë Kartona Skuadra 1')).toBeNull();
+    expect(reason(row(), 'Lart 40.5', 'Pritesi Total Bookings')).toBe('NO_SETTLEMENT_RULE'); // the one thing that still stays closed: a market nothing can settle
     const pre = row({ status: 'UPCOMING', live_status: null, start_time: new Date(NOW + 3600000).toISOString(), live_cards: undefined });
     expect(reason(pre, 'Lart 4.5')).toBeNull();
   });

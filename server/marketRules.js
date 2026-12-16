@@ -505,6 +505,9 @@ export function getBetBlockReason(row, market, selection, now = Date.now(), { al
         if (isLiveBookingTotals(market.name)) return bookingTotalsReason(sel, row);
         if (isLiveRedCardMarket(market.name)) return redCardReason(row);
       }
+      // Every other card market (team cards, halves, bookings of a side, card races ...): no live number decides it for us,
+      // so it stays OPEN to the final whistle, priced live by the provider and settled from the final card count.
+      if (c.kind === 'cards') return null;
       const spec = parseProviderMarket(norm(market && market.name));
       if (spec) return providerLiveReason(spec, sel, row, now);
       return allowUnverified === true ? null : NOT_VERIFIABLE;
