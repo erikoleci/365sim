@@ -67,6 +67,7 @@ export const restoreShootout = (matchId, snap) => { // from the database, after 
   for (let i = 0; i < snap.awayTaken; i++) s.kicks.push({ side: 'away', scored: i < snap.awayScored });
   s.ended = Boolean(snap.ended);
 };
+export const lastShootoutActivity = (matchId) => lastKickAt.get(matchId) || 0;
 export const forgetShootout = (matchId) => { states.delete(matchId); lastKickAt.delete(matchId); };
 
 export const isShootoutMarket = (name) => {

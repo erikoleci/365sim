@@ -11,6 +11,7 @@ import { unsubscribeGameDetails } from '../london365Socket.js';
 import { canSettleFromLiveScore, settleMatch, explainSettleBlock } from '../matchSettlement.js';
 import { minuteOf } from '../marketPeriods.js';
 import { trackClock, isRegularTimeFinished, fullTimeWasSeen, forgetFullTime } from '../regularTimeClose.js';
+import { lastShootoutActivity } from '../shootout.js';
 import { LIVE_INTERVAL_MS, ENABLED, DETAIL_DELAY_MS, sleep, SPORTS_RAW } from './config.js';
 import { ensureMarketNamesLoaded, fetchLiveRows, parseOddString, usableLiveOdds, buildEvent, FULL_LIVE_MIN_MARKETS } from './markets.js';
 import { resolveSports, api } from './api.js';
@@ -122,7 +123,8 @@ export function holdForStoppageTime({ liveMinute, missingSince, now = Date.now()
   return Number.isFinite(missingSince) && now - missingSince < holdMs;
 }
 const missingSinceById = new Map();
-const keptLiveForShootout = new Set(); // matches whose 90 minutes are settled while the shootout is still being played
+const SHOOTOUT_MAX_SILENT_MS = Math.max(1, Number(process.env.SHOOTOUT_MAX_SILENT_MIN ?? 25)) * 60000;
+const keptLiveForShootout = new Map(); // matchId -> when the 90 minutes were settled // matches whose 90 minutes are settled while the shootout is still being played
 // Asked only for a match whose 90 minutes are over (rare), never for every live row of every cycle.
 async function hasShootoutMarkets(matchId) {
   try {
@@ -463,9 +465,13 @@ export async function syncLondon365LiveOnce() {
         if (isRegularTimeFinished(row, { frozenSince, fullTime: fullTimeWasSeen(row.id) })) {
           const home = Number(row.live_home_score), away = Number(row.live_away_score);
           // The provider offers penalty-shootout markets: settle the 90 minutes but keep the match LIVE until the shootout is over.
-          if (keptLiveForShootout.has(row.id) || await hasShootoutMarkets(row.id)) {
-            if (!keptLiveForShootout.has(row.id)) {
-              keptLiveForShootout.add(row.id);
+          // Only a LEVEL score can go to penalties, and only while the feed is alive: no shootout activity for SHOOTOUT_MAX_SILENT_MIN
+          // (default 25) minutes after the final whistle = give up and close like any other match (tickets of the shootout stay PENDING).
+          const keptSince = keptLiveForShootout.get(row.id);
+          const silentTooLong = keptSince != null && Date.now() - Math.max(keptSince, lastShootoutActivity(row.id)) > SHOOTOUT_MAX_SILENT_MS;
+          if (!silentTooLong && home === away && (keptSince != null || await hasShootoutMarkets(row.id))) {
+            if (keptSince == null) {
+              keptLiveForShootout.set(row.id, Date.now());
               try {
                 await settleMatch(row.id, home, away, { keepLive: true });
                 console.log('[london365] regular time over, 90-minute legs settled, match kept live for the shootout ' + row.id + ' ' + home + '-' + away);
@@ -483,6 +489,7 @@ export async function syncLondon365LiveOnce() {
             forgetLiveRow(row.id);
             clockSeen.delete(row.id);
             forgetFullTime(row.id);
+            keptLiveForShootout.delete(row.id);
             bump('endDetection.regular_time_over');
             console.log('[london365] regular time over, settled ' + row.id + ' ' + home + '-' + away + ' (live_status=' + JSON.stringify(row.live_status) + ' minute=' + JSON.stringify(row.live_minute) + ')');
           } catch (err) {
