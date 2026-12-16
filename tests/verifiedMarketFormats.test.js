@@ -28,3 +28,22 @@ describe('Halftime/fulltime & exact goals, spelled-out form', () => {
     expect(out('Halftime/fulltime & exact goals', '0 Draw/Draw')).toBe('LOST');
   });
 });
+
+// LondonPro365 "Handikap": both options carry the HOME line ("2 -2.5" priced 1.10 next to "1 -2.5" at 5.75 = away +2.5).
+describe('LondonPro365 "Handikap (undefined)": side 2 is the away side of the home line', () => {
+  const at = (h, a, sel) => determineLegOutcome({ market_id: 'm-spreads', market_name: 'Handikap', selection_id: sel, selection_name: sel, match_home: 'Elche CF', match_away: 'Valencia CF' },
+    { winner: h > a ? 'HOME' : a > h ? 'AWAY' : 'DRAW', totalGoals: h + a, bothScored: h > 0 && a > 0, homeScore: h, awayScore: a, htHome: 0, htAway: 0 });
+  it('reads "2 X (undefined)" as away -X', () => {
+    expect(at(3, 1, '2 -2.5 (undefined)')).toBe('WON');   // away +2.5: 1 + 2.5 > 3
+    expect(at(4, 1, '2 -2.5 (undefined)')).toBe('LOST');
+    expect(at(1, 1, '2 1 (undefined)')).toBe('LOST');      // away -1 on a draw
+    expect(at(1, 3, '2 1 (undefined)')).toBe('WON');
+    expect(at(1, 1, '2 -0.25 (undefined)')).toBe('HALF_WON'); // away +0.25 on a draw
+    expect(at(1, 1, '2 0 (undefined)')).toBe('VOID');
+    expect(at(1, 1, '1 -0.25 (undefined)')).toBe('HALF_LOST'); // the home side is unchanged
+  });
+  it('signed options without "(undefined)" (1-3plus, other feeds) keep their own sign', () => {
+    expect(at(1, 1, '2 +0.5')).toBe('WON');
+    expect(at(1, 1, '2 -0.5')).toBe('LOST');
+  });
+});

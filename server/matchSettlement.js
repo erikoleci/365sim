@@ -744,9 +744,13 @@ function parseHandicap(leg) {
   let m = text.trim().match(/^(.*?)\s*\(\s*([+-]?\d+(?:[.,]\d+)?)\s*\)\s*$/);
   // The provider's "Handikap" options come as "1 -0.25" / "2 -0.5" (the line inside the text, and the board
   // appends "(undefined)" because the option has no separate point): read the line from the text itself.
-  if (!m) m = text.trim().match(/^([12])\s+([+-]?\d+(?:[.,]\d+)?)(?:\s*\(\s*undefined\s*\))?$/i);
+  // LondonPro365's bare "Handikap" ("... (undefined)"): BOTH options carry the HOME line, so "2 -0.25" is the away team +0.25
+  // (proven by its prices, see oddsUtils.isUnsignedHomeLineHandicap). The away side's own line is the opposite sign.
+  let homeLine = false;
+  if (!m) { m = text.trim().match(/^([12])\s+([+-]?\d+(?:[.,]\d+)?)(\s*\(\s*undefined\s*\))?$/i); homeLine = Boolean(m && m[3]); }
   if (!m) return null;
-  const point = parseFloat(m[2].replace(',', '.'));
+  let point = parseFloat(m[2].replace(',', '.'));
+  if (homeLine && m[1] === '2') point = point === 0 ? 0 : -point;
   if (Number.isNaN(point) || Math.abs(point * 4 - Math.round(point * 4)) > 1e-9) return null; // not a multiple of 0.25
   const who = norm(m[1]);
   let side = null;

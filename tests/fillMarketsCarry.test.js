@@ -37,3 +37,16 @@ describe('fill markets survive LondonPro365 refreshes before kick-off, never aft
     expect(getBetBlockReason({ ...row, start_time: new Date(Date.now() + 3600000).toISOString(), status: 'UPCOMING' }, { id: 'm1-x3p_dc', name: 'Dopio Shans' }, { id: '1X', name: '1X' })).toBeNull();
   });
 });
+
+import { mapEventToMatch, isUnsignedHomeLineHandicap } from '../server/oddsUtils.js';
+import { londonFamilies } from '../server/providers/threeplus/markets.js';
+describe('LondonPro365 bare "Handikap" is not offered; 1-3plus fills in', () => {
+  const spreads = { key: 'spreads', label: 'Handikap', outcomes: [{ name: '1 -0.25', price: 1.66 }, { name: '2 -0.25', price: 2.09 }] };
+  const e = { id: 'm1', home_team: 'A', away_team: 'B', bookmakers: [{ title: 'L', markets: [spreads, { key: 'x3p_ah', label: 'Handikap', outcomes: [{ name: '1 -0.5', price: 2.3 }, { name: '2 +0.5', price: 1.6 }] }] }] };
+  it('off the board (so it cannot be bet), and does not block the 1-3plus one', () => {
+    expect(isUnsignedHomeLineHandicap(spreads)).toBe(true);
+    const m = mapEventToMatch({ id: 'm1', raw_json: JSON.stringify(e), home_team: 'A', away_team: 'B', start_time: new Date(Date.now() + 864e5).toISOString(), status: 'UPCOMING' });
+    expect(m.markets.map((x) => x.marketKey)).toEqual(['x3p_ah']);
+    expect([...londonFamilies(e)].some((f) => /handicap/.test(f))).toBe(false);
+  });
+});

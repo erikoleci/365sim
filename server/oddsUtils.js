@@ -225,12 +225,24 @@ export function marketCategory(name, category) {
   return /^kornet?$/i.test(String(category || '')) ? 'Korne' : category;
 }
 
+// LondonPro365's "Handikap" (canonical key spreads) arrives as bare options "1 -0.25" / "2 -0.25": BOTH carry the HOME line
+// (the prices prove it, 16.12.2026 Sant Andreu - Valencia: "1 1" 1.11 / "2 1" 5.56, "1 -2.5" 5.75 / "2 -2.5" 1.10 -- so
+// "2 -2.5" is the away team +2.5). Settlement reads "2 X" as away X, the opposite sign, so this market is not offered
+// (not on the board, cannot be bet). The 1-3plus Asian handicap (signed per side: "1 -0.5" / "2 +0.5") fills in for it.
+const BARE_SIDE_LINE = /^[12]\s+[+-]?\d+(?:[.,]\d+)?$/;
+export function isUnsignedHomeLineHandicap(market) {
+  if (!market || String(market.key) !== 'spreads') return false;
+  const outs = market.outcomes || [];
+  return outs.length > 0 && outs.every((o) => o && o.point === undefined && BARE_SIDE_LINE.test(String(o.name || '').trim()));
+}
+
 export function mapEventToMatch(row) {
   const ev = JSON.parse(row.raw_json);
   const marketMap = new Map(); // key -> { label, category, outMap }
 
   for (const bookmaker of ev.bookmakers || []) {
     for (const market of bookmaker.markets || []) {
+      if (isUnsignedHomeLineHandicap(market)) continue;
       if (!marketMap.has(market.key)) {
         marketMap.set(market.key, { label: market.label, category: market.category, outMap: new Map() });
       }

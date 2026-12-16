@@ -18,6 +18,7 @@
 //     (counted by the project's card rule, cardCount.js; not seen on 16.12 -- recognised by name, so only exact matches pass)
 import { providerSameTeam as sameTeam } from '../teamMatch.js';
 import { classifyMarket } from '../../marketRules.js';
+import { isUnsignedHomeLineHandicap } from '../../oddsUtils.js';
 
 export const TP_KEY_PREFIX = 'x3p_';
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -212,7 +213,7 @@ export function marketFamily(m, ev = {}) {
 export function londonFamilies(ev) {
   const fam = new Set();
   for (const b of (ev && ev.bookmakers) || []) for (const m of b.markets || []) {
-    if (own(m)) continue;
+    if (own(m) || isUnsignedHomeLineHandicap(m)) continue; // not offered (oddsUtils): does not count as LondonPro365 having it
     fam.add(marketFamily(m, ev));
     fam.add(`name:${norm(m.label || m.key)}`);
   }
