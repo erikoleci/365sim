@@ -1,6 +1,7 @@
 import { advanceFeed, buildOdds, createInitialFeed } from './engine';
 import { LEAGUE_BY_ID, LEAGUES } from './data';
 import { fromServerMatch, mergeOdds, pushHistory } from './sources';
+import { CHAIN_SUMMARY, DIRECT_FEED_URL, PRIMARY_ENDPOINT } from './chain';
 import type { FeedState, Match } from './types';
 import type { Match as ServerMatch } from '../../types';
 
@@ -31,9 +32,10 @@ const authHeaders = (): Record<string, string> => {
   return value ? { Authorization: `Bearer ${value}` } : {};
 };
 
-/** Provider 1: the fixtures and prices the app already serves (GET /api/matches). */
+/** Provider 1: the 1-3+ board the app already serves (GET /api/matches, merged server-side). */
 async function fetchPrimary(): Promise<ServerMatch[]> {
-  const response = await fetch('/api/matches', {
+  const url = DIRECT_FEED_URL || PRIMARY_ENDPOINT;
+  const response = await fetch(url, {
     headers: { Accept: 'application/json', ...authHeaders() },
   });
   if (!response.ok) throw new Error(`Primary feed ${response.status}`);
@@ -109,7 +111,7 @@ function createCombinedAdapter(): FeedAdapter {
 
   return {
     id: 'primary+model',
-    label: '365sim + model plotësues',
+    label: CHAIN_SUMMARY,
     initial: () => snapshot,
     primaryState: () => primaryState,
     advance: (state) => {

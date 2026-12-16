@@ -2,6 +2,7 @@ import React from 'react';
 import { PauseIcon, PlayIcon, RadioIcon, RefreshIcon } from './Icons';
 import { useLiveFeed } from '../../utils/live/LiveFeedContext';
 import { clock } from '../../utils/live/format';
+import { SOURCE_ORDER } from '../../utils/live/chain';
 import { cn } from '../../utils/live/cn';
 
 /** Thin strip above the board: how many are in play, how many goals, when it last refreshed. */
@@ -37,8 +38,27 @@ const TerminalStatusBar: React.FC = () => {
 
       <span className="hidden items-center gap-1.5 md:flex">
         <span className="text-[10px] uppercase tracking-wide text-brand-textMuted/80">Burimi</span>
-        <span className="text-brand-textMuted">{providerLabel}</span>
+        <span className="text-brand-textMuted">1-3plus.org</span>
       </span>
+
+      <span className="hidden items-center gap-1 lg:flex" aria-label="Rendi i burimeve">
+        {SOURCE_ORDER.map((source, index) => (
+          <span key={source.id} className="flex items-center gap-1" title={`${source.label} — ${source.provides}`}>
+            {index > 0 ? <span aria-hidden="true" className="text-brand-divider">→</span> : null}
+            <span
+              className={cn(
+                'rounded border px-1 py-px font-mono text-[9px]',
+                source.id === '3plus'
+                  ? 'border-brand-accent/50 text-brand-accent'
+                  : 'border-brand-divider text-brand-textMuted',
+              )}
+            >
+              {source.label}
+            </span>
+          </span>
+        ))}
+      </span>
+      <span className="sr-only">{providerLabel}</span>
 
       <div className="ml-auto flex items-center gap-1.5">
         <button
