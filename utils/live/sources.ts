@@ -75,7 +75,7 @@ export function resolveLeague(server: ServerMatch): { id: string; name: string; 
 
 /* ------------------------------------------------------------------ odds ---- */
 
-interface ExtractedOdds {
+export interface ExtractedOdds {
   home?: number;
   draw?: number;
   away?: number;
@@ -381,41 +381,65 @@ function reconcileEvents(
 export function mergeOdds(
   server: ServerMatch,
   modelOdds: OddsBook,
+  secondary?: ExtractedOdds,
 ): { odds: OddsBook; filledMarkets: string[]; filledIds: string[] } {
   const sent = extractOdds(server);
   const filledMarkets: string[] = [];
   const filledIds: string[] = [];
-  const take = (providerValue: number | undefined, modelValue: number, label: string, id: string) => {
-    if (Number.isFinite(providerValue) && Number(providerValue) > 0) return Number(providerValue);
+  /**
+   * Priority per field: the primary provider's own quote, then the second provider's quote, then the
+   * model. Only the last step is marked, so a "model" badge never hides a real price behind it.
+   */
+  const take = (
+    primaryValue: number | undefined,
+    secondaryValue: number | undefined,
+    modelValue: number,
+    label: string,
+    id: string,
+  ) => {
+    if (Number.isFinite(primaryValue) && Number(primaryValue) > 0) return Number(primaryValue);
+    if (Number.isFinite(secondaryValue) && Number(secondaryValue) > 0) return Number(secondaryValue);
     filledMarkets.push(label);
     filledIds.push(id);
     return modelValue;
   };
 
-  const cornersLine = Number.isFinite(sent.cornersLine) ? Number(sent.cornersLine) : modelOdds.cornersLine;
-  const cardsLine = Number.isFinite(sent.cardsLine) ? Number(sent.cardsLine) : modelOdds.cardsLine;
+  const second = secondary ?? {};
+  const cornersLine = Number.isFinite(sent.cornersLine)
+    ? Number(sent.cornersLine)
+    : Number.isFinite(second.cornersLine)
+      ? Number(second.cornersLine)
+      : modelOdds.cornersLine;
+  const cardsLine = Number.isFinite(sent.cardsLine)
+    ? Number(sent.cardsLine)
+    : Number.isFinite(second.cardsLine)
+      ? Number(second.cardsLine)
+      : modelOdds.cardsLine;
 
   const odds: OddsBook = {
-    home: take(sent.home, modelOdds.home, '1', 'home'),
-    draw: take(sent.draw, modelOdds.draw, 'X', 'draw'),
-    away: take(sent.away, modelOdds.away, '2', 'away'),
-    over25: take(sent.over25, modelOdds.over25, 'Mbi 2.5', 'over25'),
-    under25: take(sent.under25, modelOdds.under25, 'Nën 2.5', 'under25'),
-    bttsYes: take(sent.bttsYes, modelOdds.bttsYes, 'GG', 'bttsYes'),
-    bttsNo: take(sent.bttsNo, modelOdds.bttsNo, 'NG', 'bttsNo'),
+    home: take(sent.home, second.home, modelOdds.home, '1', 'home'),
+    draw: take(sent.draw, second.draw, modelOdds.draw, 'X', 'draw'),
+    away: take(sent.away, second.away, modelOdds.away, '2', 'away'),
+    over25: take(sent.over25, second.over25, modelOdds.over25, 'Mbi 2.5', 'over25'),
+    under25: take(sent.under25, second.under25, modelOdds.under25, 'Nën 2.5', 'under25'),
+    bttsYes: take(sent.bttsYes, second.bttsYes, modelOdds.bttsYes, 'GG', 'bttsYes'),
+    bttsNo: take(sent.bttsNo, second.bttsNo, modelOdds.bttsNo, 'NG', 'bttsNo'),
     nextHome: modelOdds.nextHome,
     nextNone: modelOdds.nextNone,
     nextAway: modelOdds.nextAway,
     cornersLine,
-    cornersOver: take(sent.cornersOver, modelOdds.cornersOver, 'Kënde +', 'cornersOver'),
-    cornersUnder: take(sent.cornersUnder, modelOdds.cornersUnder, 'Kënde −', 'cornersUnder'),
+    cornersOver: take(sent.cornersOver, second.cornersOver, modelOdds.cornersOver, 'Kënde +', 'cornersOver'),
+    cornersUnder: take(sent.cornersUnder, second.cornersUnder, modelOdds.cornersUnder, 'Kënde −', 'cornersUnder'),
     cardsLine,
-    cardsOver: take(sent.cardsOver, modelOdds.cardsOver, 'Kartonë +', 'cardsOver'),
-    cardsUnder: take(sent.cardsUnder, modelOdds.cardsUnder, 'Kartonë −', 'cardsUnder'),
+    cardsOver: take(sent.cardsOver, second.cardsOver, modelOdds.cardsOver, 'Kartonë +', 'cardsOver'),
+    cardsUnder: take(sent.cardsUnder, second.cardsUnder, modelOdds.cardsUnder, 'Kartonë −', 'cardsUnder'),
   };
 
   return { odds, filledMarkets: Array.from(new Set(filledMarkets)), filledIds: Array.from(new Set(filledIds)) };
 }
+
+/** Stable key for "the same fixture" across two providers: home and away names, accent-free. */
+export const fixtureKey = (home: string, away: string) => `${normalize(home)}|${normalize(away)}`;
 
 /** Appends this tick's 1X2 price to the movement chart, keeping the series short. */
 export function pushHistory(match: Match): Match {
