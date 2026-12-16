@@ -61,6 +61,15 @@ services:
       # Second source of results (API-Football, api-sports.io): the key goes in .env.local, never in this file. Empty = off.
       API_FOOTBALL_KEY: ${API_FOOTBALL_KEY:-}
       API_FOOTBALL_DAILY_MAX: ${API_FOOTBALL_DAILY_MAX:-90}
+      # Apify token (365Scores verification + 1xBet corner / yellow-card odds): the token goes in .env.local, never in this file. Empty = both off.
+      APIFY_365SCORES_TOKEN: ${APIFY_365SCORES_TOKEN:-}
+      # 365Scores scheduled sync: 0 = off (the admin buttons still work, one paid request each). Turn on only with a paid Apify plan.
+      SCORES365_SYNC: ${SCORES365_SYNC:-0}
+      SCORES365_DAILY_MAX: ${SCORES365_DAILY_MAX:-100}
+      # 1xBet odds fill: 1 = on. Only for pre-match games someone opened that lack corners / cards from LondonPro365.
+      XBET_ODDS_FILL: ${XBET_ODDS_FILL:-0}
+      XBET_DAILY_MAX: ${XBET_DAILY_MAX:-120}
+      XBET_LEAGUES: ${XBET_LEAGUES:-}
       # 1 = fitimi i userit i zbritet adminit që e ka (përgjigjet gjithsesi useri, admini mund të dalë negativ). 0 = si më parë.
       ADMIN_PAYS_WINS: ${ADMIN_PAYS_WINS:-0}
       # "Shenon Gol Lojtari" (lojtari shënon): vetëm para ndeshjes dhe vetëm për këto liga (çelësat e saktë, me presje). Bosh = e mbyllur.

@@ -1169,3 +1169,47 @@ export async function adminCasinoProfilesAudit() {
   return request<{ entries: { actor_username: string; action: string; target: string | null; details: string | null; created_at: number }[] }>('/admin/casino/profiles-audit');
 }
 export async function adminResetCasinoTestStats() { return request<{ removed: number }>('/admin/casino/reset-test-stats', { method: 'POST' }); }
+
+// ---------------- 365Scores provider (super admin) ----------------
+// Verification / data-recovery provider. The Apify token stays on the server; these calls only reach /api/admin/365scores.
+export interface Scores365Status {
+  configured: boolean; enabled: boolean; envEnabled: boolean; settingEnabled: boolean; running: boolean; busy: boolean;
+  health: { level: 'ok' | 'degraded' | 'down' | 'disabled' | 'unconfigured' | 'starting'; message: string };
+  lastSyncAt: number | null; lastSuccessAt: number | null; lastErrorAt: number | null; lastError: { message: string; code: string | null } | null;
+  lastSkip: { at: number; reason: string } | null; nextRunAt: number | null; consecutiveErrors: number;
+  liveMatchesRetrieved: number; listMatchesRetrieved: number; matchesSynchronized: number | null;
+  lastCycle: Record<string, any> | null; totals: Record<string, number>; lastShape: Record<string, any> | null;
+  lastConflicts: { externalId: number; conflict: string; at: number }[];
+  proposals: { matchId: string; externalId: number; confidence: number; method: string }[];
+  ambiguous: { matchId: string; candidates: number[]; reason: string }[];
+  requests: Record<string, any>; rateLimit: Record<string, any>; cache: Record<string, any>; config: Record<string, any>;
+}
+export interface Scores365Endpoint { key: string; group: string; name: string; path: string; summary: string; params: { name: string; type: string; required: boolean }[]; ttlMs: number; paramsVerified: boolean }
+export interface Scores365Verification {
+  matchId: string; match: string; league: string; kickoff: string; openLegs: number;
+  link: { externalId: number; state: string; method: string; confidence: number; providerMatch: string | null; providerKickoff: string | null; competition: string | null } | null;
+  verdict: string; actionable: boolean; message: string; provider?: { status: string; statusText: string | null; score: string | null; minute: string | null; penalties: string | null };
+  strength?: 'strong' | 'weak'; dataAgeMin?: number | null;
+}
+export const scores365Status = () => request<Scores365Status>('/admin/365scores/status');
+export const scores365Endpoints = () => request<{ endpoints: Scores365Endpoint[] }>('/admin/365scores/endpoints');
+export const scores365Test = () => request<{ ok: boolean; durationMs: number; error?: string; code?: string }>('/admin/365scores/test', { method: 'POST' });
+export const scores365Sync = () => request<Record<string, any>>('/admin/365scores/sync', { method: 'POST' });
+export const scores365RefreshLive = () => request<Record<string, any>>('/admin/365scores/refresh-live', { method: 'POST' });
+export const scores365SetEnabled = (enabled: boolean) => request<{ enabled: boolean }>('/admin/365scores/enabled', { method: 'POST', body: JSON.stringify({ enabled }) });
+export const scores365Live = (all = false) => request<{ count: number; matches: any[] }>('/admin/365scores/live' + (all ? '?all=1' : ''));
+export const scores365Verify = (q = '') => request<{ note: string; matches: Scores365Verification[] }>('/admin/365scores/verify' + (q ? '?q=' + encodeURIComponent(q) : ''));
+export const scores365VerifyNow = (matchId: string) => request<Record<string, any>>('/admin/365scores/verify/' + encodeURIComponent(matchId), { method: 'POST' });
+export const scores365Link = (matchId: string, externalId: number, state: 'MANUAL' | 'REJECTED' = 'MANUAL') =>
+  request<{ ok: boolean }>('/admin/365scores/links', { method: 'POST', body: JSON.stringify({ matchId, externalId, state }) });
+export const scores365Unlink = (matchId: string) => request<{ ok: boolean; removed: boolean }>('/admin/365scores/links/' + encodeURIComponent(matchId), { method: 'DELETE' });
+export const scores365Recent = () => request<{ responses: any[] }>('/admin/365scores/inspect/recent');
+export function scores365Call(group: string, name: string, params: Record<string, string>, fresh = false) {
+  const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '')), ...(fresh ? { fresh: '1' } : {}) }).toString();
+  return request<{ meta: Record<string, any>; data: any }>(`/admin/365scores/api/${encodeURIComponent(group)}/${encodeURIComponent(name)}${qs ? '?' + qs : ''}`);
+}
+
+// ---------------- 1xBet corner / yellow-card odds fill (super admin) ----------------
+export const xbetStatus = () => request<Record<string, any>>('/admin/1xbet/status');
+export const xbetRun = (matchIds?: string[]) => request<Record<string, any>>('/admin/1xbet/run', { method: 'POST', body: JSON.stringify(matchIds && matchIds.length ? { matchIds } : {}) });
+export const xbetSetEnabled = (enabled: boolean) => request<{ enabled: boolean }>('/admin/1xbet/enabled', { method: 'POST', body: JSON.stringify({ enabled }) });

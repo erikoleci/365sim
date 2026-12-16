@@ -15,6 +15,7 @@
     "diagnose:pending": "node server/diagnosePending.js",
     "verify:links": "node server/verifyLinks.js",
     "diagnose:events": "node server/diagnoseEvents.js",
+    "diagnose:corners": "node server/diagnoseCornersCards.js",
     "audit:markets": "node server/marketCoverageCli.js",
     "credit:record": "node server/recordCreditCli.js",
     "credit:classify": "node server/creditClassifyCli.js",
