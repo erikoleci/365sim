@@ -12,6 +12,8 @@
 // memoised in a bounded Map (cleared when it grows past the cap) instead of running NFD + 3 regexes each time.
 const NORM_CAP = 20000;
 const normCache = new Map();
+import { hasFullTime, isShootoutMarket } from './shootout.js';
+
 export function normMarketText(str) {
   const key = typeof str === 'string' ? str : String(str ?? '');
   const hit = normCache.get(key);
@@ -140,6 +142,9 @@ export function isPastFirstHalf(row, now = Date.now()) {
 export function getMarketClosedReason(row, marketName, now = Date.now()) {
   if (!row) return null;
   if (row.status === 'FINISHED') return 'MATCH_FINISHED';
+  // Final whistle of the 90 minutes seen (the tie goes to penalties): every market but the shootout ones is over.
+  if (row.id && hasFullTime(row.id) && !isShootoutMarket(marketName)) return 'REGULAR_TIME_OVER';
+  if (row.id && hasFullTime(row.id) && isShootoutMarket(marketName)) return null;
   // Extra time / penalties: the regular-time result is fixed, and no market of ours is settled on 120 minutes.
   if (EXTRA_TIME_STATUSES.has(String(row.live_status || '').toUpperCase().trim())) return 'REGULAR_TIME_OVER';
   if (marketPeriod(marketName) === 'H1' && isPastFirstHalf(row, now)) return 'FIRST_HALF_OVER';

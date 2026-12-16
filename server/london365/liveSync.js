@@ -122,6 +122,14 @@ export function holdForStoppageTime({ liveMinute, missingSince, now = Date.now()
   return Number.isFinite(missingSince) && now - missingSince < holdMs;
 }
 const missingSinceById = new Map();
+const keptLiveForShootout = new Set(); // matches whose 90 minutes are settled while the shootout is still being played
+// Asked only for a match whose 90 minutes are over (rare), never for every live row of every cycle.
+async function hasShootoutMarkets(matchId) {
+  try {
+    const { rows } = await pool.query("SELECT raw_json ~* 'skuadra qe kualifikohet|sakte me penallti' AS s FROM matches_cache WHERE id = $1", [matchId]);
+    return Boolean(rows[0] && rows[0].s);
+  } catch { return false; }
+}
 const clockSeen = new Map(); // id -> { text, since }: since when the clock shows the same value
 // Pure decision logic, exported for direct testing: should a match that's
 // marked LIVE in the DB but missing from the provider's current live list
@@ -454,6 +462,17 @@ export async function syncLondon365LiveOnce() {
         const frozenSince = trackClock(clockSeen, row.id, row.live_minute);
         if (isRegularTimeFinished(row, { frozenSince, fullTime: fullTimeWasSeen(row.id) })) {
           const home = Number(row.live_home_score), away = Number(row.live_away_score);
+          // The provider offers penalty-shootout markets: settle the 90 minutes but keep the match LIVE until the shootout is over.
+          if (keptLiveForShootout.has(row.id) || await hasShootoutMarkets(row.id)) {
+            if (!keptLiveForShootout.has(row.id)) {
+              keptLiveForShootout.add(row.id);
+              try {
+                await settleMatch(row.id, home, away, { keepLive: true });
+                console.log('[london365] regular time over, 90-minute legs settled, match kept live for the shootout ' + row.id + ' ' + home + '-' + away);
+              } catch (err) { keptLiveForShootout.delete(row.id); console.error('[london365] keep-live settle ' + row.id + ' failed:', err.message); }
+            }
+            continue;
+          }
           try {
             await pool.query("UPDATE matches_cache SET live_status = 'ended' WHERE id = $1 AND live_status IS DISTINCT FROM 'ended'", [row.id]);
             await settleMatch(row.id, home, away);
