@@ -359,6 +359,7 @@ export function goalCountOption(selection) {
 // right now, or null if it may be accepted.
 //   code: MATCH_FINISHED | FIRST_HALF_OVER | OUTCOME_DECIDED | NOT_VERIFIABLE_LIVE
 // Before kick-off nothing here applies (pre-match betting is unrestricted).
+const PREMATCH_FILL_ONLY = 'PREMATCH_FILL_ONLY';
 export function getBetBlockReason(row, market, selection, now = Date.now(), { allowUnverified } = {}) {
   if (!row) return null;
   const closed = getMarketClosedReason(row, market && market.name, now);
@@ -381,6 +382,9 @@ export function getBetBlockReason(row, market, selection, now = Date.now(), { al
 
   const kickoff = Date.parse(row.start_time);
   if (!Number.isFinite(kickoff) || kickoff > now) return null; // not in play yet
+
+  // Markets of the pre-match fill providers (1-3plus x3p_*, 1xBet x1x_*): pre-match prices, never offered once the match started.
+  if (market && /-(x3p|x1x)_/.test(String(market.id || ''))) return PREMATCH_FILL_ONLY;
 
   // "Scores in both halves" (Shenon Pritesi/Udhetuesi ne P1/P2): in play it is offered ONLY while the match is 0-0. With a
   // goal on the board the price is not worth what the score already says (a goal in P1 leaves one half to go), so it is closed.
@@ -768,6 +772,7 @@ export function describeBlockReason(code) {
     case 'OUTCOME_DECIDED': return 'the outcome is already decided by the current score';
     case 'NO_PLAYER_DATA': return 'player odds are not offered (the feed does not provide player names)';
     case 'NO_SETTLEMENT_RULE': return 'this market cannot be settled automatically, so it is not offered';
+    case 'PREMATCH_FILL_ONLY': return 'this market comes from a pre-match provider and is closed once the match starts';
     case 'NOT_VERIFIABLE_LIVE': return 'this market cannot be verified against live data, so it is only open before kick-off';
     case 'REGULAR_TIME_OVER': return 'regular time is over (extra time / penalties): markets are settled on the 90-minute score and are closed';
     case 'WINDOW_CLOSED': return 'the time window of this market is about to end or has ended';

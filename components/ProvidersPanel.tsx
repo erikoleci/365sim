@@ -88,6 +88,7 @@ const ProvidersPanel: React.FC = () => {
             ato që 1-3plus i llogarit me modelin e vet merren vetëm kur "Tregjet e modelit" janë ndezur.
           </div>
           <Stat label="Gjendja" value={!tp.envEnabled ? 'fikur (THREEPLUS_FILL=0)' : tp.settingEnabled === false ? 'fikur nga admini' : tp.running ? 'aktiv' : 'ndalur'} />
+          <Stat label="Hyrja automatike" value={!tp.autoLogin ? <span className="text-brand-textMuted">jo (shto THREEPLUS_USER dhe THREEPLUS_PASS në .env.local te serveri)</span> : tp.login?.lastError ? <span className="text-red-400">dështoi: {tp.login.lastError}</span> : `aktive${tp.login?.lastOkAt ? ' · hyrja e fundit ' + ago(tp.login.lastOkAt) : ''}`} />
           <Stat label="Sesioni (token)" value={!tp.hasToken ? <span className="text-red-400">mungon</span> : tp.tokenExpired ? <span className="text-red-400">ka skaduar — vendos një të ri</span> : `në rregull${tp.tokenExpiresAt ? ' · skadon ' + new Date(tp.tokenExpiresAt).toLocaleString('sq-AL', { timeZone: 'Europe/Tirane', hour12: false }) : ''}`} />
           <Stat label="Cikli i fundit" value={tp.lastCycle ? `${ago(tp.lastCycle.at)} · nevojë ${tp.lastCycle.needed} · u plotësuan ${tp.lastCycle.filled} · tregje ${tp.lastCycle.marketsAdded} · s'u gjetën ${tp.lastCycle.notFound}` : '—'} />
           <Stat label="Tregjet e modelit" value={!tp.modelMarketsEnv ? 'fikur (THREEPLUS_MODEL_MARKETS=0)' : tp.modelMarkets ? 'ndezur' : 'fikur (vetëm Bet365)'} />
@@ -100,6 +101,7 @@ const ProvidersPanel: React.FC = () => {
           </div>
           <div className="flex flex-wrap gap-2">
             <Btn tone="main" busy={busy === 'tprun'} onClick={() => act('tprun', () => api.tpRun(), (r) => r.error ? 'Dështoi: ' + r.error.message : r.skipped ? 'U anashkalua: ' + r.skipped : `Nevojë ${r.needed ?? 0}, u plotësuan ${r.filled ?? 0}`)}>Plotëso tani</Btn>
+            {tp.autoLogin && <Btn busy={busy === 'tplogin'} onClick={() => act('tplogin', () => api.tpLogin(), (r) => r.ok ? 'Hyrja u krye' + (r.expiresAt ? ', skadon ' + new Date(r.expiresAt).toLocaleString('sq-AL', { timeZone: 'Europe/Tirane', hour12: false }) : '') : 'Hyrja dështoi: ' + r.error)}>Hyr tani</Btn>}
             <Btn busy={busy === 'tpen'} onClick={() => act('tpen', () => api.tpSetEnabled(tp.settingEnabled === false), (r) => r.enabled ? 'U ndez' : 'U fik')}>{tp.settingEnabled === false ? 'Ndize' : 'Fike'}</Btn>
             {tp.modelMarketsEnv !== false && <Btn busy={busy === 'tpmodel'} onClick={() => act('tpmodel', () => api.tpSetModel(!tp.modelMarkets), (r) => r.modelMarkets ? 'Tregjet e modelit u ndezën' : 'Vetëm Bet365 tani')}>{tp.modelMarkets ? 'Fik tregjet e modelit' : 'Ndiz tregjet e modelit'}</Btn>}
           </div>

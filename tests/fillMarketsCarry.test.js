@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest';
+import { splitFill, carryFill } from '../server/providers/fillMarkets.js';
+import { getBetBlockReason } from '../server/marketRules.js';
+
+// LondonPro365's refresh vs the markets the fill providers added (1-3plus x3p_*, 1xBet x1x_*).
+const ev = (markets) => ({ id: 'm1', home_team: 'UE Sant Andreu', away_team: 'Valencia CF', bookmakers: [{ title: 'LondonPro365', markets }] });
+const L1x2 = { key: 'l_1', label: 'Rezultat Final', outcomes: [{ name: '1', price: 4 }, { name: 'X', price: 3.5 }, { name: '2', price: 1.9 }] };
+const LTot = { key: 'l_2', label: 'Totali', outcomes: [{ name: 'Lart', price: 1.9, point: 2.5 }, { name: 'Poshtë', price: 1.9, point: 2.5 }] };
+const xDc = { key: 'x3p_dc', label: 'Dopio Shans', outcomes: [{ name: '1X', price: 1.8 }, { name: '12', price: 1.3 }, { name: 'X2', price: 1.2 }] };
+const xP1 = { key: 'x3p_p1_1x2', label: 'Rezultat Final Pjesa 1', outcomes: [{ name: '1', price: 4.5 }, { name: 'X', price: 2.1 }, { name: '2', price: 2.2 }] };
+const xCorn = { key: 'x3p_corners_total', label: 'Kornera Lart/Poshtë', outcomes: [{ name: 'Lart', price: 2.27, point: 9.5 }, { name: 'Poshtë', price: 1.52, point: 9.5 }] };
+const xYellow = { key: 'x1x_yellow_total', label: 'Kartona të Verdhë Lart/Poshtë', outcomes: [{ name: 'Lart', price: 2.2, point: 4.5 }, { name: 'Poshtë', price: 1.6, point: 4.5 }] };
+
+describe('fill markets survive LondonPro365 refreshes before kick-off, never after', () => {
+  it('splits them off so the size check / merge only sees LondonPro365', () => {
+    const { clean, fill } = splitFill(ev([L1x2, xDc, LTot, xCorn]));
+    expect(clean.bookmakers[0].markets.map((m) => m.key)).toEqual(['l_1', 'l_2']);
+    expect(fill.map((m) => m.key)).toEqual(['x3p_dc', 'x3p_corners_total']);
+  });
+  it('carries them over to the fresh event before kick-off', () => {
+    const { fill } = splitFill(ev([L1x2, xDc, xP1, xCorn, xYellow]));
+    const out = carryFill(ev([L1x2, LTot]), fill, { upcoming: true });
+    expect(out.bookmakers[0].markets.map((m) => m.key)).toEqual(['l_1', 'l_2', 'x3p_dc', 'x3p_p1_1x2', 'x3p_corners_total', 'x1x_yellow_total']);
+  });
+  it('drops the ones LondonPro365 now offers itself', () => {
+    const { fill } = splitFill(ev([xDc, xP1, xCorn]));
+    const fresh = ev([L1x2, { key: 'l_9', label: 'Pjesa e Pare 1X2', outcomes: [] }, { key: 'l_8', label: 'Kornera', outcomes: [{ name: 'Lart', price: 2, point: 10.5 }, { name: 'Poshtë', price: 1.7, point: 10.5 }] }]);
+    expect(carryFill(fresh, fill, { upcoming: true }).bookmakers[0].markets.map((m) => m.key)).toEqual(['l_1', 'l_9', 'l_8', 'x3p_dc']);
+  });
+  it('once the match is not upcoming they are gone', () => {
+    const { fill } = splitFill(ev([xDc, xCorn]));
+    expect(carryFill(ev([L1x2]), fill, { upcoming: false }).bookmakers[0].markets.map((m) => m.key)).toEqual(['l_1']);
+  });
+  it('and in play they cannot be bet even if still stored', () => {
+    const row = { id: 'm1', start_time: new Date(Date.now() - 10 * 60000).toISOString(), status: 'LIVE', home_team: 'UE Sant Andreu', away_team: 'Valencia CF', live_home_score: 0, live_away_score: 0 };
+    expect(getBetBlockReason(row, { id: 'm1-x3p_dc', name: 'Dopio Shans' }, { id: '1X', name: '1X' })).toBe('PREMATCH_FILL_ONLY');
+    expect(getBetBlockReason({ ...row, start_time: new Date(Date.now() + 3600000).toISOString(), status: 'UPCOMING' }, { id: 'm1-x3p_dc', name: 'Dopio Shans' }, { id: '1X', name: '1X' })).toBeNull();
+  });
+});

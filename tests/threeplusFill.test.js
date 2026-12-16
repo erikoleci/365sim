@@ -110,10 +110,13 @@ const URL = process.env.SCORES365_TEST_DATABASE_URL;
     return resp(404, {});
   };
 
-  it('nothing is requested for a match nobody opened', async () => {
-    const svc = fillMod.__newTpFillForTests({ fetchImpl });
-    expect((await svc.run({ force: true })).needed).toBe(0);
-    expect(calls).toHaveLength(0);
+  it('with THREEPLUS_ALL_UPCOMING=0, nothing is requested for a match nobody opened', async () => {
+    process.env.THREEPLUS_ALL_UPCOMING = '0';
+    try {
+      const svc = fillMod.__newTpFillForTests({ fetchImpl });
+      expect((await svc.run({ force: true })).needed).toBe(0);
+      expect(calls).toHaveLength(0);
+    } finally { delete process.env.THREEPLUS_ALL_UPCOMING; }
   });
   it('an opened match gets the Bet365 corner / card markets, with the session cookie, in 2 requests', async () => {
     const svc = fillMod.__newTpFillForTests({ fetchImpl });

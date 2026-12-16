@@ -27,6 +27,20 @@ router.post('/enabled', async (req, res) => {
   res.json({ enabled: v });
 });
 
+// Log in now with THREEPLUS_USER / THREEPLUS_PASS (server env). Answers only whether it worked and when the new session expires.
+router.post('/login', async (req, res) => {
+  const svc = getThreePlusFill();
+  try {
+    await svc.login({ force: true });
+    const st = await svc.status();
+    logAudit(req.user, 'THREEPLUS_LOGIN', null, { ok: true }).catch(() => {});
+    res.json({ ok: true, expiresAt: st.tokenExpiresAt });
+  } catch (err) {
+    logAudit(req.user, 'THREEPLUS_LOGIN', null, { ok: false, code: err.code }).catch(() => {});
+    res.json({ ok: false, error: String(err.message || err).slice(0, 200) });
+  }
+});
+
 router.post('/model', async (req, res) => {
   const v = await getThreePlusFill().setModelEnabled(Boolean(req.body && req.body.enabled));
   logAudit(req.user, 'THREEPLUS_MODEL_MARKETS', null, { enabled: v }).catch(() => {});

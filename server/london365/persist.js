@@ -12,6 +12,7 @@ import { captureHalfTimeScore, captureRegularTimeScore, isRegularTimeOverStatus 
 import { isHalfTimeLatched, normalizeProviderStatus } from '../halfTimeLatch.js';
 import { createStatusSampler } from '../liveStatusSampler.js';
 import { countOutcomes, mergeEvents, isSparseEvent, applyFullLiveCatalog } from './markets.js';
+import { splitFill, carryFill } from '../providers/fillMarkets.js';
 import { eventMinuteFromClock } from './clock.js';
 
 // Write-avoidance (LONDON365_SKIP_UNCHANGED_WRITES, default on): the UPSERT below
@@ -69,7 +70,9 @@ export async function upsertMatch(ev, league, status, liveScores, liveInfo, leag
     let rawToStore = JSON.stringify(ev);
     if (existing) {
       try {
-        const oldEv = JSON.parse(existing.raw_json);
+        // Markets the fill providers added (1-3plus x3p_*, 1xBet x1x_*) are not LondonPro365's: they take no part in the
+        // size check / merge below, and are carried back over before kick-off (providers/fillMarkets.js).
+        const { clean: oldEv, fill: fillMarkets } = splitFill(JSON.parse(existing.raw_json));
         const oldCount = countOutcomes(oldEv);
         const newCount = countOutcomes(ev);
         // Live/socket payloads only carry the main markets. Instead of
@@ -81,7 +84,7 @@ export async function upsertMatch(ev, league, status, liveScores, liveInfo, leag
         const fullLive = applyFullLiveCatalog(oldEv, ev);
         if (fullLive) effective = fullLive;
         else if (oldCount && Math.sign(newCount - oldCount) === -1) effective = mergeEvents(oldEv, ev);
-        rawToStore = JSON.stringify(effective);
+        rawToStore = JSON.stringify(carryFill(effective, fillMarkets, { upcoming: status === 'UPCOMING' && existing.status === 'UPCOMING' }));
         const changes = diffOddsChanges(ev.id, oldEv, effective);
         if (changes.length) {
           // odds_history is only worth its writes for matches somebody has

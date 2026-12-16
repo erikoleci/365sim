@@ -74,6 +74,8 @@ services:
       # The session token (cookie "token", valid ~1 day) is pasted in the admin panel "Ofruesit", or set here.
       THREEPLUS_FILL: ${THREEPLUS_FILL:-1}
       THREEPLUS_TOKEN: ${THREEPLUS_TOKEN:-}
+      THREEPLUS_USER: ${THREEPLUS_USER:-}
+      THREEPLUS_PASS: ${THREEPLUS_PASS:-}
       THREEPLUS_LEAGUES: ${THREEPLUS_LEAGUES:-}
       THREEPLUS_MODEL_MARKETS: ${THREEPLUS_MODEL_MARKETS:-1}
       # 1 = fitimi i userit i zbritet adminit që e ka (përgjigjet gjithsesi useri, admini mund të dalë negativ). 0 = si më parë.

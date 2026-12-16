@@ -1222,5 +1222,6 @@ export const agentFetchCommissionCredits = () => request<{ items: AgentCommissio
 export const tpStatus = () => request<Record<string, any>>('/admin/1-3plus/status');
 export const tpRun = (matchIds?: string[]) => request<Record<string, any>>('/admin/1-3plus/run', { method: 'POST', body: JSON.stringify(matchIds && matchIds.length ? { matchIds } : {}) });
 export const tpSetEnabled = (enabled: boolean) => request<{ enabled: boolean }>('/admin/1-3plus/enabled', { method: 'POST', body: JSON.stringify({ enabled }) });
+export const tpLogin = () => request<{ ok: boolean; expiresAt?: string | null; error?: string }>('/admin/1-3plus/login', { method: 'POST', body: '{}' });
 export const tpSetModel = (enabled: boolean) => request<{ modelMarkets: boolean }>('/admin/1-3plus/model', { method: 'POST', body: JSON.stringify({ enabled }) });
 export const tpSetToken = (token: string) => request<{ saved: boolean; expiresAt: string | null }>('/admin/1-3plus/token', { method: 'POST', body: JSON.stringify({ token }) });
