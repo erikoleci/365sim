@@ -27,6 +27,10 @@ import scrapeRouter from './routes/scrape.js';
 import favoritesRouter from './routes/favorites.js';
 import supportRouter from './routes/support.js';
 import pushRouter from './routes/push.js';
+import scores365Router from './routes/scores365.js';
+import { startScores365, stopScores365 } from './providers/365scores/index.js';
+import xbetOddsRouter from './routes/xbetOdds.js';
+import { getXbetOddsFill } from './providers/1xbet/oddsFill.js';
 import { initDb, cleanupOldData } from './db.js';
 import { runMigrations } from './migrate.js';
 import { pool } from './db.js';
@@ -164,6 +168,9 @@ app.use('/api/auth/login', authLimiter);
 app.use('/api/auth', authRouter);
 app.use('/api/matches', matchesRouter);
 app.use('/api/bets', betsRouter);
+// 365Scores provider tools (super admin). Mounted before the general admin router so its own auth guard answers first.
+app.use('/api/admin/365scores', scores365Router);
+app.use('/api/admin/1xbet', xbetOddsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/agent', agentRouter);
 app.use('/api/casino', casinoRouter);
@@ -381,6 +388,12 @@ async function start() {
   startLondon365LiveLoop();
   startApiFootballLoop();
   startFlashscoreLoop();
+  // 365Scores (Apify Actor): additional verification / data-recovery provider. Off unless APIFY_365SCORES_TOKEN is set; writes only
+  // its own scores365_* tables, never matches_cache or tickets. Runs on its own timer, never blocks a request.
+  startScores365();
+  // 1xBet (Apify Actor): fills corner / yellow-card markets LondonPro365 lacks, only for opened / listed pre-match games.
+  // Off unless XBET_ODDS_FILL=1 (it is billed per request).
+  getXbetOddsFill().start();
   startTicketedFixtureLoop();
   installCpuProfileSignal();
   startLondon365Socket();
@@ -499,6 +512,20 @@ async function start() {
   // ever spinning the service down in the first place, instead of only
   // retrying through the wait once someone's already hit it.
   startKeepAliveSelfPing();
+}
+
+// Graceful shutdown (docker stop / restart sends SIGTERM): stop the 365Scores timer and abort its in-flight provider requests,
+// then exit. Everything else keeps its previous behaviour (the process exits; Postgres holds all durable state).
+let shuttingDown = false;
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log('[shutdown] ' + sig + ' received, stopping background providers');
+    const hardExit = setTimeout(() => process.exit(0), 8000);
+    hardExit.unref();
+    Promise.allSettled([stopScores365({ timeoutMs: 5000 }), getXbetOddsFill().stop()]).finally(() => process.exit(0));
+  });
 }
 
 start().catch((err) => {

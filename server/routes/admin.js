@@ -36,6 +36,7 @@ import { buildAgentLedger, buildUserCredit } from '../agentCreditLedger.js';
 import { planManualResolve } from '../manualResolve.js';
 import { describeOpenLeg, refineOpenLeg } from '../legWhy.js';
 import { deleteUserIfUnused, deleteBlockedMessage, forceDeleteUser } from '../userDeletion.js';
+import { scores365ForMatches } from '../providers/365scores/index.js';
 
 const router = express.Router();
 
@@ -1537,6 +1538,8 @@ router.get('/settle-diagnose', async (req, res) => {
   );
   const now = Date.now();
   const iso = (v) => (v ? new Date(Number(v)).toISOString() : null);
+  // Extra, read-only evidence from 365Scores (verification provider): what it reports for the linked match. Never settles anything.
+  const s365 = await scores365ForMatches(rows.map((r) => r.id), now);
   res.json({
     now: new Date(now).toISOString(),
     matches: rows.map((r) => ({
@@ -1546,6 +1549,7 @@ router.get('/settle-diagnose', async (req, res) => {
       finalResult: r.result_home == null ? null : r.result_home + '-' + r.result_away, settledAt: iso(r.settled_at),
       openLegs: r.open_legs, missedLiveCycles: missedLiveCycles.get(r.id) || 0,
       why: explainSettleBlock(r, now),
+      scores365: s365.get(r.id) || null,
     })),
   });
 });

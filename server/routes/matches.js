@@ -15,6 +15,7 @@ import { getChangesSince } from '../matchChanges.js';
 import { getLatestLiveTick } from '../london365GameDetails.js';
 import { overlayLiveTick } from '../liveOverlay.js';
 import { liveSourceIdFor, eventSourceIdFor } from '../liveTwin.js';
+import { noteXbetDemand } from '../providers/1xbet/oddsFill.js';
 
 const router = express.Router();
 
@@ -427,6 +428,8 @@ router.get('/:id/live-detail', wrap(async (req, res) => {
 router.get('/:id', wrap(async (req, res) => {
   const { rows } = await queryWithRetry('SELECT * FROM matches_cache WHERE id = $1', [req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: 'Match not found' });
+  // Somebody opened this pre-match game: the 1xBet fill may add corner / yellow-card odds it lacks (no request is made here).
+  if (rows[0].status === 'UPCOMING') noteXbetDemand(rows[0].id);
   // Pre-match record of a match that is being played under another provider id: show the twin's score and minute.
   const sourceId = await liveSourceIdFor(queryWithRetry, rows[0]);
   // In-play corner / card totals are only offered while the live counter is fresh (see marketRules). The counters belong to the

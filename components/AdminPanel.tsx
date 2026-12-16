@@ -2,6 +2,7 @@ import { isAdminRole, isSuperAdminRole } from '../utils/roles';
 import React, { useState, useEffect } from 'react';
 import MarketReportPanel from './MarketReportPanel';
 import PendingLegsPanel from './PendingLegsPanel';
+import ProvidersPanel from './ProvidersPanel';
 import { User, UserRole, Bet, BetStatus } from '../types';
 import * as api from '../services/api';
 import { useI18n } from '../i18n';
@@ -38,7 +39,7 @@ const isWinningTicket = (b: Bet) => b.status === BetStatus.WON || b.status === B
 const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, betsTotal, onLoadOlderBets, loadingOlderBets, onCreateUser, onDeleteUser, onAddCredit, onResetPassword, onCancelBet, onResolveBet, onResolveLeg, onSetCurrency, viewerRole }) => {
   const viewerIsSuper = isSuperAdminRole(viewerRole);
   const { t, locale } = useI18n();
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'tickets' | 'audit' | 'markets' | 'pending'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'tickets' | 'audit' | 'markets' | 'pending' | 'providers'>('dashboard');
   const [auditEntries, setAuditEntries] = useState<any[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [openTicket, setOpenTicket] = useState<TicketView | null>(null);
@@ -249,11 +250,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ users, allBets, betsTotal, onLo
         >
           Pezull
         </button>
+        <button
+          onClick={() => setActiveTab('providers')}
+          className={`px-3 sm:px-6 py-3 text-sm font-bold whitespace-nowrap ${activeTab === 'providers' ? 'bg-brand-panel text-white border-t-2 border-brand-yellow' : 'text-brand-textMuted hover:text-white'}`}
+        >
+          Ofruesit
+        </button>
         </>)}
       </div>
 
       <div className="p-3 sm:p-6">
-        {activeTab === 'pending' ? (
+        {activeTab === 'providers' && viewerIsSuper ? (
+          <ProvidersPanel />
+        ) : activeTab === 'pending' ? (
           <PendingLegsPanel canReopen={viewerIsSuper} />
         ) : activeTab === 'markets' ? (
           <MarketReportPanel />
