@@ -505,6 +505,9 @@ export function getBetBlockReason(row, market, selection, now = Date.now(), { al
         if (isLiveBookingTotals(market.name)) return bookingTotalsReason(sel, row);
         if (isLiveRedCardMarket(market.name)) return redCardReason(row);
       }
+      // Every other card market (team cards, halves, bookings of a side, card races ...): no live number decides it for us,
+      // so it stays OPEN to the final whistle, priced live by the provider and settled from the final card count.
+      if (c.kind === 'cards') return cardFeedLost(row.live_cards) ? NOT_VERIFIABLE : null;
       const spec = parseProviderMarket(norm(market && market.name));
       if (spec) return providerLiveReason(spec, sel, row, now);
       return allowUnverified === true ? null : NOT_VERIFIABLE;
@@ -596,10 +599,11 @@ export const isLiveRedCardMarket = (name) => {
 export const isLiveCardMarket = (name) => isLiveCardTotals(name) || isLiveBookingTotals(name) || isLiveRedCardMarket(name);
 
 function bookingTotalsReason(sel, row) {
-  const lc = liveCounterFresh(row.live_cards);
-  if (!lc) return NOT_VERIFIABLE;
+  const lc = cardCounterOrNull(row);
+  if (!lc) return null;
+  if (cardFeedLost(lc)) return NOT_VERIFIABLE;
   const { yellowHome, yellowAway, redHome, redAway } = lc;
-  if (![yellowHome, yellowAway, redHome, redAway].every((v) => Number.isFinite(v) && v >= 0)) return NOT_VERIFIABLE;
+  if (![yellowHome, yellowAway, redHome, redAway].every((v) => Number.isFinite(v) && v >= 0)) return null;
   const ou = parseOverUnder(sel.id) || parseOverUnder(sel.name);
   if (!ou) return NOT_VERIFIABLE;
   const points = ou.point >= 10;
@@ -608,9 +612,10 @@ function bookingTotalsReason(sel, row) {
 }
 
 function redCardReason(row) {
-  const lc = liveCounterFresh(row.live_cards);
-  if (!lc) return NOT_VERIFIABLE;
-  if (!Number.isFinite(lc.redHome) || !Number.isFinite(lc.redAway)) return NOT_VERIFIABLE;
+  const lc = cardCounterOrNull(row);
+  if (!lc) return null;
+  if (cardFeedLost(lc)) return NOT_VERIFIABLE;
+  if (!Number.isFinite(lc.redHome) || !Number.isFinite(lc.redAway)) return null;
   return lc.redHome + lc.redAway > 0 ? DECIDED : null; // a red card is out: Po is certain, Jo is lost
 }
 
@@ -653,9 +658,24 @@ function goalRangeReason(spec, sel, row, now) {
   return ps.h + ps.a > upper ? DECIDED : null;
 }
 
+// Card counters only ever go up, so the last known numbers (fresh or not) are enough to see that a card market is already decided.
+// With no counter at all (leagues whose feed has no card stats) the market stays OPEN to the final whistle: the provider prices it
+// live, and the final card count settles it (a ticket that cannot be settled automatically waits for the operator).
+// A counter that WAS delivering and then went silent for CARD_FEED_LOST_MIN minutes (default 10) means the feed is stuck:
+// the card markets close until it comes back. A match that never had a counter is not affected (see above).
+export const CARD_FEED_LOST_MS = Math.max(1, Number(process.env.CARD_FEED_LOST_MIN ?? 10)) * 60000;
+const cardFeedLost = (lc) => Boolean(lc && lc.fresh !== true && Number.isFinite(lc.ageMs) && lc.ageMs > CARD_FEED_LOST_MS);
+function cardCounterOrNull(row) {
+  const fresh = liveCounterFresh(row.live_cards);
+  if (fresh) return fresh;
+  const lc = row.live_cards;
+  return lc && typeof lc === 'object' && Number.isFinite(Number(lc.home)) && Number.isFinite(Number(lc.away)) ? lc : null;
+}
+
 function cardTotalsReason(sel, row) {
-  const lc = liveCounterFresh(row.live_cards);
-  if (!lc) return NOT_VERIFIABLE;
+  const lc = cardCounterOrNull(row);
+  if (!lc) return null;
+  if (cardFeedLost(lc)) return NOT_VERIFIABLE;
   const total = cardsCounted(lc.yellowHome, lc.redHome, lc.home, lc.redSecondHome) + cardsCounted(lc.yellowAway, lc.redAway, lc.away, lc.redSecondAway);
   const ou = parseOverUnder(sel.id) || parseOverUnder(sel.name);
   if (ou) return total > ou.point ? DECIDED : null; // Over already won / Under already lost

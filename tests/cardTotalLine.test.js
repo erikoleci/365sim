@@ -34,9 +34,9 @@ describe('card totals line from special_value', () => {
     const m = mapEventToMatch(row).markets.find((x) => /kartona/i.test(x.name));
     expect(m.suspended).toBe(false);
     expect(m.options.every((o) => !o.suspended)).toBe(true);
-    // without the counter (feed silent) the market stays closed
+    // without any counter the market stays OPEN to the final whistle
     const closed = mapEventToMatch({ ...row, live_cards: undefined }).markets.find((x) => /kartona/i.test(x.name));
-    expect(closed.suspended).toBe(true);
+    expect(closed.suspended).toBe(false);
   });
   it('a line the cards already passed is closed (Over 0.5 with one card)', () => {
     const ev = buildEvent('1', 'A', 'B', new Date(Date.now() - 30 * 60000).toISOString(), rows('0.5'));
