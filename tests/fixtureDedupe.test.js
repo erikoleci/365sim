@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dedupeMatches, sameFixture, teamQualifier } from '../server/fixtureDedupe.js';
+import { dedupeMatches, sameFixture, sameTeam, teamQualifier } from '../server/fixtureDedupe.js';
 
 const START = '2026-10-10T14:00:00.000Z';
 const opt = (n) => Array.from({ length: n }, (_, i) => ({ id: 'o' + i, odds: 2 }));
@@ -331,5 +331,29 @@ describe('Calcio suffix and Juventus display (28.11: Frosinone Calcio - Parma Ca
     expect(displayClubName('Internazionale')).toBe('Inter');
     expect(displayClubName('AC Milan')).toBe('AC Milan');
     expect(displayClubName('Napoli')).toBe('Napoli');
+  });
+});
+
+describe('Hungarian pair written differently by the two feeds (15.12)', () => {
+  it('Ferencvarosi Budapest - Puskas Akademia FC Felcsut is Ferencvarosi TC - Puskas Academy', () => {
+    expect(sameTeam('Ferencvarosi Budapest', 'Ferencvarosi TC')).toBe(true);
+    expect(sameTeam('Puskas Akademia FC Felcsut', 'Puskas Academy')).toBe(true);
+    expect(sameFixture({ homeTeam: 'Ferencvarosi Budapest', awayTeam: 'Puskas Akademia FC Felcsut' }, { homeTeam: 'Ferencvarosi TC', awayTeam: 'Puskas Academy' })).toBe(true);
+  });
+  it('other clubs of the city stay apart', () => {
+    expect(sameTeam('Ferencvarosi TC', 'MTK Budapest')).toBe(false);
+    expect(sameTeam('Honved Budapest', 'Ujpest')).toBe(false);
+  });
+});
+
+describe('same kick-off, both clubs share their first distinctive word', () => {
+  it('joins the two records even when the endings differ', async () => {
+    const { sameFixtureFuzzy } = await import('../server/fixtureDedupe.js');
+    expect(sameFixtureFuzzy({ homeTeam: 'Ferencvarosi Pest', awayTeam: 'Puskas Akademia Felcsut Town' }, { homeTeam: 'Ferencvarosi Hungary', awayTeam: 'Puskas Academy' })).toBe(true);
+  });
+  it('generic first words and different clubs never join', async () => {
+    const { sameFixtureFuzzy } = await import('../server/fixtureDedupe.js');
+    expect(sameFixtureFuzzy({ homeTeam: 'Real Madrid', awayTeam: 'Real Betis' }, { homeTeam: 'Real Sociedad', awayTeam: 'Real Oviedo' })).toBe(false);
+    expect(sameFixtureFuzzy({ homeTeam: 'Manchester City', awayTeam: 'Arsenal' }, { homeTeam: 'Manchester United', awayTeam: 'Chelsea' })).toBe(false);
   });
 });

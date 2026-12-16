@@ -42,8 +42,10 @@ function normTeamRaw(s) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/^1\.?\s/, '') // "1. FC Koeln" / "FC Koeln"
     .replace(/\b(praha|muenchen|munchen|wien|kobenhavn|bruxelles|brussel|antwerpen|lisboa|cologne)\b/g, (w) => CITY_ALIAS[w]) // the same city, written differently by the two providers
+    .replace(/\bacademy\b/g, 'akademia') // "Puskas Academy" / "Puskas Akademia"
+    .replace(/\b(budapest|felcsut)\b/g, ' ') // the home town added by one feed: "Ferencvarosi Budapest" / "Ferencvarosi TC", "Puskas Akademia FC Felcsut" / "Puskas Academy" (15.12: two records of one match, the tickets stayed on the one that never got a result)
     .replace(/\bsint\b/g, 'st') // Dutch / Belgian "Sint-Truidense" = "St. Truidense"
-    .replace(/\b(fc|cf|sc|ac|afc|fk|if|bk|sk|cd|sd|ud|club|hnk|nk|vv|calcio)\b/g, ' ') // legal tags: Croatian HNK / NK, Dutch VV, Italian "Calcio" ("Parma Calcio" = "Parma": the short name was under 6 letters, so the two records of one match stayed apart)
+    .replace(/\b(fc|cf|sc|ac|afc|fk|if|bk|sk|cd|sd|ud|club|hnk|nk|vv|calcio|tc)\b/g, ' ') // legal tags: Croatian HNK / NK, Dutch VV, Italian "Calcio" ("Parma Calcio" = "Parma": the short name was under 6 letters, so the two records of one match stayed apart)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -331,11 +333,20 @@ function coreSim(x, y) {
   for (const t of ga) if (gb.has(t)) c++;
   return (2 * c) / (ga.size + gb.size);
 }
+function sharesLeadWord(x, y) {
+  const wx = normTeam(x).split(' ').filter(Boolean), wy = normTeam(y).split(' ').filter(Boolean);
+  const a = wx[0], b = wy[0];
+  return Boolean(a) && a === b && a.length >= 5 && !GENERIC_WORDS.has(a);
+}
 export function sameFixtureFuzzy(a, b) {
   const orient = (x1, y1, x2, y2) => {
     if (teamQualifier(x1) !== teamQualifier(y1) || teamQualifier(x2) !== teamQualifier(y2)) return false;
     const s1 = coreSim(x1, y1), s2 = coreSim(x2, y2);
-    return (Math.max(s1, s2) >= 0.9 && Math.min(s1, s2) >= 0.5);
+    if (Math.max(s1, s2) >= 0.9 && Math.min(s1, s2) >= 0.5) return true;
+    // Both clubs of the match start with the same distinctive word in the two records, whatever follows (a town, TC / Budapest,
+    // Academy / Akademia ...): "Ferencvarosi Budapest" / "Ferencvarosi TC" and "Puskas Akademia FC Felcsut" / "Puskas Academy".
+    // Only used at the same kick-off (the caller's window), where one club cannot play two matches.
+    return sharesLeadWord(x1, y1) && sharesLeadWord(x2, y2);
   };
   return orient(a.homeTeam, b.homeTeam, a.awayTeam, b.awayTeam) || orient(a.homeTeam, b.awayTeam, a.awayTeam, b.homeTeam);
 }
