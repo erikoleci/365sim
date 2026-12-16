@@ -72,7 +72,7 @@ services:
       XBET_LEAGUES: ${XBET_LEAGUES:-}
       # 1-3plus.org second provider (corner / card markets LondonPro365 lacks, Bet365 prices only). 1 = on.
       # The session token (cookie "token", valid ~1 day) is pasted in the admin panel "Ofruesit", or set here.
-      THREEPLUS_FILL: ${THREEPLUS_FILL:-0}
+      THREEPLUS_FILL: ${THREEPLUS_FILL:-1}
       THREEPLUS_TOKEN: ${THREEPLUS_TOKEN:-}
       THREEPLUS_LEAGUES: ${THREEPLUS_LEAGUES:-}
       THREEPLUS_MODEL_MARKETS: ${THREEPLUS_MODEL_MARKETS:-1}

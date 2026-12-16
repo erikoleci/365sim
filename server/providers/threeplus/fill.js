@@ -21,7 +21,7 @@ const num = (v, def, min = -Infinity, max = Infinity) => { const n = Number(v); 
 const flag = (v, def) => (v == null || String(v).trim() === '' ? def : !/^(0|false|no|off)$/i.test(String(v).trim()));
 export function tpConfig(env = process.env) {
   return {
-    enabledByEnv: flag(env.THREEPLUS_FILL, false),
+    enabledByEnv: flag(env.THREEPLUS_FILL, true),
     modelByEnv: flag(env.THREEPLUS_MODEL_MARKETS, true),
     baseUrl: String(env.THREEPLUS_BASE_URL || 'https://1-3plus.org').replace(/\/+$/, ''),
     envToken: String(env.THREEPLUS_TOKEN || '').trim(),
