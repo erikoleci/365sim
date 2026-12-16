@@ -8,7 +8,7 @@ const fix = (d) => ({ ALL: round2(d.ALL), EUR: round2(d.EUR) });
 
 /**
  * agents:  [{ id, name, username, balance, balance_eur }]
- * rows:    [{ id, created_at, amount, currency, type: 'OWNER_TO_AGENT' | 'OWNER_CREATE_AGENT_FUND' (credit at creation) | 'ADMIN_TO_USER' (generic credit button) | 'AGENT_TO_OWNER' | 'USER_TO_ADMIN', agent_id }]
+ * rows:    [{ id, created_at, amount, currency, type: 'OWNER_TO_AGENT' | 'OWNER_CREATE_AGENT_FUND' (credit at creation) | 'ADMIN_TO_USER' (generic credit button) | 'AGENT_TO_OWNER' | 'USER_TO_ADMIN' | 'COMMISSION_TO_AGENT' | 'COMMISSION_REVERSAL' (nightly commission), agent_id }]
  * payRows: [{ id, created_at, amount, currency, type: 'ADMIN_PAYS_WIN' | 'ADMIN_WIN_REVERSAL', reference, ticket_no, username }]
  *          ADMIN_PAYS_WIN rows carry a NEGATIVE amount (taken off the admin), ADMIN_WIN_REVERSAL a positive one.
  */
@@ -17,13 +17,13 @@ export function buildAgentLedger({ agents, rows, payRows = [], agentId = null, l
   const to = range ? bound(range.to) : null;
   const inRange = (at) => (from == null || at >= from) && (to == null || at <= to);
   const ranged = from != null || to != null;
-  const newPeriod = () => ({ given: zero(), takenBack: zero(), credits: 0 });
+  const newPeriod = () => ({ given: zero(), takenBack: zero(), commission: zero(), credits: 0 });
   const per = new Map();
   for (const a of agents) {
     per.set(a.id, {
       id: a.id, name: a.name, username: a.username,
       remaining: { ALL: round2(a.balance), EUR: round2(a.balance_eur) },
-      given: zero(), takenBack: zero(), credits: 0, lastCreditAt: null, period: newPeriod(),
+      given: zero(), takenBack: zero(), commission: zero(), credits: 0, lastCreditAt: null, period: newPeriod(),
     });
   }
   const history = [];
@@ -35,6 +35,16 @@ export function buildAgentLedger({ agents, rows, payRows = [], agentId = null, l
     const at = Number(r.created_at) || 0;
     // Credit reaches an agent as OWNER_TO_AGENT (agents tab), OWNER_CREATE_AGENT_FUND (when he is created) or ADMIN_TO_USER (the
     // generic credit button on any account); it goes back as AGENT_TO_OWNER or USER_TO_ADMIN. The query only sends rows of agents.
+    // Nightly commission credit (agentCommissionCredit.js): shown in the history and counted on its own, never as credit the admin gave.
+    if (r.type === 'COMMISSION_TO_AGENT' || r.type === 'COMMISSION_REVERSAL') {
+      const sign = r.type === 'COMMISSION_TO_AGENT' ? 1 : -1;
+      a.commission[c] += sign * amount;
+      if (inRange(at)) a.period.commission[c] += sign * amount;
+      if (inRange(at) && (!agentId || r.agent_id === agentId)) {
+        history.push({ id: r.id, at, agentId: r.agent_id, agentName: a.name, agentUsername: a.username, currency: c, amount: round2(amount), kind: sign > 0 ? 'COMMISSION' : 'COMMISSION_REVERSAL' });
+      }
+      continue;
+    }
     const given = r.type === 'OWNER_TO_AGENT' || r.type === 'OWNER_CREATE_AGENT_FUND' || r.type === 'ADMIN_TO_USER';
     if (given) { a.given[c] += amount; a.credits += 1; if (a.lastCreditAt == null || at > a.lastCreditAt) a.lastCreditAt = at; }
     else a.takenBack[c] += amount;
@@ -54,7 +64,7 @@ export function buildAgentLedger({ agents, rows, payRows = [], agentId = null, l
       periodTotals.given[c] += a.period.given[c]; periodTotals.takenBack[c] += a.period.takenBack[c];
     }
     periodTotals.credits += a.period.credits;
-    return { ...a, net: fix(net), given: fix(a.given), takenBack: fix(a.takenBack), period: { ...a.period, given: fix(a.period.given), takenBack: fix(a.period.takenBack) } };
+    return { ...a, net: fix(net), given: fix(a.given), takenBack: fix(a.takenBack), commission: fix(a.commission), period: { ...a.period, given: fix(a.period.given), takenBack: fix(a.period.takenBack), commission: fix(a.period.commission) } };
   }).sort((x, y) => (y.lastCreditAt || 0) - (x.lastCreditAt || 0) || String(x.name).localeCompare(String(y.name)));
 
   // Winnings the admin paid to players: `paid` is what was taken off him, `reversed` what came back (a win taken back).

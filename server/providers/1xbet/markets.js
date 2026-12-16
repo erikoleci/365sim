@@ -9,7 +9,7 @@
 // yellow counters (statsOutcome: a name with "verdh" uses yellowHome / yellowAway). They never price a plain "Kartona" market.
 // Only .5 lines (no push / refund cases). Corner handicaps, 1st-half and 1X2 corner markets are NOT filled: the rules leave those
 // for manual settlement (STATS_UNDECIDABLE), and with BET_REQUIRE_SETTLEMENT_RULE=1 they would be refused anyway.
-import { sameTeam } from '../../fixtureDedupe.js';
+import { providerSameTeam as sameTeam } from '../teamMatch.js';
 
 export const XBET_KEY_PREFIX = 'x1x_';
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

@@ -32,6 +32,8 @@ const Btn: React.FC<{ onClick: () => void; busy?: boolean; children: React.React
 
 const ProvidersPanel: React.FC = () => {
   const [xb, setXb] = useState<Record<string, any> | null>(null);
+  const [tp, setTp] = useState<Record<string, any> | null>(null);
+  const [tpToken, setTpToken] = useState('');
   const [sc, setSc] = useState<api.Scores365Status | null>(null);
   const [verify, setVerify] = useState<api.Scores365Verification[]>([]);
   const [endpoints, setEndpoints] = useState<api.Scores365Endpoint[]>([]);
@@ -44,6 +46,7 @@ const ProvidersPanel: React.FC = () => {
 
   const load = useCallback(() => {
     api.xbetStatus().then(setXb).catch((e) => setError(e?.message || 'Nuk u ngarkua'));
+    api.tpStatus().then(setTp).catch(() => {});
     api.scores365Status().then(setSc).catch((e) => setError(e?.message || 'Nuk u ngarkua'));
     api.scores365Verify().then((r) => setVerify(r.matches)).catch(() => {});
   }, []);
@@ -76,6 +79,32 @@ const ProvidersPanel: React.FC = () => {
     <div className="space-y-4">
       {error && <div className="text-red-400 text-sm">{error}</div>}
       {note && <div className="text-xs text-brand-accent break-words">{note}</div>}
+
+      <Box title="1-3plus.org — provideri i dytë (çdo treg që i mungon LondonPro365)">
+        {!tp ? <div className="text-brand-textMuted text-sm">Loading...</div> : (<>
+          <div className="text-xs text-brand-textMuted">
+            Plotëson çdo treg që LondonPro365 nuk e ka (kornera, kartona, 1X2, gola, pjesët, rezultat i saktë, handikap...), për çdo ndeshje
+            para fillimit që dikush e ka hapur. Merren vetëm tregjet që sistemi i shlyen vetë. Tregjet nga Bet365 merren gjithmonë;
+            ato që 1-3plus i llogarit me modelin e vet merren vetëm kur "Tregjet e modelit" janë ndezur.
+          </div>
+          <Stat label="Gjendja" value={!tp.envEnabled ? 'fikur (THREEPLUS_FILL=0)' : tp.settingEnabled === false ? 'fikur nga admini' : tp.running ? 'aktiv' : 'ndalur'} />
+          <Stat label="Sesioni (token)" value={!tp.hasToken ? <span className="text-red-400">mungon</span> : tp.tokenExpired ? <span className="text-red-400">ka skaduar — vendos një të ri</span> : `në rregull${tp.tokenExpiresAt ? ' · skadon ' + new Date(tp.tokenExpiresAt).toLocaleString('sq-AL', { timeZone: 'Europe/Tirane', hour12: false }) : ''}`} />
+          <Stat label="Cikli i fundit" value={tp.lastCycle ? `${ago(tp.lastCycle.at)} · nevojë ${tp.lastCycle.needed} · u plotësuan ${tp.lastCycle.filled} · tregje ${tp.lastCycle.marketsAdded} · s'u gjetën ${tp.lastCycle.notFound}` : '—'} />
+          <Stat label="Tregjet e modelit" value={!tp.modelMarketsEnv ? 'fikur (THREEPLUS_MODEL_MARKETS=0)' : tp.modelMarkets ? 'ndezur' : 'fikur (vetëm Bet365)'} />
+          <Stat label="Kërkesa" value={`${tp.requests?.total ?? 0} (dështime ${tp.requests?.failures ?? 0})`} />
+          {tp.lastError && <Stat label="Gabimi i fundit" value={<span className="text-red-400">{tp.lastError.message}</span>} />}
+          <div className="flex flex-wrap gap-2 items-center">
+            <input type="password" autoComplete="off" placeholder="Ngjit token-in e 1-3plus (cookie 'token')" value={tpToken} onChange={(e) => setTpToken(e.target.value)}
+              className="bg-brand-bg text-brand-text border border-brand-divider rounded px-2 min-h-[40px] text-sm flex-1 min-w-[200px]" />
+            <Btn busy={busy === 'tptok'} onClick={() => act('tptok', async () => { const r = await api.tpSetToken(tpToken); setTpToken(''); return r; }, (r) => r.saved ? 'Token-i u ruajt' + (r.expiresAt ? ', skadon ' + new Date(r.expiresAt).toLocaleString('sq-AL', { timeZone: 'Europe/Tirane', hour12: false }) : '') : 'Token-i u fshi')}>Ruaj token-in</Btn>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Btn tone="main" busy={busy === 'tprun'} onClick={() => act('tprun', () => api.tpRun(), (r) => r.error ? 'Dështoi: ' + r.error.message : r.skipped ? 'U anashkalua: ' + r.skipped : `Nevojë ${r.needed ?? 0}, u plotësuan ${r.filled ?? 0}`)}>Plotëso tani</Btn>
+            <Btn busy={busy === 'tpen'} onClick={() => act('tpen', () => api.tpSetEnabled(tp.settingEnabled === false), (r) => r.enabled ? 'U ndez' : 'U fik')}>{tp.settingEnabled === false ? 'Ndize' : 'Fike'}</Btn>
+            {tp.modelMarketsEnv !== false && <Btn busy={busy === 'tpmodel'} onClick={() => act('tpmodel', () => api.tpSetModel(!tp.modelMarkets), (r) => r.modelMarkets ? 'Tregjet e modelit u ndezën' : 'Vetëm Bet365 tani')}>{tp.modelMarkets ? 'Fik tregjet e modelit' : 'Ndiz tregjet e modelit'}</Btn>}
+          </div>
+        </>)}
+      </Box>
 
       <Box title="1xBet — kuota kornerash dhe kartonash të verdhë (rezervë)">
         {!xb ? <div className="text-brand-textMuted text-sm">Loading...</div> : (<>

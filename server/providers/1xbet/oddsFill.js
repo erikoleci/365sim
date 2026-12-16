@@ -17,6 +17,7 @@ import { xbetConfig } from './config.js';
 import { XBET_BY_KEY, XBET_BY_PATH } from './endpoints.js';
 import { parseChampionships, pickChampionships, parseChampionshipMatches, findXbetMatch, convertOdds, injectMarkets, providerHas } from './markets.js';
 import { withDbLock } from '../../london365/persist.js';
+import { noteDemand, demandedIds, demandSize, __demandForTests } from '../demand.js';
 
 const SETTING_KEY = 'xbet_odds_fill_enabled';
 
@@ -27,14 +28,8 @@ export function getXbetClient() {
 }
 export const __setXbetClientForTests = (c) => { client = c; };
 
-// ---- demand: matches somebody looked at --------------------------------------------------------------------------
-const demand = new Map(); // matchId -> last seen ms
-export function noteXbetDemand(matchId, now = Date.now()) {
-  if (!matchId) return;
-  demand.delete(matchId);
-  demand.set(matchId, now);
-  if (demand.size > 3000) demand.delete(demand.keys().next().value);
-}
+// ---- demand: matches somebody looked at (shared with the 1-3plus provider) ---------------------------------------
+export function noteXbetDemand(matchId, now = Date.now()) { noteDemand(matchId, now); }
 
 class XbetOddsFill {
   constructor() {
@@ -100,8 +95,7 @@ class XbetOddsFill {
     this.state.lastRunAt = now;
     const out = { candidates: 0, needed: 0, linked: 0, notFound: 0, oddsRequests: 0, filled: 0, marketsAdded: 0, providerHas: 0, errors: [] };
     try {
-      for (const [id, at] of demand) if (now - at > cfg.demandTtlMin * 60000) demand.delete(id);
-      const ids = matchIds || [...demand.keys()];
+      const ids = matchIds || demandedIds(cfg.demandTtlMin, now);
       if (!ids.length && !cfg.leagues.length) { this.state.lastCycle = { ...out, at: now, note: 'nothing needed' }; return this.state.lastCycle; }
       const { rows } = await pool.query(
         `SELECT id, league, home_team, away_team, start_time, raw_json FROM matches_cache
@@ -192,7 +186,7 @@ class XbetOddsFill {
     const c = getXbetClient().snapshot();
     return {
       configured: cfg.hasToken, envEnabled: cfg.enabledByEnv, settingEnabled: this.setting.value, running: !this.stopped, busy: Boolean(this.busy),
-      demandMatches: demand.size, trackedMatches: this.perMatch.size, leagues: cfg.leagues,
+      demandMatches: demandSize(), trackedMatches: this.perMatch.size, leagues: cfg.leagues,
       ...this.state,
       requests: { usedToday: c.usedToday, dailyMax: c.dailyMax, total: c.requests, failures: c.failures, lastError: c.lastError, breakerOpen: c.breakerOpen, byEndpoint: c.byEndpoint },
       config: { horizonHours: cfg.horizonHours, demandTtlMin: cfg.demandTtlMin, refreshMin: cfg.refreshMin, refreshNearMin: cfg.refreshNearMin, oddsPerCycle: cfg.oddsPerCycle, intervalMs: cfg.intervalMs },
@@ -206,4 +200,4 @@ export function getXbetOddsFill() {
   return shared;
 }
 export const __newXbetFillForTests = () => new XbetOddsFill();
-export const __demandForTests = demand;
+export { __demandForTests };

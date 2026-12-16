@@ -105,8 +105,8 @@ const AgentCredit: React.FC<{ isSuper?: boolean }> = ({ isSuper }) => {
             <tbody>{data.history.map((h) => (
               <tr key={h.id} className="border-t border-[#333]">
                 <td className="p-2 whitespace-nowrap">{when(h.at)}</td>
-                <td className="p-2 whitespace-nowrap">{h.agentName} <span className="text-brand-textMuted">({h.agentUsername})</span></td>
-                <td className={`p-2 text-right font-bold whitespace-nowrap ${h.kind === 'GIVEN' ? 'text-green-400' : 'text-orange-300'}`}>{h.kind === 'GIVEN' ? '+' : '−'}{amt(h.currency, h.amount)}</td>
+                <td className="p-2 whitespace-nowrap">{h.agentName} <span className="text-brand-textMuted">({h.agentUsername})</span>{(h.kind === 'COMMISSION' || h.kind === 'COMMISSION_REVERSAL') && <span className="text-brand-textMuted"> · {h.kind === 'COMMISSION' ? t('komision') : t('komision i kthyer')}</span>}</td>
+                <td className={`p-2 text-right font-bold whitespace-nowrap ${h.kind === 'GIVEN' || h.kind === 'COMMISSION' ? 'text-green-400' : 'text-orange-300'}`}>{h.kind === 'GIVEN' || h.kind === 'COMMISSION' ? '+' : '−'}{amt(h.currency, h.amount)}</td>
               </tr>
             ))}</tbody>
           </table></div>

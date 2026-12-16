@@ -31,6 +31,9 @@ import scores365Router from './routes/scores365.js';
 import { startScores365, stopScores365 } from './providers/365scores/index.js';
 import xbetOddsRouter from './routes/xbetOdds.js';
 import { getXbetOddsFill } from './providers/1xbet/oddsFill.js';
+import { startCommissionCreditLoop } from './agentCommissionCredit.js';
+import threePlusRouter from './routes/threeplus.js';
+import { getThreePlusFill } from './providers/threeplus/fill.js';
 import { initDb, cleanupOldData } from './db.js';
 import { runMigrations } from './migrate.js';
 import { pool } from './db.js';
@@ -171,6 +174,7 @@ app.use('/api/bets', betsRouter);
 // 365Scores provider tools (super admin). Mounted before the general admin router so its own auth guard answers first.
 app.use('/api/admin/365scores', scores365Router);
 app.use('/api/admin/1xbet', xbetOddsRouter);
+app.use('/api/admin/1-3plus', threePlusRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/agent', agentRouter);
 app.use('/api/casino', casinoRouter);
@@ -393,7 +397,11 @@ async function start() {
   startScores365();
   // 1xBet (Apify Actor): fills corner / yellow-card markets LondonPro365 lacks, only for opened / listed pre-match games.
   // Off unless XBET_ODDS_FILL=1 (it is billed per request).
+  // 1-3plus.org: second provider for corner / card markets LondonPro365 lacks (Bet365 prices only). Off unless THREEPLUS_FILL=1.
+  getThreePlusFill().start();
   getXbetOddsFill().start();
+  // Every night after 00:00 (Europe/Tirane) the agents' commission of the day is added to their credit (agentCommissionCredit.js).
+  startCommissionCreditLoop();
   startTicketedFixtureLoop();
   installCpuProfileSignal();
   startLondon365Socket();
@@ -524,7 +532,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
     console.log('[shutdown] ' + sig + ' received, stopping background providers');
     const hardExit = setTimeout(() => process.exit(0), 8000);
     hardExit.unref();
-    Promise.allSettled([stopScores365({ timeoutMs: 5000 }), getXbetOddsFill().stop()]).finally(() => process.exit(0));
+    Promise.allSettled([stopScores365({ timeoutMs: 5000 }), getXbetOddsFill().stop(), getThreePlusFill().stop()]).finally(() => process.exit(0));
   });
 }
 

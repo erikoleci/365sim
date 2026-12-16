@@ -525,7 +525,7 @@ export interface AgentCreditLedger {
   agents: { id: string; name: string; username: string; remaining: Dual; given: Dual; takenBack: Dual; net: Dual; credits: number; lastCreditAt: number | null; period: { given: Dual; takenBack: Dual; credits: number } }[];
   totals: { given: Dual; takenBack: Dual; net: Dual; remaining: Dual };
   periodTotals?: { given: Dual; takenBack: Dual; credits: number };
-  history: { id: number; at: number; agentId: string; agentName: string; agentUsername: string; currency: 'ALL' | 'EUR'; amount: number; kind: 'GIVEN' | 'TAKEN' }[];
+  history: { id: number; at: number; agentId: string; agentName: string; agentUsername: string; currency: 'ALL' | 'EUR'; amount: number; kind: 'GIVEN' | 'TAKEN' | 'COMMISSION' | 'COMMISSION_REVERSAL' }[];
   winPayouts: { paid: Dual; reversed: Dual; net: Dual; period?: { paid: Dual; reversed: Dual }; history: { id: number; at: number; currency: 'ALL' | 'EUR'; amount: number; kind: 'PAID' | 'REVERSED'; ticketNo: number | null; username: string | null }[] };
   directUsers: {
     list: { id: string; name: string; username: string; viaAgent: boolean; remaining: Dual; given: Dual; takenBack: Dual; net: Dual; credits: number; lastCreditAt: number | null }[];
@@ -1213,3 +1213,14 @@ export function scores365Call(group: string, name: string, params: Record<string
 export const xbetStatus = () => request<Record<string, any>>('/admin/1xbet/status');
 export const xbetRun = (matchIds?: string[]) => request<Record<string, any>>('/admin/1xbet/run', { method: 'POST', body: JSON.stringify(matchIds && matchIds.length ? { matchIds } : {}) });
 export const xbetSetEnabled = (enabled: boolean) => request<{ enabled: boolean }>('/admin/1xbet/enabled', { method: 'POST', body: JSON.stringify({ enabled }) });
+
+// ---------------- agent: commission added to the credit every night ----------------
+export interface AgentCommissionCredit { id: number; at: number; currency: 'ALL' | 'EUR'; amount: number; kind: 'CREDIT' | 'REVERSAL'; day: string }
+export const agentFetchCommissionCredits = () => request<{ items: AgentCommissionCredit[] }>('/agent/commission-credits');
+
+// ---------------- 1-3plus.org second provider (super admin) ----------------
+export const tpStatus = () => request<Record<string, any>>('/admin/1-3plus/status');
+export const tpRun = (matchIds?: string[]) => request<Record<string, any>>('/admin/1-3plus/run', { method: 'POST', body: JSON.stringify(matchIds && matchIds.length ? { matchIds } : {}) });
+export const tpSetEnabled = (enabled: boolean) => request<{ enabled: boolean }>('/admin/1-3plus/enabled', { method: 'POST', body: JSON.stringify({ enabled }) });
+export const tpSetModel = (enabled: boolean) => request<{ modelMarkets: boolean }>('/admin/1-3plus/model', { method: 'POST', body: JSON.stringify({ enabled }) });
+export const tpSetToken = (token: string) => request<{ saved: boolean; expiresAt: string | null }>('/admin/1-3plus/token', { method: 'POST', body: JSON.stringify({ token }) });

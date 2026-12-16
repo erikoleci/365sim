@@ -7,6 +7,7 @@ import { logAudit } from '../auditLog.js';
 import { transferBalance, transferBalances, amountParts, readWallet, normalizeAccountCurrency, disallowedPart, accountCurrencyError } from '../ledger.js';
 import { deleteUserIfUnused, deleteBlockedMessage } from '../userDeletion.js';
 import { userMetrics, buildCommissionReport, reportRange } from '../commission.js';
+import { agentCommissionHistory } from '../agentCommissionCredit.js';
 
 // Lek (bets.currency = 'ALL') and euro are never added together: each money column exists once per currency (_eur = euro).
 const sumsIn = (cur, sfx) => `COALESCE(SUM(b.stake) FILTER (WHERE b.currency = '${cur}'), 0) AS turnover${sfx},
@@ -387,6 +388,11 @@ router.get('/reports/commission', async (req, res) => {
   const me = { id: req.user.id, name: self?.name ?? '', username: self?.username ?? '', is_active: true, admin_id: self?.admin_id ?? null, agent_id: null };
   const report = buildCommissionReport({ admins: [{ id: me.admin_id, name: '', username: '' }], agents: [me], users: players, metrics });
   res.json({ month: label, from, to, ...report });
+});
+
+// The commission added to this agent's credit every night (and any taken back for a ticket cancelled later).
+router.get('/commission-credits', async (req, res) => {
+  res.json({ items: await agentCommissionHistory(req.user.id, { limit: req.query.limit }) });
 });
 
 export default router;

@@ -839,7 +839,7 @@ router.get('/agent-credit', async (req, res) => {
   const [{ rows }, { rows: payRows }, { rows: me }] = await Promise.all([
     pool.query(
       `SELECT id, created_at, amount, currency, type, CASE WHEN type IN ('AGENT_TO_OWNER', 'USER_TO_ADMIN') THEN source_id ELSE target_id END AS agent_id
-         FROM transactions WHERE type IN ('OWNER_TO_AGENT', 'OWNER_CREATE_AGENT_FUND', 'ADMIN_TO_USER', 'AGENT_TO_OWNER', 'USER_TO_ADMIN')
+         FROM transactions WHERE type IN ('OWNER_TO_AGENT', 'OWNER_CREATE_AGENT_FUND', 'ADMIN_TO_USER', 'AGENT_TO_OWNER', 'USER_TO_ADMIN', 'COMMISSION_TO_AGENT', 'COMMISSION_REVERSAL')
           AND (CASE WHEN type IN ('AGENT_TO_OWNER', 'USER_TO_ADMIN') THEN source_id ELSE target_id END) = ANY($1::text[])`, [ids]),
     pool.query(
       `SELECT t.id, t.created_at, t.amount, t.currency, t.type, t.reference, b.ticket_no, u.username

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { User } from '../types';
 import * as api from '../services/api';
 import CommissionReport from './CommissionReport';
+import AgentCommissionCredits from './AgentCommissionCredits';
 import { useI18n, getLocale } from '../i18n';
 import TicketDetailModal, { TicketView } from './TicketDetailModal';
 import MatchupLabel from './MatchupLabel';
@@ -395,7 +396,7 @@ const AgentUsersPanel: React.FC<AgentUsersPanelProps> = ({ onBalanceChanged }) =
         </div>
       )}
 
-      {tab === 'commission' && <CommissionReport scope="agent" />}
+      {tab === 'commission' && <><AgentCommissionCredits /><CommissionReport scope="agent" /></>}
 
       {tab === 'monthly' && (
         <div className="bg-brand-panel border border-[#444] rounded p-4">
