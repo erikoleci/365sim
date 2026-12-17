@@ -303,6 +303,9 @@ const GreyhoundBoard: React.FC = () => {
                 </div>
               ) : null}
             </div>
+            <p className="border-t border-brand-divider px-2 py-0.5 text-[8px] leading-tight text-brand-textMuted">
+              Video e pistës së vetë faqes · kuotat dhe renditja nga serveri yt (nuk merren nga ofruesi i jashtëm)
+            </p>
           </div>
 
           <div className="mt-1.5 flex gap-1">
