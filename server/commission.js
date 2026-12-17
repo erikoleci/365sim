@@ -64,18 +64,18 @@ const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 // The columns of the report (every figure from the company's side, open tickets included):
 //   xhiro      = every stake placed (not cancelled / refunded)
 //   fitim      = what the winning tickets pay out
-//   diferenca  = xhiro - fitim - commission     (a new ticket adds to it, a win takes its payout out of it)
+//   diferenca  = xhiro - fitim                  (owner's rule 17.12: the commission is NOT taken out here)
 //   percAgjentit = commission                   (what the agent keeps: 4% / 8% of every stake)
-//   kompania   = diferenca   (the commission is already out of diferenca: it must NOT be taken a second time)
-// e.g. 2 open tickets of 20 and 10 at 8%: diferenca 30 - 1.60 - 0.80 = 27.60, % agjentit 2.40, kompania 27.60.
+//   kompania   = diferenca - commission         (= xhiro - fitim - commission: the company's own share, commission taken once)
+// e.g. 2 open tickets of 20 and 10 at 8%: diferenca 30, % agjentit 1.60 + 0.80 = 2.40, kompania 27.60.
 export function finishMetrics(m) {
-  const diferenca = m.xhiro - m.fitim - m.commission;
+  const diferenca = m.xhiro - m.fitim;
   return {
     xhiro: round2(m.xhiro), fitim: round2(m.fitim), pending: round2(m.pending),
     activeTickets: m.activeTickets, tickets: m.tickets,
     diferenca: round2(diferenca),
     percAgjentit: round2(m.commission),
-    kompania: round2(diferenca),
+    kompania: round2(diferenca - m.commission),
   };
 }
 
