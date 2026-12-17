@@ -1,49 +1,40 @@
-# Greyhound board
+# Greyhound board (`/greyhound`)
 
-Public page: `/greyhound`. It renders before sign-in and never touches the sportsbook shell.
+Public page, but the race and the money belong to this site's own server:
 
-## Source of the card
+- `GET /casino/live-dogs/state` → current race (round), the six traps with prices, the forecast
+  matrix, the seconds of betting left, my open bets and **my balance**.
+- `POST /casino/live-dogs/bet` → takes the stake from the signed-in player's balance inside a row
+  lock and records the bet; the payout is credited back to the same balance when the race settles.
 
-The casino's greyhound product runs inside an external provider iframe and exposes no public feed,
-so nothing can be read or embedded from it. The board therefore owns its own card:
+So the credits are the account's own credits, added by you in the casino admin tab. Nothing is
+taken from other players and nothing is read from an outside provider.
 
-- real GB/IE tracks with the distances and grades each one cards,
-- meeting off times, one race every 12–16 minutes,
-- six traps per race with fractional and decimal prices, plus forecast (1st–2nd) combinations,
-- a one-second clock that opens the boxes, runs the field and publishes the finishing order,
-- a settled race stays on the board for 25 s, then the track's next race replaces it.
+## How a race works
 
-Everything is derived from a seed (`track + date + race number`), so every viewer of the same
-meeting sees the same runners and the same prices.
+`server/liveDogs.js` owns the cycle: a shared race every 40 s with 25 s of betting. The finishing
+order is drawn on the server (`drawOrder`, stored in `kv_store` per round), so every player watching
+the same round sees the same winner, and the settle step (`settle`) pays win bets and forecast
+(`F<first>-<second>`) bets at the prices shown before the off.
 
-## Optional real feed
-
-If you have an endpoint you are licensed to read, set it in `.env`:
-
-```
-VITE_GREYHOUND_FEED_URL=https://your-endpoint/races
-```
-
-The board then renders those meetings and prices, and the header badge reads `Feed live`.
-Accepted shapes are flexible (`races` / `meetings` / `data` or a plain array; runners under
-`runners` / `dogs` / `traps`; prices as decimal or as a fraction such as `11/4`; off times as epoch
-seconds, epoch milliseconds or ISO). Anything unreadable leaves the local card in place.
+The browser only draws the race: `components/casino/DogTrack.tsx` puts the six greyhounds over the
+local track video (`public/casino/dogs/track-s.mp4` + `run1..6.webp`), driven by the order the
+server sends. No stream or feed is taken from another site.
 
 ## Files
 
 ```
-utils/greyhound/types.ts    Race, Runner, ForecastPair
-utils/greyhound/tracks.ts   tracks, distances, grades, off-time gaps
-utils/greyhound/odds.ts     win market, forecast market, fractional prices
-utils/greyhound/card.ts     seeded race card, one-second advance, renewal
-utils/greyhound/feed.ts     optional feed reader (normalises any accepted shape)
-components/greyhound/GreyhoundBoard.tsx   the page: filters, cards, clock
-components/greyhound/RaceCard.tsx         one race card
-components/greyhound/RaceMarkets.tsx      win + forecast markets for a race
+components/greyhound/GreyhoundBoard.tsx   the page: clock, track, win + forecast markets, stake, place bet
+components/casino/DogTrack.tsx            reused race view (sprite + track video)
+components/casino/StakeInput.tsx          reused stake field
+services/api.ts                           casinoLiveDogsState / casinoLiveDogsBet
+server/liveDogs.js                        race engine: runnersFor, draw, settle, forecastFor
+server/routes/casino.js                   registerLiveRace({ path: 'live-dogs' })
+index.tsx                                 routes /greyhound to the board before the sign-in gate
 ```
 
-## Note on other providers
+## If the casino is closed for a player
 
-The main sports feed (LondonPro365) and the secondary ones (1-3plus.org, 1xBet, 365Scores) carry
-football only in this repo; none of them supplies greyhound races. That is why the greyhound board
-runs on its own card unless a licensed greyhound feed is configured.
+`server/routes/casino.js` guards every casino route with `requireAuth` and the casino-access check,
+so a player who may not open the casino also cannot bet on the dogs. The board itself is readable to
+a signed-in user; without a session it shows the "hyr në llogari" card instead of a balance.
