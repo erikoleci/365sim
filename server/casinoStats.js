@@ -22,7 +22,7 @@ const emptyPart = () => ({ bets: { tickets: 0, stake: 0, won: 0, net: 0 }, casin
 
 // One row per player: the bets (tickets, stake, what the winning tickets paid, net for the player) next to the casino.
 export function buildResultRows(people, betRows, casinoRows) {
-  const byUser = new Map(people.map((p) => [p.id, { id: p.id, name: p.name, username: p.username, agentId: p.agent_id ?? null, isActive: p.is_active !== false, ALL: emptyPart(), EUR: emptyPart() }]));
+  const byUser = new Map(people.map((p) => [p.id, { id: p.id, name: p.name, username: p.username, self: p.role === 'AGENT', agentId: p.agent_id ?? null, isActive: p.is_active !== false, ALL: emptyPart(), EUR: emptyPart() }]));
   for (const m of betRows) {
     const row = byUser.get(m.userId); if (!row) continue;
     const b = row[m.currency].bets; b.tickets += m.tickets; b.stake += m.xhiro; b.won += m.fitim;

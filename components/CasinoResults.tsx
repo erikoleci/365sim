@@ -98,7 +98,7 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
         </select>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Kërko lojtar ose agjent')} className="bg-brand-panel border border-brand-divider rounded px-2 py-1 text-white flex-1 min-w-[140px]" />
       </div>
-      <p className="text-xs text-brand-textMuted">{t('Neto = nga ana e lojtarit (pozitiv = lojtari fiton, negativ = shtëpia fiton). Kazinoja nuk hyn te komisioni.')}</p>
+      <p className="text-xs text-brand-textMuted">{t('Neto = nga ana e lojtarit (pozitiv = lojtari fiton, negativ = shtëpia fiton).')}</p>
       {error && <div className="text-red-500 text-sm">{error}</div>}
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
@@ -121,7 +121,7 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
                 )}
                 {list.map((r) => (
                   <tr key={r.id} className="border-t border-brand-divider/50">
-                    <td className="px-2 py-2 pl-4">{r.name || r.username} <span className="text-brand-textMuted">{r.username}</span></td>
+                    <td className="px-2 py-2 pl-4">{r.name || r.username} <span className="text-brand-textMuted">{r.username}</span>{r.self && <span className="ml-1 text-brand-yellow">({t('agjenti')})</span>}</td>
                     {cells(r[cur])}
                   </tr>
                 ))}

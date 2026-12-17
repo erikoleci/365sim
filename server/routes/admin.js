@@ -920,9 +920,10 @@ router.get('/reports/results', async (req, res) => {
   const { rangeStart, rangeEnd, label, from = null, to = null } = reportRange(req.query, monthRange);
   const scope = scopeOf(req.user);
   const { rows: people } = await pool.query(
-    `SELECT u.id, u.name, u.username, u.agent_id, u.is_active, ag.name AS agent_name, ag.username AS agent_username
-     FROM users u LEFT JOIN users ag ON ag.id = u.agent_id
-     WHERE u.role = 'USER' AND ($1::text IS NULL OR COALESCE(u.admin_id, ag.admin_id) = $1) ORDER BY u.name`, [scope]);
+    `SELECT u.id, u.name, u.username, u.role, COALESCE(u.agent_id, CASE WHEN u.role = 'AGENT' THEN u.id END) AS agent_id, u.is_active,
+            ag.name AS agent_name, ag.username AS agent_username
+     FROM users u LEFT JOIN users ag ON ag.id = COALESCE(u.agent_id, CASE WHEN u.role = 'AGENT' THEN u.id END)
+     WHERE u.role IN ('USER', 'AGENT') AND ($1::text IS NULL OR COALESCE(u.admin_id, ag.admin_id) = $1) ORDER BY u.name`, [scope]); // agents play too: they are rows of their own group
   const showCasino = canOpenCasino(await getCasinoAccess(), req.user.role);
   const { rows, totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, adminId: scope, people, showCasino });
   const agents = new Map(people.map((p) => [p.agent_id, p.agent_name ? p.agent_name + ' (' + p.agent_username + ')' : null]));

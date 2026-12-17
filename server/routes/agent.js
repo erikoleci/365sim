@@ -396,7 +396,7 @@ router.get('/reports/commission', async (req, res) => {
 router.get('/reports/results', async (req, res) => {
   const { rangeStart, rangeEnd, label, from = null, to = null } = reportRange(req.query, monthRange);
   const { rows: people } = await pool.query(
-    `SELECT id, name, username, agent_id, is_active FROM users WHERE role = 'USER' AND agent_id = $1 ORDER BY name`, [req.user.id]);
+    `SELECT id, name, username, role, agent_id, is_active FROM users WHERE (role = 'USER' AND agent_id = $1) OR id = $1 ORDER BY (id = $1) DESC, name`, [req.user.id]); // the agent himself plays too
   const showCasino = canOpenCasino(await getCasinoAccess(), req.user.role);
   const { rows, totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people, showCasino });
   res.json({ month: label, from, to, casinoVisible, rows, totals });

@@ -34,3 +34,13 @@ describe('casino hidden until the super admin opens it', () => {
     expect(queries.some((q) => /casino_rounds/.test(q))).toBe(true);
   });
 });
+
+describe('the agent himself is a row too', () => {
+  it('carries the agent flag and his own casino play', () => {
+    const people = [{ id: 'ag', name: 'Ag', username: 'ag', role: 'AGENT', agent_id: 'ag' }, { id: 'u1', name: 'A', username: 'a', role: 'USER', agent_id: 'ag' }];
+    const rows = buildResultRows(people, [], [{ userId: 'ag', currency: 'ALL', rounds: 3, stake: 300, payout: 100 }]);
+    expect(rows[0].self).toBe(true);
+    expect(rows[0].ALL.casino).toEqual({ rounds: 3, stake: 300, payout: 100, net: -200 });
+    expect(rows[1].self).toBe(false);
+  });
+});
