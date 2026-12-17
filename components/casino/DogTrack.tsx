@@ -32,7 +32,7 @@ export const dogProgress = (s: number, T: number, wob: { a: number; f: number; p
 export { makeProgressStore };
 const NO_STORE = makeProgressStore();
 
-interface Props { dogs: Dog[]; progress?: number[]; store?: ProgressStore; running: boolean; finishOrder?: number[] | null; selected?: number | null; onSelect?: (id: number) => void; children?: React.ReactNode }
+interface Props { dogs: Dog[]; progress?: number[]; store?: ProgressStore; running: boolean; finishOrder?: number[] | null; selected?: number | null; onSelect?: (id: number) => void; children?: React.ReactNode; /** Overrides the bundled track clip (mp4/webm) with another one. */ videoSrc?: string }
 
 // TV-style race view: a real track-side camera video (public/casino/dogs/track-s.mp4, 10 s, tracks to the right) plays while the
 // race runs, the greyhounds are laid over it in lanes. The camera follows the leader: he sits at ~62% of the screen and the others
@@ -41,7 +41,7 @@ const VH = 720, SPAN = 1.5, SCALE_NEAR = 0.27, LINE_K = SPAN; // dogs and the fi
 const LANE_Y = [345, 392, 445, 505, 568, 628]; // feet of the lane: far (trap 6) -> near (trap 1); the camera is side-on, lanes are flat bands
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const DogTrack: React.FC<Props> = ({ dogs, progress: progressProp, store, running, finishOrder, selected, children }) => {
+const DogTrack: React.FC<Props> = ({ dogs, progress: progressProp, store, running, finishOrder, selected, children, videoSrc }) => {
   const st = store ?? NO_STORE;
   const fromStore = useSyncExternalStore(st.subscribe, st.get);
   const progress = progressProp ?? fromStore;
@@ -81,9 +81,9 @@ const DogTrack: React.FC<Props> = ({ dogs, progress: progressProp, store, runnin
   const anyRun = running && started;
   return (
     <div ref={box} className="relative dog-hero rounded-2xl overflow-hidden border-2 border-amber-500/50 shadow-[0_0_30px_rgba(245,158,11,.25)] mb-3" style={{ aspectRatio: '16/9', contain: 'layout paint style' }}>
-      <video ref={vid} className="absolute inset-0 w-full h-full object-cover" muted loop playsInline preload="auto" poster="/casino/dogs/track-s-poster.jpg" aria-hidden>
-        <source src="/casino/dogs/track-s.webm" type="video/webm" />
-        <source src="/casino/dogs/track-s.mp4" type="video/mp4" />
+      <video ref={vid} className="absolute inset-0 w-full h-full object-cover" muted loop playsInline preload="auto" poster="/casino/dogs/track-s-poster.jpg" aria-hidden {...(videoSrc ? { src: videoSrc } : {})}>
+        {videoSrc ? null : <source src="/casino/dogs/track-s.webm" type="video/webm" />}
+        {videoSrc ? null : <source src="/casino/dogs/track-s.mp4" type="video/mp4" />}
       </video>
       {xFinish < 1.25 && xFinish > -0.3 && (() => {
         // chequered line straight across the lanes, a little wider at the near (bottom) end
