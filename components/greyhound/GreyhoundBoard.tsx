@@ -8,15 +8,15 @@ type Mode = 'feed' | 'server';
 /**
  * Greyhound board shell. Two sources sit behind one page:
  *
- *  - Feed:   races read straight from the endpoint captured in the browser's Network tab, with the
- *            stream you are allowed to display and every trap's price exactly as the feed sends it.
  *  - Kredia: the races this site runs itself, where placing a bet moves the account balance.
+ *  - Feed:   races read from a documented provider feed you are allowed to read (API key), shown
+ *            exactly as the endpoint sends them, with the stream you are licensed to display.
  *
- * The switch keeps both models honest: feed data is shown as sent, and only the site's own races
- * take money.
+ * The default is the site's own races, so the page is fully usable at no cost; the feed mode only
+ * becomes relevant once a provider grants API access.
  */
 const GreyhoundBoard: React.FC = () => {
-  const [mode, setMode] = useState<Mode>('feed');
+  const [mode, setMode] = useState<Mode>('server');
 
   return (
     <div className="min-h-screen bg-[#333333] pb-6 text-brand-text">
@@ -32,8 +32,8 @@ const GreyhoundBoard: React.FC = () => {
           <div className="flex gap-1">
             {(
               [
-                ['feed', 'Feed live'],
                 ['server', 'Kredia'],
+                ['feed', 'Feed live'],
               ] as const
             ).map(([key, label]) => (
               <button
