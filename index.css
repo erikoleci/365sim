@@ -109,3 +109,22 @@ body {
 }
 .event-banner { animation: event-banner-in 3s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .event-banner { animation: none; } }
+
+/* Greyhound board: the live pulse on a running race. */
+.gh-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #26ffbe;
+  box-shadow: 0 0 0 0 rgba(38, 255, 190, 0.6);
+  animation: gh-pulse 1.6s ease-out infinite;
+}
+@keyframes gh-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(38, 255, 190, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(38, 255, 190, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(38, 255, 190, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-live-dot { animation: none; }
+}
