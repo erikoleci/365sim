@@ -4,15 +4,21 @@ import { requireAuth } from './auth.js';
 const router = express.Router();
 
 /**
- * Greyhound feed proxy.
+ * Greyhound feed proxy — for endpoints you operate or are contractually allowed to read.
  *
- * The race page can be pointed at any JSON endpoint captured in the browser's Network tab, but a
- * browser cannot read most of them directly: the provider's CORS headers refuse other origins, and
- * a token header cannot be attached cross-origin either. This route performs the same request from
- * the server (where CORS does not apply) and returns the body unchanged.
+ * A browser cannot read most third-party JSON endpoints directly (CORS headers refuse other
+ * origins), so this route repeats the request from the server and returns the body unchanged.
  *
- * Only signed-in staff/players can use it, and it refuses anything that is not a public http(s)
- * address, so it cannot be turned into a proxy for internal services.
+ * Deliberately limited so it cannot be used to impersonate anyone:
+ *  - no cookies and no session/auth headers are forwarded, and Origin/Referer/User-Agent are set by
+ *    this server, never copied from the browser, so the request is never dressed up as another site
+ *    or another user;
+ *  - only signed-in users can call it;
+ *  - only public http(s) hosts are allowed, so it cannot reach internal services;
+ *  - responses that indicate a login wall (401/403) are surfaced, not retried with credentials.
+ *
+ * If a provider needs a credential, use their documented API key flow (server-side key in the
+ * environment) rather than a cookie copied from their site.
  */
 router.use(requireAuth);
 
@@ -32,18 +38,17 @@ function assertPublicUrl(raw) {
   return url.toString();
 }
 
-const OPTIONAL_HEADERS = ['authorization', 'x-api-key', 'x-auth-token', 'cookie', 'x-requested-with', 'referer', 'origin'];
+/** Headers a caller may add: a documented API key only. Identity/credential headers are not accepted. */
+const ALLOWED_HEADERS = ['x-api-key', 'x-api-token', 'apikey'];
 
 function pickHeaders(input) {
   const headers = { Accept: 'application/json' };
   if (!input || typeof input !== 'object') return headers;
   for (const [name, value] of Object.entries(input)) {
     const key = String(name).toLowerCase();
-    if (!OPTIONAL_HEADERS.includes(key)) continue;
+    if (!ALLOWED_HEADERS.includes(key)) continue;
     if (typeof value === 'string' && value.trim()) headers[key] = value.trim();
   }
-  // Providers usually key their own API on the Origin/Referer of their site.
-  if (headers['origin'] && !headers['referer']) headers['referer'] = `${headers['origin']}/`;
   return headers;
 }
 
@@ -51,7 +56,13 @@ async function pull(url, headers) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(url, { headers, signal: controller.signal, redirect: 'follow' });
+    const response = await fetch(url, {
+      headers,
+      signal: controller.signal,
+      redirect: 'follow',
+      // No cookie jar, no credentials: the request carries only what the caller explicitly sent.
+      credentials: 'omit',
+    });
     const body = await response.text();
     return { status: response.status, body };
   } finally {
@@ -74,6 +85,12 @@ async function handle(req, res) {
 
   try {
     const { status, body } = await pull(target, pickHeaders(headerInput));
+    if (status === 401 || status === 403) {
+      return res.status(400).json({
+        error:
+          'Feed-i kërkon hyrje. Kërko nga ofruesi akses API me çelës (jo cookie sesioni), ose përdor endpoint-in që ti ke të drejtë ta lexosh.',
+      });
+    }
     res.status(status);
     res.set('Cache-Control', 'no-store');
     res.type(body.trimStart().startsWith('{') || body.trimStart().startsWith('[') ? 'application/json' : 'text/plain');

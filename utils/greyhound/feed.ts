@@ -1,10 +1,12 @@
 /**
- * Live feed from an endpoint you are licensed to read.
+ * Live feed from an endpoint this site is allowed to read.
  *
- * You capture the request in the browser's Network tab (the JSON with the race card and the stream
- * you are allowed to show), paste it here, and the board renders those races exactly as they are:
- * every trap, its price, the forecast grid and the result. Nothing is invented: what the endpoint
- * sends is what the page shows.
+ * You point the board at a documented feed (the provider's API or your own server's endpoint) and
+ * it renders those races exactly as they are: every trap, its price, the forecast grid and the
+ * result. Nothing is invented — what the endpoint sends is what the page shows.
+ *
+ * Only a documented API key is ever sent. Session cookies, bearer tokens copied from another site,
+ * and Origin/Referer impersonation are not supported by design.
  */
 
 export interface FeedRunner {
@@ -32,14 +34,14 @@ export interface FeedRace {
 
 export interface FeedConfig {
   url: string;
-  headerName: string;
-  headerValue: string;
+  /** Documented API key of the provider, sent as `x-api-key`. Never a session cookie. */
+  apiKey: string;
   streamUrl: string;
 }
 
 const STORAGE_KEY = 'gh-feed-config';
 
-const EMPTY: FeedConfig = { url: '', headerName: '', headerValue: '', streamUrl: '' };
+const EMPTY: FeedConfig = { url: '', apiKey: '', streamUrl: '' };
 
 export function readConfig(): FeedConfig {
   try {
@@ -48,8 +50,7 @@ export function readConfig(): FeedConfig {
     const parsed = JSON.parse(raw) as Partial<FeedConfig>;
     return {
       url: parsed.url ?? '',
-      headerName: parsed.headerName ?? '',
-      headerValue: parsed.headerValue ?? '',
+      apiKey: parsed.apiKey ?? '',
       streamUrl: parsed.streamUrl ?? '',
     };
   } catch {
@@ -218,10 +219,12 @@ function toRace(raw: Loose, index: number, sourceUrl: string, sourceHost: string
 
 /** Reads the configured endpoint and returns its races, or throws with a readable message. */
 export async function loadRaces(config: FeedConfig, signal?: AbortSignal): Promise<FeedRace[]> {
-  if (!feedReady(config)) throw new Error('Vendos URL-në e feed-it që kape në Network');
+  if (!feedReady(config)) throw new Error('Vendos URL-në e një feed-i që ke të drejtë ta lexosh');
 
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (config.headerName.trim() && config.headerValue.trim()) headers[config.headerName.trim()] = config.headerValue.trim();
+  // Only a documented API key is ever sent. Session cookies and identity headers are deliberately
+  // not forwarded: the feed must be one this site is allowed to read on its own account.
+  if (config.apiKey.trim()) headers['x-api-key'] = config.apiKey.trim();
 
   const parse = async (response: Response): Promise<unknown> => {
     if (!response.ok) throw new Error(`Feed-i u përgjigj ${response.status}`);

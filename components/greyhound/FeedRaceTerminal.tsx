@@ -119,8 +119,7 @@ const FeedRaceTerminal: React.FC = () => {
   const apply = () => {
     const next: FeedConfig = {
       url: draft.url.trim(),
-      headerName: draft.headerName.trim(),
-      headerValue: draft.headerValue.trim(),
+      apiKey: draft.apiKey.trim(),
       streamUrl: draft.streamUrl.trim(),
     };
     saveConfig(next);
@@ -140,8 +139,8 @@ const FeedRaceTerminal: React.FC = () => {
         <section className="rounded border border-brand-divider bg-brand-panel/70 p-2 lg:col-span-3">
           <p className="text-[11px] font-bold text-white">Feed-i i garave</p>
           <p className="mt-0.5 text-[10px] leading-relaxed text-brand-textMuted">
-            Hap faqen e garave → DevTools → Network → Fetch/XHR → kliko një garë, pastaj kopjo URL-në e kërkesës që
-            kthen JSON-in me kasetat dhe kuotat. Nëse serveri kërkon token, vendose edhe header-in.
+            Vendos URL-në e një feed-i që ti ke të drejtë ta lexosh (API i ofruesit ose i serverit tënd), bashkë me
+            çelësin API që të jep ofruesi. Cookie-t dhe token-at e sesionit të ndonjë faqeje tjetër nuk dërgohen.
           </p>
           <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
             <label className="grid gap-0.5">
@@ -163,20 +162,11 @@ const FeedRaceTerminal: React.FC = () => {
               />
             </label>
             <label className="grid gap-0.5">
-              <span className="text-[9px] uppercase tracking-wide text-brand-textMuted">Header (opsional)</span>
+              <span className="text-[9px] uppercase tracking-wide text-brand-textMuted">Çelës API i ofruesit (opsional)</span>
               <input
-                value={draft.headerName}
-                onChange={(event) => setDraft({ ...draft, headerName: event.target.value })}
-                placeholder="Authorization"
-                className="h-7 rounded border border-brand-divider bg-black/40 px-2 text-[11px] text-brand-text outline-none focus:border-orange-500"
-              />
-            </label>
-            <label className="grid gap-0.5">
-              <span className="text-[9px] uppercase tracking-wide text-brand-textMuted">Vlera e header-it</span>
-              <input
-                value={draft.headerValue}
-                onChange={(event) => setDraft({ ...draft, headerValue: event.target.value })}
-                placeholder="Bearer ... / cookie"
+                value={draft.apiKey}
+                onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })}
+                placeholder="x-api-key"
                 className="h-7 rounded border border-brand-divider bg-black/40 px-2 text-[11px] text-brand-text outline-none focus:border-orange-500"
               />
             </label>
@@ -201,8 +191,8 @@ const FeedRaceTerminal: React.FC = () => {
                 type="button"
                 onClick={() => {
                   clearConfig();
-                  setConfig({ url: '', headerName: '', headerValue: '', streamUrl: '' });
-                  setDraft({ url: '', headerName: '', headerValue: '', streamUrl: '' });
+                  setConfig({ url: '', apiKey: '', streamUrl: '' });
+                  setDraft({ url: '', apiKey: '', streamUrl: '' });
                   setRaces([]);
                 }}
                 className="ml-auto rounded border border-red-500/40 px-3 py-1 text-[11px] text-red-300 hover:text-red-200"
