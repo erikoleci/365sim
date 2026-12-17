@@ -7,7 +7,7 @@ import FeedFramesPanel from './FeedFramesPanel';
 import SupportInbox from './SupportInbox';
 import HierarchyPanel from './HierarchyPanel';
 import CommissionReport from './CommissionReport';
-import CasinoResults from './CasinoResults';
+import CasinoResults, { useCasinoVisible } from './CasinoResults';
 import CasinoAdmin from './CasinoAdmin';
 import AdminCreditLedger from './AdminCreditLedger';
 import MyCredits from './MyCredits';
@@ -59,6 +59,7 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
 }) => {
   const { t } = useI18n();
   const isSuper = currentUser.role === 'SUPER_ADMIN';
+  const casinoVisible = useCasinoVisible();
   const [tab, setTab] = useState<'reports' | 'admins' | 'credit' | 'mycredit' | 'agentcredit' | 'hierarchy' | 'monthly' | 'manage' | 'vc' | 'feed' | 'commission' | 'casino' | 'casinoresults' | 'support' | 'cancels'>('reports');
   // Unread messages from players (the red number on the Support tab), checked every 20 s.
   const [supportUnread, setSupportUnread] = useState(0);
@@ -216,7 +217,7 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
       </header>
 
       <nav className="flex gap-1 px-2 sm:px-4 pt-3 border-b border-[#333] overflow-x-auto whitespace-nowrap">
-        {(isSuper ? ['reports', 'admins', 'credit', 'agentcredit', 'hierarchy', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'cancels', 'vc', 'feed', 'casino'] as const : ['reports', 'mycredit', 'agentcredit', 'commission', 'casinoresults', 'monthly', 'manage', 'support'] as const).map((tabKey) => (
+        {(isSuper ? ['reports', 'admins', 'credit', 'agentcredit', 'hierarchy', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'cancels', 'vc', 'feed', 'casino'] as const : ['reports', 'mycredit', 'agentcredit', 'commission', 'casinoresults', 'monthly', 'manage', 'support'] as const).filter((k) => k !== 'casinoresults' || casinoVisible).map((tabKey) => (
           <button
             key={tabKey}
             onClick={() => setTab(tabKey)}

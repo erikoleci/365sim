@@ -6,15 +6,23 @@ const money = (n: number) => Number(n || 0).toLocaleString(getLocale(), { minimu
 const tone = (n: number) => (n < 0 ? 'text-red-500' : n > 0 ? 'text-green-500' : 'text-white');
 const SYM = { ALL: 'L', EUR: '€' } as const;
 type Cur = 'ALL' | 'EUR';
-const used = (p: api.ResultsPart) => p.bets.tickets > 0 || p.casino.rounds > 0;
+const used = (p: api.ResultsPart, casino = true) => p.bets.tickets > 0 || (casino && p.casino.rounds > 0);
+
+/** Whether the casino is open to this account (the super admin's switch): until it is open for everyone nothing about it is shown. */
+export function useCasinoVisible(): boolean {
+  const [v, setV] = useState(false);
+  useEffect(() => { api.casinoAccess().then((r) => setV(Boolean(r.allowed))).catch(() => setV(false)); }, []);
+  return v;
+}
 
 /** The player's own page: result of the bets and result of the casino, side by side (one wallet). This month. */
 export const MyResultsCard: React.FC = () => {
   const { t } = useI18n();
-  const [d, setD] = useState<(api.ResultsByCur & { month: string }) | null>(null);
+  const [d, setD] = useState<(api.ResultsByCur & { month: string; casinoVisible?: boolean }) | null>(null);
   useEffect(() => { api.fetchMyResults().then(setD).catch(() => {}); }, []);
   if (!d) return null;
-  const curs = (['ALL', 'EUR'] as Cur[]).filter((c) => used(d[c]));
+  const showCasino = d.casinoVisible !== false;
+  const curs = (['ALL', 'EUR'] as Cur[]).filter((c) => used(d[c], showCasino));
   if (!curs.length) return null;
   return (
     <div className="bg-brand-panel border border-brand-divider rounded-lg p-3 text-xs space-y-2">
@@ -26,11 +34,11 @@ export const MyResultsCard: React.FC = () => {
             <div className={'text-base font-bold tabular-nums ' + tone(d[c].bets.net)}>{money(d[c].bets.net)} {SYM[c]}</div>
             <div className="text-brand-textMuted tabular-nums">{t('Luajtur')} {money(d[c].bets.stake)} · {t('Fituar')} {money(d[c].bets.won)}</div>
           </div>
-          <div className="rounded bg-black/20 p-2">
+          {showCasino && <div className="rounded bg-black/20 p-2">
             <div className="text-brand-textMuted">{t('Kazino')}</div>
             <div className={'text-base font-bold tabular-nums ' + tone(d[c].casino.net)}>{money(d[c].casino.net)} {SYM[c]}</div>
             <div className="text-brand-textMuted tabular-nums">{t('Luajtur')} {money(d[c].casino.stake)} · {t('Fituar')} {money(d[c].casino.payout)}</div>
-          </div>
+          </div>}
         </div>
       ))}
     </div>
@@ -59,7 +67,8 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
   useEffect(() => { load(); }, [load]);
 
   const q = search.trim().toLowerCase();
-  const rows = (data?.rows ?? []).filter((r) => used(r[cur]) && (!q || (r.name + ' ' + r.username + ' ' + (r.agentName ?? '')).toLowerCase().includes(q)));
+  const showCasino = data?.casinoVisible !== false;
+  const rows = (data?.rows ?? []).filter((r) => used(r[cur], showCasino) && (!q || (r.name + ' ' + r.username + ' ' + (r.agentName ?? '')).toLowerCase().includes(q)));
   const groups = new Map<string, api.ResultsRow[]>();
   for (const r of rows) { const k = r.agentName || (scope === 'agent' ? '' : t('Pa agjent')); groups.set(k, [...(groups.get(k) ?? []), r]); }
   const cells = (p: api.ResultsPart, bold = false) => (
@@ -67,9 +76,11 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
       <td className="px-2 py-2 text-right tabular-nums">{money(p.bets.stake)}</td>
       <td className="px-2 py-2 text-right tabular-nums">{money(p.bets.won)}</td>
       <td className={'px-2 py-2 text-right tabular-nums ' + (bold ? 'font-bold ' : '') + tone(p.bets.net)}>{money(p.bets.net)}</td>
-      <td className="px-2 py-2 text-right tabular-nums border-l border-brand-divider">{money(p.casino.stake)}</td>
-      <td className="px-2 py-2 text-right tabular-nums">{money(p.casino.payout)}</td>
-      <td className={'px-2 py-2 text-right tabular-nums ' + (bold ? 'font-bold ' : '') + tone(p.casino.net)}>{money(p.casino.net)}</td>
+      {showCasino && <>
+        <td className="px-2 py-2 text-right tabular-nums border-l border-brand-divider">{money(p.casino.stake)}</td>
+        <td className="px-2 py-2 text-right tabular-nums">{money(p.casino.payout)}</td>
+        <td className={'px-2 py-2 text-right tabular-nums ' + (bold ? 'font-bold ' : '') + tone(p.casino.net)}>{money(p.casino.net)}</td>
+      </>}
     </>
   );
   const sum = (list: api.ResultsRow[]): api.ResultsPart => list.reduce((a, r) => ({
@@ -95,11 +106,11 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
             <tr className="text-brand-textMuted">
               <th className="px-2 py-1 text-left" rowSpan={2}>{t('Lojtari')}</th>
               <th className="px-2 py-1 text-center" colSpan={3}>{t('Bastet')}</th>
-              <th className="px-2 py-1 text-center border-l border-brand-divider" colSpan={3}>{t('Kazino')}</th>
+              {showCasino && <th className="px-2 py-1 text-center border-l border-brand-divider" colSpan={3}>{t('Kazino')}</th>}
             </tr>
             <tr className="text-brand-textMuted">
               <th className="px-2 py-1 text-right">{t('Luajtur')}</th><th className="px-2 py-1 text-right">{t('Fituar')}</th><th className="px-2 py-1 text-right">Neto</th>
-              <th className="px-2 py-1 text-right border-l border-brand-divider">{t('Luajtur')}</th><th className="px-2 py-1 text-right">{t('Fituar')}</th><th className="px-2 py-1 text-right">Neto</th>
+              {showCasino && <><th className="px-2 py-1 text-right border-l border-brand-divider">{t('Luajtur')}</th><th className="px-2 py-1 text-right">{t('Fituar')}</th><th className="px-2 py-1 text-right">Neto</th></>}
             </tr>
           </thead>
           <tbody>
@@ -116,7 +127,7 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
                 ))}
               </React.Fragment>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="px-2 py-6 text-center text-brand-textMuted">{t('Asnjë lojtar me lojë në këtë periudhë')}</td></tr>}
+            {!rows.length && <tr><td colSpan={showCasino ? 7 : 4} className="px-2 py-6 text-center text-brand-textMuted">{t('Asnjë lojtar me lojë në këtë periudhë')}</td></tr>}
             {rows.length > 0 && <tr className="border-t-2 border-brand-divider font-bold"><td className="px-2 py-2">{t('Gjithsej')}</td>{cells(sum(rows), true)}</tr>}
           </tbody>
         </table>

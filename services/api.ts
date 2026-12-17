@@ -1232,9 +1232,9 @@ export interface CasinoPart { rounds: number; stake: number; payout: number; net
 export interface ResultsPart { bets: BetsPart; casino: CasinoPart }
 export interface ResultsByCur { ALL: ResultsPart; EUR: ResultsPart }
 export interface ResultsRow extends ResultsByCur { id: string; name: string; username: string; agentId: string | null; agentName?: string | null; isActive: boolean }
-export interface ResultsReportData { month: string; from?: string | null; to?: string | null; rows: ResultsRow[]; totals: ResultsByCur }
+export interface ResultsReportData { casinoVisible?: boolean; month: string; from?: string | null; to?: string | null; rows: ResultsRow[]; totals: ResultsByCur }
 export async function fetchMyResults(period?: string | ReportPeriod) {
-  return request<ResultsByCur & { month: string }>(`/bets/my-results${periodQuery(period)}`);
+  return request<ResultsByCur & { month: string; casinoVisible?: boolean }>(`/bets/my-results${periodQuery(period)}`);
 }
 export async function adminFetchResults(period?: string | ReportPeriod) {
   return request<ResultsReportData>(`/admin/reports/results${periodQuery(period)}`);

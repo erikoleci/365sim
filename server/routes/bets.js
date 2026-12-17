@@ -16,6 +16,7 @@ import { getLiveRisk, riskPolicy } from '../liveRisk.js';
 import { getLiveDetailAgeMs, isLiveDetailStale } from '../liveDetailPlan.js';
 import { wrap } from '../asyncHandler.js';
 import { resultsReport } from '../casinoStats.js';
+import { getCasinoAccess, canOpenCasino } from '../casinoAccess.js';
 import { reportRange } from '../commission.js';
 import { monthRange } from './agent.js';
 import { noteBetOnMatches } from '../oddsHistoryPolicy.js';
@@ -155,8 +156,9 @@ function isBoostEligible(matchRow, sel) {
 router.get('/my-results', wrap(async (req, res) => {
   const { rangeStart, rangeEnd, label, from = null, to = null } = reportRange(req.query, monthRange);
   const people = [{ id: req.user.id, name: '', username: '', agent_id: null, is_active: true }];
-  const { rows, totals } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people });
-  res.json({ month: label, from, to, ...totals });
+  const showCasino = canOpenCasino(await getCasinoAccess(), req.user.role);
+  const { totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people, showCasino });
+  res.json({ month: label, from, to, casinoVisible, ...totals });
 }));
 
 router.get('/', wrap(async (req, res) => {

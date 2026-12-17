@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { User } from '../types';
 import * as api from '../services/api';
 import CommissionReport from './CommissionReport';
-import CasinoResults from './CasinoResults';
+import CasinoResults, { useCasinoVisible } from './CasinoResults';
 import AgentCommissionCredits from './AgentCommissionCredits';
 import { useI18n, getLocale } from '../i18n';
 import TicketDetailModal, { TicketView } from './TicketDetailModal';
@@ -26,6 +26,7 @@ interface AgentUsersPanelProps {
 // Agent already plays through unchanged.
 const AgentUsersPanel: React.FC<AgentUsersPanelProps> = ({ onBalanceChanged }) => {
   const { t } = useI18n();
+  const casinoVisible = useCasinoVisible();
   const [tab, setTab] = useState<'users' | 'tickets' | 'monthly' | 'commission' | 'casino'>('users');
   const [me, setMe] = useState<User | null>(null);
   const [users, setUsers] = useState<api.AgentUserPerformance[]>([]);
@@ -212,7 +213,7 @@ const AgentUsersPanel: React.FC<AgentUsersPanelProps> = ({ onBalanceChanged }) =
     <div className="p-3 md:p-4 max-w-[1200px] mx-auto">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div className="flex gap-1">
-          {(['users', 'tickets', 'monthly', 'commission', 'casino'] as const).map((tabKey) => (
+          {(['users', 'tickets', 'monthly', 'commission', 'casino'] as const).filter((k) => k !== 'casino' || casinoVisible).map((tabKey) => (
             <button
               key={tabKey}
               onClick={() => setTab(tabKey)}

@@ -50,11 +50,13 @@ export function sumResultRows(rows) {
 }
 
 // Everything for one scope in one call. `people` = the players (role USER) in scope.
-export async function resultsReport(pool, { rangeStart, rangeEnd, adminId = null, agentId = null, people }) {
+// `showCasino` false (the super admin has not opened the casino for everyone): the casino figures are not even read, the
+// response says casinoVisible:false and nobody sees a casino column, block or tab.
+export async function resultsReport(pool, { rangeStart, rangeEnd, adminId = null, agentId = null, people, showCasino = true }) {
   const [betRows, casinoRows] = await Promise.all([
     userMetrics(pool, { rangeStart, rangeEnd, adminId, agentId }),
-    casinoMetrics(pool, { rangeStart, rangeEnd, adminId, agentId }),
+    showCasino ? casinoMetrics(pool, { rangeStart, rangeEnd, adminId, agentId }) : Promise.resolve([]),
   ]);
   const rows = buildResultRows(people, betRows, casinoRows);
-  return { rows, totals: sumResultRows(rows) };
+  return { rows, totals: sumResultRows(rows), casinoVisible: Boolean(showCasino) };
 }

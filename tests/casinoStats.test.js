@@ -19,3 +19,18 @@ describe('casino vs bets per player', () => {
     expect(t.EUR.bets.won).toBe(30);
   });
 });
+
+import { resultsReport } from '../server/casinoStats.js';
+describe('casino hidden until the super admin opens it', () => {
+  it('does not read the casino at all when it is not shown', async () => {
+    const queries = [];
+    const pool = { query: async (sql) => { queries.push(sql); return { rows: [] }; } };
+    const people = [{ id: 'u1', name: 'A', username: 'a', agent_id: null }];
+    const hidden = await resultsReport(pool, { rangeStart: 0, rangeEnd: 1, people, showCasino: false });
+    expect(hidden.casinoVisible).toBe(false);
+    expect(queries.some((q) => /casino_rounds/.test(q))).toBe(false);
+    const shown = await resultsReport(pool, { rangeStart: 0, rangeEnd: 1, people, showCasino: true });
+    expect(shown.casinoVisible).toBe(true);
+    expect(queries.some((q) => /casino_rounds/.test(q))).toBe(true);
+  });
+});
