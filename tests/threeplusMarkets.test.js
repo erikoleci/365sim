@@ -156,3 +156,19 @@ describe('1-3plus: every market they show, converted only where our settlement d
     expect(keys.filter((k) => k === 'x3p_1x2')).toHaveLength(1);
   });
 });
+
+describe('1-3plus card markets as they arrive (Bournemouth - Coventry, 18.12.2026)', async () => {
+  const { convertBets } = await import('../server/providers/threeplus/markets.js');
+  const b = { _v7: true, _b365: true };
+  const ou = (pairs) => pairs.flatMap(([l, o, u]) => [{ value: `over|s${l}`, odd: String(o) }, { value: `under|s${l}`, odd: String(u) }]);
+  it('total, home, away and yellow-only are four different markets', () => {
+    const c = convertBets([
+      { code: 'TKaV_L/P', displayName: 'Totali Kartonave Të Verdhë - Lart / Poshtë', ...b, values: ou([[3.5, 1.8, 1.9], [2, 1.2, 4]]) },
+      { code: 'TKa_L/P', displayName: 'Totali Kartonave - Lart / Poshtë', ...b, values: ou([[3.5, 1.7, 2.0]]) },
+      { code: 'E1_TKa_L/P', displayName: 'Ekipi 1 - Totali Kartonave - Lart / Poshtë', ...b, values: ou([[1.5, 1.9, 1.8]]) },
+      { code: 'E2_TKa_L/P', displayName: 'Ekipi 2 - Totali Kartonave - Lart / Poshtë', ...b, values: ou([[1.5, 2.1, 1.65]]) },
+    ]);
+    expect(c.cards.map((m) => `${m.key}=${m.label}:${m.outcomes[0].price}`).sort()).toEqual([
+      'x3p_cards_away=Udhetuesi Kartona:2.1', 'x3p_cards_home=Pritesi Kartona:1.9', 'x3p_cards_total=Lart/Poshtë Kartona:1.7', 'x3p_yellow_total=Kartona të Verdhë Lart/Poshtë:1.8']);
+  });
+});

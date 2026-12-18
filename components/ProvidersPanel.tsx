@@ -91,6 +91,16 @@ const ProvidersPanel: React.FC = () => {
           <Stat label="Hyrja automatike" value={!tp.autoLogin ? <span className="text-brand-textMuted">jo (shto THREEPLUS_USER dhe THREEPLUS_PASS në .env.local te serveri)</span> : tp.login?.lastError ? <span className="text-red-400">dështoi: {tp.login.lastError}</span> : `aktive${tp.login?.lastOkAt ? ' · hyrja e fundit ' + ago(tp.login.lastOkAt) : ''}`} />
           <Stat label="Sesioni (token)" value={!tp.hasToken ? <span className="text-red-400">mungon</span> : tp.tokenExpired ? <span className="text-red-400">ka skaduar — vendos një të ri</span> : `në rregull${tp.tokenExpiresAt ? ' · skadon ' + new Date(tp.tokenExpiresAt).toLocaleString('sq-AL', { timeZone: 'Europe/Tirane', hour12: false }) : ''}`} />
           <Stat label="Cikli i fundit" value={tp.lastCycle ? `${ago(tp.lastCycle.at)} · nevojë ${tp.lastCycle.needed} · u plotësuan ${tp.lastCycle.filled} · tregje ${tp.lastCycle.marketsAdded} · s'u gjetën ${tp.lastCycle.notFound}` : '—'} />
+          {tp.lastNotFound?.matches?.length ? (
+            <details className="text-xs text-brand-textMuted">
+              <summary className="cursor-pointer">S'u gjetën te 1-3plus ({tp.lastNotFound.matches.length} të fundit · lista e tyre: {tp.lastNotFound.listSize} ndeshje{tp.lastNotFound.listComplete ? '' : ', e paplotë'})</summary>
+              <ul className="mt-1 space-y-0.5">
+                {tp.lastNotFound.matches.map((m: any, i: number) => (
+                  <li key={i}>{new Date(m.start).toLocaleString('sq-AL', { timeZone: 'Europe/Tirane', hour12: false, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · {m.home} – {m.away} · {String(m.league || '').replace(/^l365_/, '').replace('__', ' / ').replace(/_/g, ' ')}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
           <Stat label="Tregjet e modelit" value={!tp.modelMarketsEnv ? 'fikur (THREEPLUS_MODEL_MARKETS=0)' : tp.modelMarkets ? 'ndezur' : 'fikur (vetëm Bet365)'} />
           <Stat label="Kërkesa" value={`${tp.requests?.total ?? 0} (dështime ${tp.requests?.failures ?? 0})`} />
           {tp.lastError && <Stat label="Gabimi i fundit" value={<span className="text-red-400">{tp.lastError.message}</span>} />}

@@ -36,8 +36,8 @@ export function tpConfig(env = process.env) {
     refreshMin: num(env.THREEPLUS_REFRESH_MIN, 20, 5, 720),
     refreshNearMin: num(env.THREEPLUS_REFRESH_NEAR_MIN, 8, 3, 120),
     listTtlMin: num(env.THREEPLUS_LIST_TTL_MIN, 20, 5, 240),
-    maxListPages: num(env.THREEPLUS_MAX_LIST_PAGES, 6, 1, 20),
-    maxPerMinute: num(env.THREEPLUS_MAX_RPM, 12, 1, 60),
+    maxListPages: num(env.THREEPLUS_MAX_LIST_PAGES, 15, 1, 30),
+    maxPerMinute: num(env.THREEPLUS_MAX_RPM, 20, 1, 60), // the whole list (~11 pages) + 3 odds requests fit in one minute
     // every pre-match game within the horizon (opened ones first), not only the opened ones; 0 = only opened / THREEPLUS_LEAGUES
     allUpcoming: flag(env.THREEPLUS_ALL_UPCOMING, true),
     batchesPerCycle: num(env.THREEPLUS_BATCHES_PER_CYCLE, 3, 1, 10),
@@ -229,16 +229,22 @@ class ThreePlusFill {
   // Pre-match fixture list, sorted by kick-off; pages until the latest needed kick-off is covered. Cached listTtlMin.
   async fixtures(untilMs) {
     const cfg = this.cfg();
-    if (this.now() - this.listCache.at < cfg.listTtlMin * 60000 && this.listCache.coveredUntil >= untilMs) return this.listCache.fixtures;
+    if (this.now() - this.listCache.at < cfg.listTtlMin * 60000 && this.listCache.complete) return this.listCache.fixtures;
     const all = new Map();
     let offset = 0, coveredUntil = 0;
+    // Their list is NOT ordered by kick-off (grouped by league), so a late fixture on page 1 says nothing about the pages
+    // after it: every page is read (about 11 for ~1,000 games, once per THREEPLUS_LIST_TTL_MIN). Stopping at the first
+    // fixture past `untilMs` (as before 18.12.2026) read one page only and left ~90% of their games "not found".
+    let complete = false;
     for (let page = 0; page < cfg.maxListPages; page++) {
       const data = await this.get(`/app/api/page-content?sport=FUTBOLL&view=prematch&markets=1&lang=sq${offset ? '&offset=' + offset : ''}`);
       for (const f of parseFixtureIndex(data)) { all.set(f.id, f); coveredUntil = Math.max(coveredUntil, f.startMs); }
-      if (!data || !data.hasMore || coveredUntil >= untilMs) break;
+      if (!data || !data.hasMore) { complete = true; break; }
       offset = Number(data.nextOffset) || offset + 100;
     }
-    this.listCache = { at: this.now(), fixtures: [...all.values()], coveredUntil };
+    // an incomplete list must not be served as covering anything: the next cycle reads it again
+    if (!complete) coveredUntil = 0;
+    this.listCache = { at: this.now(), fixtures: [...all.values()], coveredUntil: complete ? Infinity : coveredUntil, complete };
     return this.listCache.fixtures;
   }
 
@@ -299,13 +305,18 @@ class ThreePlusFill {
       if (!todo.length) { this.state.lastCycle = { ...out, at: now }; this.state.lastSuccessAt = now; return this.state.lastCycle; }
 
       // link (fixture list only when a match is not linked yet)
+      const notFound = [];
       if (todo.some((x) => !x.st.tpId)) {
         const latest = Math.max(...todo.map((x) => Date.parse(x.r.start_time)));
         const list = await this.fixtures(latest + 30 * 60000);
         for (const x of todo) {
           if (x.st.tpId) continue;
           const f = findTpMatch(x.r, list, cfg.kickoffToleranceMin);
-          if (f) { x.st.tpId = f.id; out.linked++; } else { out.notFound++; this.perMatch.set(x.r.id, { ...x.st, noMatchUntil: now + 45 * 60000 }); }
+          if (f) { x.st.tpId = f.id; out.linked++; continue; }
+          out.notFound++;
+          // not on their (complete) list: not looked up again for 45 minutes. An incomplete list proves nothing: retried.
+          if (this.listCache.complete) this.perMatch.set(x.r.id, { ...x.st, noMatchUntil: now + 45 * 60000 });
+          if (notFound.length < 15) notFound.push({ home: x.r.home_team, away: x.r.away_team, league: x.r.league, start: x.r.start_time });
         }
       }
       const linkedAll = todo.filter((x) => x.st.tpId).slice(0, 15 * cfg.batchesPerCycle);
@@ -334,6 +345,7 @@ class ThreePlusFill {
       this.state.totals.matchesFilled += out.filled;
       this.state.totals.marketsAdded += out.marketsAdded;
       this.state.totals.notFound += out.notFound;
+      if (notFound.length) this.state.lastNotFound = { at: now, listSize: (this.listCache.fixtures || []).length, listComplete: Boolean(this.listCache.complete), matches: notFound };
       this.state.lastSuccessAt = now;
       this.state.lastError = null;
       this.state.lastCycle = { ...out, at: now };
@@ -370,7 +382,7 @@ class ThreePlusFill {
       hasToken: Boolean(token), tokenExpiresAt: tokenExpiry(token), tokenExpired: this.state.tokenExpired,
       autoLogin: this.hasCredentials(), login: { ...this.state.login },
       demandMatches: demandSize(), trackedMatches: this.perMatch.size, leagues: cfg.leagues,
-      lastRunAt: this.state.lastRunAt, lastSuccessAt: this.state.lastSuccessAt, lastError: this.state.lastError, lastCycle: this.state.lastCycle,
+      lastRunAt: this.state.lastRunAt, lastSuccessAt: this.state.lastSuccessAt, lastError: this.state.lastError, lastCycle: this.state.lastCycle, lastNotFound: this.state.lastNotFound || null,
       requests: this.state.requests, totals: this.state.totals,
     };
   }

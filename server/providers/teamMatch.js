@@ -110,6 +110,9 @@ export function countryToken(name) {
   const raw = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   if (!raw) return null;
   let t = COUNTRY_NAME_TO_TOKEN[raw] || slugDash(raw.replace(/\s*&\s*/g, ' and '));
+  // "England Amateur", "Spain Women", "Italy Youth", "Germany U19": the country is the first part
+  t = t.replace(/-(amateurs?|women|womens|w|youth|juniors?|reserves?|u\d{2}|cup|cups|amateur-leagues?)$/, '');
+  t = COUNTRY_NAME_TO_TOKEN[t.replace(/-/g, ' ')] || t;
   t = COUNTRY_ALIAS[t] || t;
   return t && !INTERNATIONAL.has(t) ? t : null;
 }

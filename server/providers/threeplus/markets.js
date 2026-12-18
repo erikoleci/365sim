@@ -63,6 +63,8 @@ function cardTarget(bet) {
   const d = norm(bet.displayName || bet.name);
   if (!/karton/.test(d) || !/lart ?\/ ?poshte/.test(d)) return null;
   if (/pjes|minut|pike|booking|lojtar|player|interval|deri ne/.test(d)) return null;
+  // yellow cards only ("Totali Kartonave Të Verdhë"): its own market, our settlement counts yellows only for "verdh" names
+  if (/verdh/.test(d)) return /^ekipi [12]\b|vendas|pritesi|udhetues/.test(d) ? null : ['x3p_yellow_total', 'Kartona të Verdhë Lart/Poshtë'];
   if (/^ekipi 1\b|vendas|pritesi/.test(d)) return ['x3p_cards_home', 'Pritesi Kartona'];
   if (/^ekipi 2\b|udhetues/.test(d)) return ['x3p_cards_away', 'Udhetuesi Kartona'];
   return ['x3p_cards_total', 'Lart/Poshtë Kartona'];

@@ -90,3 +90,11 @@ describe('the competition country must agree', () => {
     expect(findFlashscoreMatch([{ id: 'f', home: 'Milizac', away: 'PSG', start: k, country: 'SPAIN' }], row)).toBeNull();
   });
 });
+
+describe('country qualifiers', () => {
+  it('England Amateur / Spain Women are England / Spain', () => {
+    expect(rowCountryToken({ league: 'l365_england-amateur__isthmian_league' })).toBe('england');
+    expect(countryToken('Spain Women')).toBe('spain');
+    expect(countryToken('Saudi Arabia')).toBe(countryToken('saudi-arabia'));
+  });
+});
