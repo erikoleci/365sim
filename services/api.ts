@@ -268,7 +268,7 @@ export interface MatchEvent {
   half?: number | null;
 }
 
-type LiveDetail = { statistics: LiveStatistics | null; events: MatchEvent[] };
+type LiveDetail = { statistics: LiveStatistics | null; events: MatchEvent[]; shootout?: { home: number; away: number; ended: boolean } | null };
 const liveDetailPrefetch = new Map<string, { at: number; promise: Promise<LiveDetail> }>();
 
 // The finger is on a match: start downloading its events and statistics now, so they are there when the page opens.

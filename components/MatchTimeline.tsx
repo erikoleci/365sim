@@ -15,6 +15,7 @@ export interface TimelineState {
   minuteNow?: number;
   homeScore?: number | null;
   awayScore?: number | null;
+  shootout?: { home: number; away: number; ended: boolean } | null;
 }
 
 // match_events.team is the team NAME for goals but 'home' / 'away' for cards and corners.
@@ -93,8 +94,14 @@ const MatchTimeline: React.FC<{ events: MatchEvent[]; home: string; away: string
       const sc = st.homeScore != null && st.awayScore != null ? ` ${st.homeScore}-${st.awayScore}` : '';
       asc.push({ kind: 'marker', key: 'ft', text: `${t('Fundi i ndeshjes')}${sc}`, strong: true });
     }
+    // penalty shootout after the 90 minutes (cup ties): its score, and who goes through once it is over
+    const so = st.shootout;
+    if (so) {
+      const who = so.ended && so.home !== so.away ? ` · ${t('Kualifikohet')} ${so.home > so.away ? home : away}` : '';
+      asc.push({ kind: 'marker', key: 'pens', text: `${so.ended ? t('Penalltitë') : t('Penallti (në vazhdim)')} ${so.home}-${so.away}${who}`, strong: true });
+    }
     return asc.reverse();
-  }, [events, home, away, st.halftime, st.finished, st.liveStatus, st.minuteNow, st.homeScore, st.awayScore, t]);
+  }, [events, home, away, st.halftime, st.finished, st.liveStatus, st.minuteNow, st.homeScore, st.awayScore, st.shootout, t]);
 
   return (
     <div className="text-[13px]">

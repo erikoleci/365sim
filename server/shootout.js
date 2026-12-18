@@ -80,6 +80,9 @@ export const isShootoutMarket = (name) => {
 // 'WON' | 'LOST' | 'VOID' | null (null = left PENDING for the owner). Only once the shootout is over.
 export function shootoutLegOutcome(marketName, selectionName, snap, { totalsAuto = process.env.SHOOTOUT_TOTALS_AUTO === '1' } = {}) {
   if (!snap || !snap.ended) return null;
+  // A shootout always has a winner and at least three kicks a side (five unless decided earlier): an "over" seen with no kick
+  // or with a level score means the kicks were not read (l365-5403445 on 18.12.2026: ended 0-0 with no kick). Nothing is settled.
+  if ((snap.homeTaken || 0) + (snap.awayTaken || 0) < 6 || snap.homeScored === snap.awayScored) return null;
   const n = norm(marketName);
   const opt = norm(selectionName);
   const sc = snap.homeScored, aw = snap.awayScored;

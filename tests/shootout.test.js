@@ -93,3 +93,19 @@ describe('shootout markets in play', () => {
     expect(block('Skuadra qe kualifikohet', '1')).toBe('MATCH_FINISHED');
   });
 });
+
+describe('a shootout "over" with no kick read settles nothing (l365-5403445, 18.12.2026)', () => {
+  it('0-0 ended, no kicks: every shootout market stays open', async () => {
+    const { shootoutLegOutcome } = await import('../server/shootout.js');
+    const snap = { homeScored: 0, awayScored: 0, homeTaken: 0, awayTaken: 0, ended: true };
+    for (const [m, o] of [['Rezulat i Sakte me Penallti', '0:0'], ['Rezulat i Sakte me Penallti', '4:3'], ['Skuadra qe kualifikohet', '1'], ['Penallti Te Shenuara Total 7.5', '1']]) {
+      expect(shootoutLegOutcome(m, o, snap, { totalsAuto: true }), m + ' ' + o).toBeNull();
+    }
+  });
+  it('a real 4-3 still settles', async () => {
+    const { shootoutLegOutcome } = await import('../server/shootout.js');
+    const snap = { homeScored: 4, awayScored: 3, homeTaken: 5, awayTaken: 5, ended: true };
+    expect(shootoutLegOutcome('Rezulat i Sakte me Penallti', '4:3', snap)).toBe('WON');
+    expect(shootoutLegOutcome('Skuadra qe kualifikohet', '2', snap)).toBe('LOST');
+  });
+});

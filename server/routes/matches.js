@@ -16,6 +16,7 @@ import { getLatestLiveTick } from '../london365GameDetails.js';
 import { overlayLiveTick } from '../liveOverlay.js';
 import { liveSourceIdFor, eventSourceIdFor } from '../liveTwin.js';
 import { noteXbetDemand } from '../providers/1xbet/oddsFill.js';
+import { loadShootout } from '../shootoutStore.js';
 
 const router = express.Router();
 
@@ -405,7 +406,17 @@ async function buildLiveDetail(reqId) {
         return e;
       })
     : shownEvents;
-  return { statistics, events: sideEvents, last_updated: lastUpdated };
+  // Penalty shootout of a cup tie (after the 90 minutes): its score, so the page can show it. Only for a level score (a
+  // decided match never goes to penalties); one primary-key read, and only for finished / live matches.
+  let shootout = null;
+  const c = cacheRows && cacheRows[0];
+  if (c && (c.status === 'FINISHED' || c.status === 'LIVE') && c.live_home_score != null && c.live_home_score === c.live_away_score) {
+    const snap = await loadShootout(mid).catch(() => null);
+    // shown while it is being played (some kicks read), and once over only when it is a real result (a winner, six kicks or more)
+    const kicks = (snap && (snap.homeTaken + snap.awayTaken)) || 0;
+    if (snap && kicks > 0 && (!snap.ended || (kicks >= 6 && snap.homeScored !== snap.awayScored))) shootout = { home: snap.homeScored, away: snap.awayScored, ended: Boolean(snap.ended) };
+  }
+  return { statistics, events: sideEvents, last_updated: lastUpdated, shootout };
 }
 router.get('/:id/live-detail', wrap(async (req, res) => {
   const id = req.params.id;

@@ -72,7 +72,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({ match, leagueLabel, onClose, 
   // never looks frozen on whatever minute it happened to load at (e.g. "93'"
   // sitting still) between the 15s poll/socket refreshes.
   const [activeTab, setActiveTab] = useState<string>(readOnly && (match.status === MatchStatus.LIVE || match.status === MatchStatus.FINISHED) ? 'EVENTS' : 'All');
-  const [liveDetail, setLiveDetail] = useState<{ statistics: LiveStatistics | null; events: MatchEvent[] } | null>(null);
+  const [liveDetail, setLiveDetail] = useState<{ statistics: LiveStatistics | null; events: MatchEvent[]; shootout?: { home: number; away: number; ended: boolean } | null } | null>(null);
   const [liveDetailLoading, setLiveDetailLoading] = useState(false);
   const [banner, setBanner] = useState<BannerInfo | null>(null);
   const [attackSamples, setAttackSamples] = useState<AttackSample[]>([]);
@@ -394,6 +394,11 @@ const MatchDetail: React.FC<MatchDetailProps> = ({ match, leagueLabel, onClose, 
             const chips: Array<[string, string]> = [];
             if (match.score?.htHome != null && match.score?.htAway != null) chips.push(['HT', `${match.score.htHome} - ${match.score.htAway}`]);
             if (ch != null && ca != null && ch + ca > 0) chips.push([t('Korne'), `${ch} - ${ca}`]);
+            const so = liveDetail?.shootout;
+            if (so) {
+              chips.unshift([t('Penallti'), `${so.home} - ${so.away}`]);
+              if (so.ended && so.home !== so.away) chips.unshift([t('Kualifikohet'), so.home > so.away ? match.homeTeam : match.awayTeam]);
+            }
             return (
               <div className="mt-2 mx-auto max-w-[560px] rounded-xl border border-white/10 px-3 py-2 flex flex-wrap items-center justify-center gap-2" style={{ background: 'linear-gradient(135deg, #14572f, #0e3a21)' }}>
                 <span className="rounded-full bg-black/45 px-2.5 py-0.5 text-[11px] font-black tracking-wide text-brand-yellow">{t('Ndeshja mbaroi')}</span>
@@ -495,6 +500,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({ match, leagueLabel, onClose, 
                 minuteNow: Number(liveDetail?.statistics?.minute ?? String(match.currentMinute ?? '').match(/^\d+/)?.[0] ?? NaN),
                 homeScore: match.liveHomeScore,
                 awayScore: match.liveAwayScore,
+                shootout: liveDetail?.shootout ?? null,
               }}
             />
           )}

@@ -18,6 +18,9 @@
 //        capture, on the WALL clock (not the game clock): more than FIRST_HALF_WALL_LIMIT_MIN
 //        real minutes after the scheduled kickoff, a match with no HT seen is taken to be in the
 //        second half (a first half with +20 stoppage still ends ~70 real minutes after kickoff).
+// 3) The provider's NUMERIC status (owner's rule, 2026-11): 1 = first half, 2 = the break (at 45:00), 3 = second half. During
+//    the break the half-time score is already captured, so rule "ht_home -> 2" filed a late first-half stoppage corner under the
+//    SECOND half before it had started (Bayern, 18.12.2026). '1' / '2' -> first half, '3' -> second half.
 // Penalties stay NULL (unknown).
 import { FIRST_HALF_MAX_WALL_MIN, BREAK_GAP_MIN, BREAK_MIN_CLOCK } from './marketPeriods.js';
 export const FIRST_HALF_WALL_LIMIT_MIN = FIRST_HALF_MAX_WALL_MIN;
@@ -25,6 +28,8 @@ export const halfSql = (p) => `(SELECT CASE
   WHEN UPPER(COALESCE(live_status, '')) IN ('ET', 'EXTRA_TIME') THEN 3
   WHEN UPPER(COALESCE(live_status, '')) IN ('2H', 'SECOND_HALF', 'FT', 'ENDED', 'FINISHED') THEN 2
   WHEN UPPER(COALESCE(live_status, '')) IN ('1H', 'HT', 'FIRST_HALF', 'HALF_TIME', 'HALFTIME') THEN 1
+  WHEN COALESCE(live_status, '') IN ('1', '2') THEN 1
+  WHEN COALESCE(live_status, '') = '3' AND rt_home IS NULL THEN 2
   WHEN rt_home IS NOT NULL THEN 3
   WHEN ht_home IS NOT NULL THEN 2
   WHEN status = 'LIVE' AND start_time::text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN 1
