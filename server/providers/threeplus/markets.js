@@ -16,7 +16,7 @@
 //   full-match card totals (when they carry one: a "Kartona ... Lart / Poshtë" market, not a half, not booking points)
 //                                                          -> "Lart/Poshtë Kartona" / "Pritesi Kartona" / "Udhetuesi Kartona"
 //     (counted by the project's card rule, cardCount.js; not seen on 16.12 -- recognised by name, so only exact matches pass)
-import { providerSameTeam as sameTeam, linkByOneClub } from '../teamMatch.js';
+import { providerSameTeam as sameTeam, linkByOneClub, sameCountry } from '../teamMatch.js';
 import { sameTeam as strictSameTeam } from '../../fixtureDedupe.js';
 import { classifyMarket } from '../../marketRules.js';
 import { isUnsignedHomeLineHandicap } from '../../oddsUtils.js';
@@ -41,9 +41,11 @@ export function parseFixtureIndex(data) {
 }
 
 // Both clubs in the SAME order, kick-off within the tolerance, exactly one candidate (same rules as the other providers).
-export function findTpMatch(row, list, toleranceMin = 15) {
+export function findTpMatch(row, all, toleranceMin = 15) {
   const t = Date.parse(row.start_time);
   if (!Number.isFinite(t)) return null;
+  // the competition's country must agree when both sides know it (France = France)
+  const list = all.filter((m) => sameCountry(row, m.country));
   const c = list.filter((m) => Math.abs(m.startMs - t) <= toleranceMin * 60000 && sameTeam(row.home_team, m.home) && sameTeam(row.away_team, m.away));
   if (c.length) return c.length === 1 ? c[0] : null;
   // the other club spelled too differently: one club + kick-off (providers/teamMatch.js linkByOneClub)

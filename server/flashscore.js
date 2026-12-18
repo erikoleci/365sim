@@ -82,7 +82,7 @@ export async function runFlashscore({ now = Date.now(), fetchImpl = globalThis.f
   if (!fetchImpl || !enabled()) return { disabled: true };
   // Football matches that are live, or finished since `sinceMs` ago (the final scorers are captured once per process).
   const { rows } = await pool.query(
-    `SELECT id, home_team, away_team, start_time, status FROM matches_cache
+    `SELECT id, home_team, away_team, start_time, status, league FROM matches_cache
       WHERE status IN ('LIVE','FINISHED') AND start_time::timestamptz BETWEEN $1::timestamptz AND $2::timestamptz
       ORDER BY start_time`,
     [new Date(now - sinceMs).toISOString(), new Date(now + 5 * 60000).toISOString()]

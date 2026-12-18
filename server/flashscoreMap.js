@@ -1,7 +1,7 @@
 // Flashscore (self-hosted scraper service, see flashscore-service/) -> our data shapes. Pure functions, no network, no database.
 // Output conventions are the ones the other sources already use in match_events: GOAL rows carry the team NAME and the running
 // score ("2-1"); PENALTY / YELLOW_CARD / RED_CARD rows carry 'home' / 'away' and a running count per side.
-import { providerSameTeam, linkByOneClub } from './providers/teamMatch.js';
+import { providerSameTeam, linkByOneClub, sameCountry } from './providers/teamMatch.js';
 import { sameTeam } from './fixtureDedupe.js';
 import { looseSameClub } from './fixtureLink.js';
 import { stripDiacritics } from '../utils/teamLogoKey.js';
@@ -26,6 +26,7 @@ export function parseMatchList(json) {
         homeScore: m.home_score ?? null, awayScore: m.away_score ?? null,
         status: m.status || null, stage: m.stage || null, stageId: m.stage_id ?? null, round: m.round || null, note: m.note || null,
         competition: (g.competition && g.competition.name) || null,
+        country: (g.competition && ((g.competition.country && g.competition.country.name) || g.competition.category)) || null,
         homeLogo: (m.home && m.home.logo) || null, awayLogo: (m.away && m.away.logo) || null,
       });
     }
@@ -139,9 +140,11 @@ export function nationalAlias(name) {
 }
 const sameTeamN = (a, b) => sameTeam(a, b) || sameTeam(nationalAlias(a), nationalAlias(b));
 
-export function findFlashscoreMatch(list, row) {
+export function findFlashscoreMatch(all, row) {
   const t = Date.parse(row.start_time);
   if (!Number.isFinite(t)) return null;
+  // the competition's country must agree when both sides know it (row.league "l365_france__..." vs Flashscore's "FRANCE")
+  const list = all.filter((f) => sameCountry(row, f.country));
   const strict = list.filter((f) => Math.abs(f.start - t) <= 3 * 3600 * 1000 && sameTeamN(row.home_team, f.home) && sameTeamN(row.away_team, f.away));
   if (strict.length) return strict.length === 1 ? strict[0] : null;
   const loose = list.filter((f) => Math.abs(f.start - t) <= 10 * 60000 && looseSameClub(row.home_team, f.home) && looseSameClub(row.away_team, f.away));

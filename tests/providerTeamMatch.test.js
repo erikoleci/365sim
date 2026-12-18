@@ -66,3 +66,27 @@ describe('women / youth / reserve sides are never the first team', () => {
     expect(findTpMatch({ start_time: new Date(k).toISOString(), home_team: 'Italy', away_team: 'Belgium' }, [{ id: 'x', home: 'Turkey', away: 'Belgium', startMs: k }])).toBeNull();
   });
 });
+
+import { countryToken, rowCountryToken, sameCountry } from '../server/providers/teamMatch.js';
+describe('the competition country must agree', () => {
+  const k = Date.parse('2026-12-19T20:00:00Z');
+  it('reads the country of every provider the same way', () => {
+    expect(rowCountryToken({ league: 'l365_france__coupe_de_france' })).toBe('france');
+    expect(countryToken('France')).toBe('france');
+    expect(countryToken('FRANCE')).toBe('france');
+    expect(rowCountryToken({ league: 'l365_bosnia-and-herzegovina__premijer_liga' })).toBe(countryToken('Bosnia And Herzegovina'));
+    expect(countryToken('Europe')).toBeNull(); // international: no check
+    expect(sameCountry({ league: 'l365_uefa__champions_league' }, 'England')).toBe(true);
+  });
+  it('England Liverpool is never Uruguay Liverpool Montevideo', () => {
+    const row = { league: 'l365_england__fa_cup', start_time: new Date(k).toISOString(), home_team: 'Liverpool', away_team: 'Nacional' };
+    expect(findTpMatch(row, [{ id: 'a', home: 'Liverpool Montevideo', away: 'Nacional', startMs: k, country: 'Uruguay' }])).toBeNull();
+    expect(findTpMatch(row, [{ id: 'a', home: 'Liverpool', away: 'Nacional', startMs: k, country: 'England' }])?.id).toBe('a');
+  });
+  it('Milizac - PSG: France on both sides', () => {
+    const row = { league: 'l365_france__coupe_de_france', start_time: new Date(k).toISOString(), home_team: 'La St Pierre de Milizac', away_team: 'Paris Saint-Germain' };
+    expect(findTpMatch(row, [{ id: 'a', home: 'Milizac', away: 'PSG', startMs: k, country: 'France' }])?.id).toBe('a');
+    expect(findFlashscoreMatch([{ id: 'f', home: 'Milizac', away: 'PSG', start: k, country: 'FRANCE' }], row)?.id).toBe('f');
+    expect(findFlashscoreMatch([{ id: 'f', home: 'Milizac', away: 'PSG', start: k, country: 'SPAIN' }], row)).toBeNull();
+  });
+});

@@ -3,6 +3,7 @@
 // Never on its own: the callers also require the other club, the kick-off (±15 min) and a single candidate.
 // Qualifiers (U19, women, B, II) are NOT dropped, so a youth / women / reserve side never becomes the senior club.
 import { sameTeam } from '../fixtureDedupe.js';
+import { COUNTRY_NAME_TO_TOKEN, slugDash, leagueCountryToken } from '../london365/leagueKeys.js';
 
 const CLUB_WORDS = new Set(['ue', 'cd', 'cf', 'rc', 'sd', 'ud', 'ad', 'ce', 'ca', 'cp', 'sc', 'fc', 'ac', 'as', 'afc', 'fk', 'sk', 'nk', 'bk', 'if', 'sv', 'vfb', 'vfl', 'tsv', 'club', 'calcio', 'sad']);
 const strip = (name) => {
@@ -97,4 +98,30 @@ export function linkByOneClub(row, list, { strict = sameTeam, toleranceMin = 15,
   const h = byClub('home'), a = byClub('away');
   if (h && a) return h === a ? h : null;
   return h || a || null;
+}
+
+// ---------------- country of the competition ----------------
+// LondonPro365 keeps it in the league key ("l365_france__coupe_de_france"), 1-3plus as l.c ("France"), Flashscore as
+// competition.country.name ("FRANCE" / "France"). One token each; international competitions (Europe, World, Africa...)
+// and unknown ones give null = no check.
+const INTERNATIONAL = new Set(['uefa', 'fifa', 'europe', 'world', 'international', 'africa', 'asia', 'south-america', 'north-central-america', 'oceania', 'other', 'league']);
+const COUNTRY_ALIAS = { holland: 'netherlands', 'united-states': 'usa', 'usa': 'usa', 'south-korea': 'korea', 'korea-republic': 'korea', 'bosnia-and-herzegovina': 'bosnia-herzegovina', 'bosnia': 'bosnia-herzegovina', 'czechia': 'czech-republic', 'turkiye': 'turkey', 'ivory-coast': 'cote-d-ivoire', 'saudi-arabia': 'saudi', 'hong-kong': 'hong-kong-china' };
+export function countryToken(name) {
+  const raw = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  if (!raw) return null;
+  let t = COUNTRY_NAME_TO_TOKEN[raw] || slugDash(raw.replace(/\s*&\s*/g, ' and '));
+  t = COUNTRY_ALIAS[t] || t;
+  return t && !INTERNATIONAL.has(t) ? t : null;
+}
+// Our row's country, from its league key (or the league name when it is not a key).
+export function rowCountryToken(row) {
+  const league = String((row && row.league) || '');
+  const m = league.match(/^l365_([a-z0-9-]+)__/);
+  const t = m ? m[1] : leagueCountryToken(league);
+  return countryToken(String(t || '').replace(/-/g, ' '));
+}
+// true unless BOTH countries are known and differ ("England" Liverpool is never "Uruguay" Liverpool Montevideo).
+export function sameCountry(row, otherCountryName) {
+  const a = rowCountryToken(row), b = countryToken(otherCountryName);
+  return !a || !b || a === b;
 }
