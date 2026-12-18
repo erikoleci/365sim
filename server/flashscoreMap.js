@@ -1,6 +1,7 @@
 // Flashscore (self-hosted scraper service, see flashscore-service/) -> our data shapes. Pure functions, no network, no database.
 // Output conventions are the ones the other sources already use in match_events: GOAL rows carry the team NAME and the running
 // score ("2-1"); PENALTY / YELLOW_CARD / RED_CARD rows carry 'home' / 'away' and a running count per side.
+import { providerSameTeam, linkByOneClub } from './providers/teamMatch.js';
 import { sameTeam } from './fixtureDedupe.js';
 import { looseSameClub } from './fixtureLink.js';
 import { stripDiacritics } from '../utils/teamLogoKey.js';
@@ -144,7 +145,13 @@ export function findFlashscoreMatch(list, row) {
   const strict = list.filter((f) => Math.abs(f.start - t) <= 3 * 3600 * 1000 && sameTeamN(row.home_team, f.home) && sameTeamN(row.away_team, f.away));
   if (strict.length) return strict.length === 1 ? strict[0] : null;
   const loose = list.filter((f) => Math.abs(f.start - t) <= 10 * 60000 && looseSameClub(row.home_team, f.home) && looseSameClub(row.away_team, f.away));
-  return loose.length === 1 ? loose[0] : null;
+  if (loose.length) return loose.length === 1 ? loose[0] : null;
+  // Pass 3: one name holds the other ("Milizac" / "La St Pierre de Milizac"), kick-off within 10 minutes (providers/teamMatch.js).
+  const contained = list.filter((f) => Math.abs(f.start - t) <= 10 * 60000 && providerSameTeam(row.home_team, f.home) && providerSameTeam(row.away_team, f.away));
+  if (contained.length) return contained.length === 1 ? contained[0] : null;
+  // Pass 4: the other club spelled too differently: one club strictly + kick-off within 10 minutes + its only fixture within ±3 h.
+  // The incidents must still add up to Flashscore's score before anything is written (incidentRows), as for every pass.
+  return linkByOneClub(row, list, { strict: sameTeamN, toleranceMin: 10 });
 }
 
 // One line for the log when the incidents do not add up: what we counted vs the reported score and the incident types seen.

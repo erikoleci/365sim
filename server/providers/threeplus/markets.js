@@ -16,7 +16,8 @@
 //   full-match card totals (when they carry one: a "Kartona ... Lart / Poshtë" market, not a half, not booking points)
 //                                                          -> "Lart/Poshtë Kartona" / "Pritesi Kartona" / "Udhetuesi Kartona"
 //     (counted by the project's card rule, cardCount.js; not seen on 16.12 -- recognised by name, so only exact matches pass)
-import { providerSameTeam as sameTeam } from '../teamMatch.js';
+import { providerSameTeam as sameTeam, linkByOneClub } from '../teamMatch.js';
+import { sameTeam as strictSameTeam } from '../../fixtureDedupe.js';
 import { classifyMarket } from '../../marketRules.js';
 import { isUnsignedHomeLineHandicap } from '../../oddsUtils.js';
 
@@ -44,7 +45,9 @@ export function findTpMatch(row, list, toleranceMin = 15) {
   const t = Date.parse(row.start_time);
   if (!Number.isFinite(t)) return null;
   const c = list.filter((m) => Math.abs(m.startMs - t) <= toleranceMin * 60000 && sameTeam(row.home_team, m.home) && sameTeam(row.away_team, m.away));
-  return c.length === 1 ? c[0] : null;
+  if (c.length) return c.length === 1 ? c[0] : null;
+  // the other club spelled too differently: one club + kick-off (providers/teamMatch.js linkByOneClub)
+  return linkByOneClub(row, list, { strict: strictSameTeam, toleranceMin, pick: (m) => ({ start: m.startMs, home: m.home, away: m.away }) });
 }
 
 // ---------------- odds ----------------
