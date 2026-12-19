@@ -314,6 +314,49 @@ function actionSignature(attrs) {
 
 const seenUnknownFlags = new Set();
 
+// ---- Corner events the provider took back ----
+// Corner rows are written from every increase of the provider's live counter (C1/C2) and are never removed, so a counter that is
+// raised by mistake and later corrected downwards (Madryn - Colon 19.12: +1 from half-time to the end, final 9 corners, log 10) left
+// an extra corner in the log, and settlement takes the HIGHER of counter and log. When the counter stays BELOW the highest logged
+// corner of a side for CORNER_RETRACT_HOLD_SEC (default 90 s, so a one-message glitch changes nothing), the rows above the counter
+// are removed. CORNER_RETRACT=0 switches it off. Never to 0, never on a message without the corner fields.
+const RETRACT_ON = process.env.CORNER_RETRACT !== '0';
+const RETRACT_HOLD_MS = Math.max(15000, (Number(process.env.CORNER_RETRACT_HOLD_SEC) || 90) * 1000);
+const RETRACT_CHECK_MS = 30000;
+const retractSeen = new Map(); // matchId|team -> { count, since }
+const retractChecked = new Map(); // matchId -> last check (ms)
+export function retractDecision(top, counts, seen, matchId, now, holdMs = RETRACT_HOLD_MS) {
+  const out = [];
+  if (seen.size > 2000) seen.clear();
+  for (const team of ['home', 'away']) {
+    const key = matchId + '|' + team;
+    const logged = Number(top && top[team]) || 0;
+    const c = Number(counts && counts[team]);
+    if (!Number.isFinite(c) || c < 1 || !(logged > c)) { seen.delete(key); continue; }
+    const w = seen.get(key);
+    if (!w || w.count !== c) { seen.set(key, { count: c, since: now }); continue; }
+    if (now - w.since >= holdMs) { out.push({ team, keep: c, was: logged }); seen.delete(key); }
+  }
+  return out;
+}
+async function retractCorners(matchId, c1, c2, now) {
+  if (!RETRACT_ON) return;
+  if (now - (retractChecked.get(matchId) || 0) < RETRACT_CHECK_MS) return;
+  if (retractChecked.size > 2000) retractChecked.clear();
+  retractChecked.set(matchId, now);
+  try {
+    const { rows } = await pool.query(
+      "SELECT team, MAX(NULLIF(regexp_replace(detail, '[^0-9]', '', 'g'), '')::int) AS top FROM match_events WHERE match_id = $1 AND type = 'CORNER' GROUP BY team", [matchId]);
+    const top = {};
+    for (const r of rows || []) top[r.team] = Number(r.top) || 0;
+    for (const d of retractDecision(top, { home: c1, away: c2 }, retractSeen, matchId, now)) {
+      const del = await pool.query(
+        "DELETE FROM match_events WHERE match_id = $1 AND type = 'CORNER' AND team = $2 AND NULLIF(regexp_replace(detail, '[^0-9]', '', 'g'), '')::int > $3", [matchId, d.team, d.keep]);
+      console.log('[corner-retract] ' + matchId + ' ' + d.team + ' ' + d.was + ' -> ' + d.keep + ' (provider counter went down, ' + (del.rowCount || 0) + ' row(s) removed)');
+    }
+  } catch { /* housekeeping only: never affects the live feed */ }
+}
+
 export function applyGameDetails(raw) {
   const a = parseGameDetails(raw);
   const key = a ? `${a.EID}|${a.H}|${a.A}` : '_';
@@ -793,6 +836,7 @@ async function applyGameDetailsNow(raw) {
     if (c1 > cornerPrev.c1) await addCorners('home', cornerPrev.c1, c1);
     if (c2 > cornerPrev.c2) await addCorners('away', cornerPrev.c2, c2);
   }
+  if (baselineKnown && attrs.C1 !== undefined && attrs.C1 !== '' && attrs.C2 !== undefined && attrs.C2 !== '') await retractCorners(matchId, c1, c2, now);
 
   // Penalty kicks as discrete events (VC x1236, "Goditje dënimi"). Logged on the message where the
   // code first appears (and again only after it went away and PENALTY_REPEAT_GUARD_MS passed), with
