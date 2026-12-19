@@ -17,7 +17,8 @@ describe('minuteCorrections', () => {
     expect(minuteCorrections(have, rows)).toEqual([{ id: 5, minute: 94 }]);
   });
   it('ignores goals, unknown events and absurd gaps', () => {
-    expect(minuteCorrections([{ id: 7, type: 'CORNER', team: 'home', detail: '5', minute: 60 }], rows)).toEqual([]);
+    expect(minuteCorrections([{ id: 7, type: 'CORNER', team: 'home', detail: '5', minute: 20 }], rows)).toEqual([]); // 71 minutes apart
+    expect(minuteCorrections([{ id: 8, type: 'CORNER', team: 'home', detail: '5', minute: 60 }], rows)).toEqual([{ id: 8, minute: 94 }]); // 34 minutes apart: same Nth corner, the provider's minute wins
     expect(minuteCorrections([], rows)).toEqual([]);
   });
 });

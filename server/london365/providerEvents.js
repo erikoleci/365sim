@@ -167,7 +167,10 @@ const SEEN_CAP = 3000;
 // Corners / cards the socket path logged with OUR clock minute (rounded, and behind the real clock in stoppage time: "90+1'" for a
 // corner the provider dates 94:10). The provider's list holds the real minute, so the stored one is replaced when they differ.
 // Only the minute changes (never created_at / half / minute_exact); a gap above MAX_MINUTE_FIX is not trusted as the same event.
-const MAX_MINUTE_FIX = 10;
+// 19.12 Osasuna - Villarreal: the socket logged Osasuna's 3rd corner at 49' while the provider's list dates it after 69' (a 30 minute gap):
+// the same "Nth corner of that team" key identifies the event, so a larger gap is still the same event (default 40, CORNER_MINUTE_FIX_MAX).
+// The ORDER of events (created_at) is left alone on purpose: "Korneri i N-te" markets are settled from it.
+const MAX_MINUTE_FIX = Math.max(1, Number(process.env.CORNER_MINUTE_FIX_MAX) || 40);
 export function minuteCorrections(have, rows) {
   const stored = new Map((have || []).filter((h) => h.type !== 'GOAL' && h.id != null).map((h) => [h.type + ':' + h.team + ':' + h.detail, h]));
   const out = [];
