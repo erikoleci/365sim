@@ -184,6 +184,30 @@ export function minuteCorrections(have, rows) {
   return out;
 }
 
+// ORDER of the stored events. created_at orders the timeline and settles "Korneri i N-te" / card order markets, so it must follow the
+// order the events really happened in. The provider's list is the truth: when EVERY listed event of a type is stored (same count, same
+// team + running-count keys), the stored created_at values are handed out again in the provider's order (the set of timestamps is the
+// same, only which event owns which changes). Any mismatch in count or keys = the list is incomplete: nothing is touched.
+export function orderCorrections(have, rows, types = ['CORNER', 'YELLOW_CARD']) {
+  const out = [];
+  for (const type of types) {
+    const listed = rows.filter((r) => r.type === type);
+    const stored = (have || []).filter((h) => h.type === type && h.id != null && h.created_at != null);
+    if (!listed.length || listed.length !== stored.length) continue;
+    const byKey = new Map(stored.map((h) => [h.team + ':' + h.detail, h]));
+    if (byKey.size !== stored.length) continue;
+    const ordered = [];
+    let complete = true;
+    for (const r of listed) { const h = byKey.get(r.team + ':' + r.detail); if (!h) { complete = false; break; } ordered.push({ h, seconds: r.seconds }); }
+    if (!complete) continue;
+    // equal seconds (the list has whole minutes): keep the order already stored, so nothing flips between two cycles
+    ordered.sort((a, b) => a.seconds - b.seconds || Number(a.h.created_at) - Number(b.h.created_at) || Number(a.h.id) - Number(b.h.id));
+    const stamps = stored.map((h) => Number(h.created_at)).sort((a, b) => a - b);
+    ordered.forEach((o, i) => { if (Number(o.h.created_at) !== stamps[i]) out.push({ id: o.h.id, created_at: stamps[i] }); });
+  }
+  return out;
+}
+
 // Logs the events that are not in the table yet. Same dedupe key as the game-details path (match, type, team, count), so an
 // event both paths know is stored once. Cheap: nothing happens while the list is unchanged.
 export async function ingestProviderEvents(matchId, resultList, currentClock, { db = pool, now = Date.now(), score = null } = {}) {
@@ -207,11 +231,12 @@ export async function ingestProviderEvents(matchId, resultList, currentClock, { 
   const hasGoals = parseResultList(text).some((e) => e.type === 1);
   if (rows.length || hasGoals) {
     // One query for what is already stored (not one per event): this runs for every live game, every cycle that the list changed.
-    const { rows: have } = await db.query("SELECT type, team, detail, minute, id FROM match_events WHERE match_id = $1 AND type IN ('CORNER','YELLOW_CARD','GOAL')", [matchId]);
+    const { rows: have } = await db.query("SELECT type, team, detail, minute, id, created_at FROM match_events WHERE match_id = $1 AND type IN ('CORNER','YELLOW_CARD','GOAL')", [matchId]);
     const known = new Set((have || []).filter((h) => h.type !== 'GOAL').map((h) => h.type + ':' + h.team + ':' + h.detail));
     if (hasGoals) added += await reconcileGoals(matchId, text, score, (have || []).filter((h) => h.type === 'GOAL'), { db, now, nowSec });
     if (hasGoals && /(^|;)40,/.test(text)) await fillScorerNames(matchId, text, { db }).catch(() => 0);
     for (const c of minuteCorrections(have, rows)) await db.query('UPDATE match_events SET minute = $2 WHERE id = $1', [c.id, c.minute]).catch(() => null);
+    for (const c of orderCorrections(have, rows)) await db.query('UPDATE match_events SET created_at = $2 WHERE id = $1', [c.id, c.created_at]).catch(() => null);
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       if (known.has(r.type + ':' + r.team + ':' + r.detail)) continue;
