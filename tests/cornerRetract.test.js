@@ -35,3 +35,16 @@ describe('corner events the provider took back', () => {
     expect(retractDecision({ home: 4, away: 5 }, { home: 4, away: 4 }, seen, 'b', T0 + 91000, 90000)).toEqual([{ team: 'away', keep: 4, was: 5 }]);
   });
 });
+
+describe('card events the provider took back', () => {
+  it('a red raised and taken back to 0 is removed after the hold, but not before', () => {
+    const seen = new Map();
+    expect(retractDecision({ away: 1 }, { away: 0 }, seen, 'm#RED_CARD', T0, 90000, true)).toEqual([]);
+    expect(retractDecision({ away: 1 }, { away: 0 }, seen, 'm#RED_CARD', T0 + 60000, 90000, true)).toEqual([]);
+    expect(retractDecision({ away: 1 }, { away: 0 }, seen, 'm#RED_CARD', T0 + 91000, 90000, true)).toEqual([{ team: 'away', keep: 0, was: 1 }]);
+  });
+  it('a card that stays in the counter is never touched', () => {
+    const seen = new Map();
+    expect(retractDecision({ away: 1 }, { away: 1 }, seen, 'm#RED_CARD', T0 + 999999, 90000, true)).toEqual([]);
+  });
+});

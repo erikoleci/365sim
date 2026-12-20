@@ -325,14 +325,14 @@ const RETRACT_HOLD_MS = Math.max(15000, (Number(process.env.CORNER_RETRACT_HOLD_
 const RETRACT_CHECK_MS = 30000;
 const retractSeen = new Map(); // matchId|team -> { count, since }
 const retractChecked = new Map(); // matchId -> last check (ms)
-export function retractDecision(top, counts, seen, matchId, now, holdMs = RETRACT_HOLD_MS) {
+export function retractDecision(top, counts, seen, matchId, now, holdMs = RETRACT_HOLD_MS, allowZero = false) {
   const out = [];
   if (seen.size > 2000) seen.clear();
   for (const team of ['home', 'away']) {
     const key = matchId + '|' + team;
     const logged = Number(top && top[team]) || 0;
     const c = Number(counts && counts[team]);
-    if (!Number.isFinite(c) || c < 1 || !(logged > c)) { seen.delete(key); continue; }
+    if (!Number.isFinite(c) || c < (allowZero ? 0 : 1) || !(logged > c)) { seen.delete(key); continue; }
     const w = seen.get(key);
     if (!w || w.count !== c) { seen.set(key, { count: c, since: now }); continue; }
     if (now - w.since >= holdMs) { out.push({ team, keep: c, was: logged }); seen.delete(key); }
@@ -353,6 +353,36 @@ async function retractCorners(matchId, c1, c2, now) {
       const del = await pool.query(
         "DELETE FROM match_events WHERE match_id = $1 AND type = 'CORNER' AND team = $2 AND NULLIF(regexp_replace(detail, '[^0-9]', '', 'g'), '')::int > $3", [matchId, d.team, d.keep]);
       console.log('[corner-retract] ' + matchId + ' ' + d.team + ' ' + d.was + ' -> ' + d.keep + ' (provider counter went down, ' + (del.rowCount || 0) + ' row(s) removed)');
+    }
+  } catch { /* housekeeping only: never affects the live feed */ }
+}
+
+// Same for cards: YC/RC rows are written when the provider's counter rises. A red that the provider raised and took back (Sunderland - Crystal Palace
+// 20.12: RC2 0 -> 1 at 40', then 0 again; a manager's card) stayed in the log and the 3-source vote then held the legs open for good. Here a counter
+// that stays below the highest logged card of that type and side for the same hold time removes the rows above it (a card counter MAY go back to 0).
+// Only for fields present in the message; CORNER_RETRACT=0 switches it off too. No player names are used.
+async function retractCards(matchId, counts, now) {
+  if (!RETRACT_ON) return;
+  const ck = matchId + '#cards';
+  if (now - (retractChecked.get(ck) || 0) < RETRACT_CHECK_MS) return;
+  if (retractChecked.size > 2000) retractChecked.clear();
+  retractChecked.set(ck, now);
+  try {
+    // only while the match is live: after the whistle the provider may reset or drop its counters, which must never erase the log
+    const live = await pool.query("SELECT 1 FROM matches_cache WHERE id = $1 AND status = 'LIVE'", [matchId]);
+    if (!live.rows || !live.rows.length) return;
+    for (const type of ['YELLOW_CARD', 'RED_CARD']) {
+      const c = counts[type];
+      if (!c) continue;
+      const { rows } = await pool.query(
+        "SELECT team, MAX(NULLIF(regexp_replace(detail, '[^0-9]', '', 'g'), '')::int) AS top FROM match_events WHERE match_id = $1 AND type = $2 GROUP BY team", [matchId, type]);
+      const top = {};
+      for (const r of rows || []) top[r.team] = Number(r.top) || 0;
+      for (const d of retractDecision(top, c, retractSeen, matchId + '#' + type, now, RETRACT_HOLD_MS, true)) {
+        const del = await pool.query(
+          "DELETE FROM match_events WHERE match_id = $1 AND type = $2 AND team = $3 AND NULLIF(regexp_replace(detail, '[^0-9]', '', 'g'), '')::int > $4", [matchId, type, d.team, d.keep]);
+        console.log('[card-retract] ' + matchId + ' ' + type + ' ' + d.team + ' ' + d.was + ' -> ' + d.keep + ' (provider counter went down, ' + (del.rowCount || 0) + ' row(s) removed)');
+      }
     }
   } catch { /* housekeeping only: never affects the live feed */ }
 }
@@ -837,6 +867,13 @@ async function applyGameDetailsNow(raw) {
     if (c2 > cornerPrev.c2) await addCorners('away', cornerPrev.c2, c2);
   }
   if (baselineKnown && attrs.C1 !== undefined && attrs.C1 !== '' && attrs.C2 !== undefined && attrs.C2 !== '') await retractCorners(matchId, c1, c2, now);
+  if (baselineKnown) {
+    const has = (k) => attrs[k] !== undefined && attrs[k] !== '';
+    const counts = {};
+    if (has('YC1') && has('YC2')) counts.YELLOW_CARD = { home: yc1, away: yc2 };
+    if (has('RC1') && has('RC2')) counts.RED_CARD = { home: rc1, away: rc2 };
+    if (counts.YELLOW_CARD || counts.RED_CARD) await retractCards(matchId, counts, now);
+  }
 
   // Penalty kicks as discrete events (VC x1236, "Goditje dënimi"). Logged on the message where the
   // code first appears (and again only after it went away and PENALTY_REPEAT_GUARD_MS passed), with
