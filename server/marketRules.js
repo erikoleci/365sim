@@ -590,7 +590,7 @@ export const isLiveCardTotals = (name) => {
   return !period && CARD_TOTALS_RE.test(base);
 };
 
-// Booking totals ("Total bookings"): a card count (line under 10: yellow 1, red 1) or booking points (line 10
+// Booking totals ("Total bookings"): a card count (line under 10: yellow 1, any red 2, owner 20.12) or booking points (line 10
 // and over: yellow 10, red 25), the same units extraMarkets.js settles with. Full time only.
 const BOOKING_TOTALS_RE = /^total bookings$/;
 export const isLiveBookingTotals = (name) => {
@@ -614,7 +614,7 @@ function bookingTotalsReason(sel, row) {
   const ou = parseOverUnder(sel.id) || parseOverUnder(sel.name);
   if (!ou) return NOT_VERIFIABLE;
   const points = ou.point >= 10;
-  const value = points ? 10 * (yellowHome + yellowAway) + 25 * (redHome + redAway) : yellowHome + yellowAway + redHome + redAway;
+  const value = points ? 10 * (yellowHome + yellowAway) + 25 * (redHome + redAway) : yellowHome + yellowAway + 2 * (redHome + redAway);
   return value > ou.point ? DECIDED : null;
 }
 

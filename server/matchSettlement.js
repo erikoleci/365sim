@@ -867,6 +867,16 @@ function statsOutcomeAt(leg, marketName, stats, { home, away }, bumpHome, bumpAw
   const isCards = /karton|\bcards?\b|booking/.test(marketName);
   if (!isCorners && !isCards) return undefined; // not a stats market
   if (!stats) return null;
+  // "Total bookings" (full time): a card count for a line under 10 (yellow 1, any red 2, cardCount.js) or booking points for a line of 10
+  // and over (yellow 10, red 25), the same units the live rule in marketRules.js closes with. Needs the yellow / red split: withheld = PENDING.
+  if (/^\s*total bookings\s*$/.test(marketName)) {
+    const yh = numOrNaN(stats.yellowHome); const ya = numOrNaN(stats.yellowAway); const rh = numOrNaN(stats.redHome); const ra = numOrNaN(stats.redAway);
+    if (![yh, ya, rh, ra].every((v) => Number.isFinite(v) && v >= 0)) return null;
+    const bou = parseOverUnder(leg.selection_id) || parseOverUnder(leg.selection_name);
+    if (!bou) return null;
+    const value = bou.point >= 10 ? 10 * (yh + ya) + 25 * (rh + ra) : yh + ya + 2 * (rh + ra);
+    return overUnderOutcome(bou.side, bou.point, value);
+  }
   if (STATS_UNDECIDABLE.test(marketName.replace(/p1\s*\+\s*p2/g, ''))) return null;
   // red-only / yellow-only card markets use their own counters; plain card markets yellow+red.
   const kind = isCorners ? 'corners' : /\bkuq\b|\bred\b/.test(marketName) ? 'red' : /\bverdh|\byellow\b/.test(marketName) ? 'yellow' : 'cards';
