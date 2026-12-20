@@ -2,6 +2,7 @@ import { getProviderCorners } from './providerCounters.js';
 import { isScorerMarketName, scorerMarketSpec, decideScorerLeg } from './playerScorer.js';
 import { sameTeam } from './fixtureDedupe.js';
 import { secondYellowReds } from './cardCount.js';
+import { voteCounters } from './statVote.js';
 import pool from './db.js';
 import { isShootoutMarket, shootoutLegOutcome } from './shootout.js';
 import { loadShootout } from './shootoutStore.js';
@@ -158,6 +159,8 @@ async function loadEventCounters(client, matchId) {
   const hasHalf = rows.some((r) => r.half != null);
   const sy = await loadSecondYellows(client, matchId);
   const final = pack(false);
+  final.hasCorners = rows.some((r) => r.type === 'CORNER');
+  final.hasCards = rows.some((r) => r.type === 'YELLOW_CARD' || r.type === 'RED_CARD');
   if (sy) { final.redSecondHome = sy.home; final.redSecondAway = sy.away; final.redPossibleHome = sy.possibleHome; final.redPossibleAway = sy.possibleAway; }
   return { final, ht: hasHalf ? pack(true) : undefined };
 }
@@ -200,24 +203,108 @@ export function mergeStoredWithEvents(stored, evFinal) {
 // and "over 3.5 cards" lost although the match had 4. A log with more events is never wrong, so every counter takes the highest value
 // found on any record of the fixture (same rule as the stored counters vs the event log, see mergeStoredWithEvents).
 async function loadMatchStatsWithTwins(client, matchId) {
-  const own = await loadMatchStatsBase(client, matchId);
   let twinIds = [];
   try {
     const { rows } = await client.query('SELECT id, home_team, away_team, start_time FROM matches_cache WHERE id = $1', [matchId]);
     if (rows && rows[0]) twinIds = (await fixtureRecordIds((sql, params) => client.query(sql, params), rows[0])).filter((id) => id !== matchId);
   } catch { twinIds = []; }
-  let merged = own;
+  const own = await loadStatSources(client, matchId);
+  const sources = [{ id: matchId, ...own }];
   for (const id of twinIds) {
-    const other = await loadMatchStatsBase(client, id).catch(() => undefined);
+    const other = await loadStatSources(client, id).catch(() => undefined);
+    if (other) sources.push({ id, ...other });
+  }
+  let merged = mergeSources(own);
+  for (const o of sources.slice(1)) {
+    const other = mergeSources(o);
     if (other) merged = merged ? mergeStoredWithEvents(merged, other) : other;
   }
-  return merged;
+  if (!merged) return merged;
+  return applyStatVote(client, matchId, sources, merged);
 }
-async function loadMatchStatsBase(client, matchId) {
+// What the same counters look like from each source (stored live counter, event log), kept apart for the vote.
+async function loadStatSources(client, matchId) {
   const stored = await loadStoredMatchStats(client, matchId);
   const ev = await loadEventCounters(client, matchId).catch(() => undefined);
-  if (!ev) return stored;
-  return mergeStoredWithEvents(stored, ev.final);
+  return { stored, evFinal: ev ? ev.final : undefined };
+}
+function mergeSources({ stored, evFinal }) {
+  if (!evFinal) return stored;
+  return mergeStoredWithEvents(stored, evFinal);
+}
+async function loadFlashscoreStats(client, ids) {
+  try {
+    const { rows } = await client.query(
+      'SELECT corners_home, corners_away, yellow_home, yellow_away, red_home, red_away FROM fs_match_stats WHERE match_id = ANY($1::text[]) LIMIT 1', [ids]);
+    const r = rows && rows[0];
+    if (!r) return undefined;
+    const n = (v) => (v == null ? NaN : Number(v));
+    return { cornersHome: n(r.corners_home), cornersAway: n(r.corners_away), yellowHome: n(r.yellow_home), yellowAway: n(r.yellow_away), redHome: n(r.red_home), redAway: n(r.red_away) };
+  } catch { return undefined; }
+}
+const warnedVotes = new Set();
+function warnVote(matchId, what, r) {
+  const k = matchId + '|' + what + '|' + JSON.stringify((r.groups || []).map((g) => g.value));
+  if (warnedVotes.has(k)) return;
+  if (warnedVotes.size > 500) warnedVotes.clear();
+  warnedVotes.add(k);
+  console.warn('[stat-vote] ' + matchId + ' ' + what + ' sources disagree, legs stay open: ' + (r.groups || []).map((g) => g.value.join('-') + ' <- ' + g.srcs.join(',')).join(' | '));
+}
+// The value that two sources agree on settles (counter / log of each record of the fixture + Flashscore); no majority = the totals are
+// withheld (null) so the corner / card legs of the match stay PENDING for the owner. One source alone changes nothing.
+async function applyStatVote(client, matchId, sources, merged) {
+  const fs = await loadFlashscoreStats(client, sources.map((x) => x.id));
+  const fin = (v) => Number.isFinite(Number(v)) && v != null && v !== '';
+  const corners = []; const cards = [];
+  // One "counter" opinion and one "log" opinion for the whole fixture: the records of a fixture each log only part of it (Inter - Torino 13.12:
+  // 3 + 3 cards logged between two records, 4 real), so the logs of the records are put together (highest per side), likewise the counters.
+  const top = (xs) => (xs.length ? [Math.max(...xs.map((x) => x[0])), Math.max(...xs.map((x) => x[1]))] : null);
+  const pairs = { cornerCounter: [], cornerLog: [], cardCounter: [], cardLog: [] };
+  for (const o of sources) {
+    const st = o.stored; const ev = o.evFinal;
+    if (st && fin(st.cornersHome) && fin(st.cornersAway)) pairs.cornerCounter.push([Number(st.cornersHome), Number(st.cornersAway)]);
+    if (ev && ev.hasCorners) pairs.cornerLog.push([Number(ev.cornersHome), Number(ev.cornersAway)]);
+    if (st && fin(st.cardsHome) && fin(st.cardsAway)) pairs.cardCounter.push([Number(st.cardsHome), Number(st.cardsAway)]);
+    if (ev && ev.hasCards) pairs.cardLog.push([Number(ev.cardsHome), Number(ev.cardsAway)]);
+  }
+  // A log that has FEWER events than the counter is simply incomplete (a missed event): the counter stands, nothing to vote on. Only a log
+  // ABOVE the counter is in doubt (stale counter after a restart, or a phantom event the provider took back later).
+  const below = (log, counter) => log && counter && log[0] <= counter[0] && log[1] <= counter[1];
+  const cc = top(pairs.cornerCounter); const cl = top(pairs.cornerLog); const kc = top(pairs.cardCounter); const kl = top(pairs.cardLog);
+  for (const [list, name, v] of [[corners, 'counter', cc], [corners, 'log', below(cl, cc) ? null : cl], [cards, 'counter', kc], [cards, 'log', below(kl, kc) ? null : kl]]) {
+    if (v) list.push({ src: name, vals: [v] });
+  }
+  if (fs) {
+    if (Number.isFinite(fs.cornersHome) && Number.isFinite(fs.cornersAway)) corners.push({ src: 'flashscore', vals: [[fs.cornersHome, fs.cornersAway]] });
+    if ([fs.yellowHome, fs.yellowAway, fs.redHome, fs.redAway].every(Number.isFinite)) {
+      // Flashscore counts a second yellow as a yellow AND a red; our rows keep it as the red only, so the second yellows are taken off
+      // (the sure ones, and the "possible" ones as the other reading).
+      const ev0 = (sources.find((x) => x.evFinal) || {}).evFinal || {};
+      const sure = [Number(ev0.redSecondHome) || 0, Number(ev0.redSecondAway) || 0];
+      const poss = [Number(ev0.redPossibleHome) || 0, Number(ev0.redPossibleAway) || 0];
+      const tot = [fs.yellowHome + fs.redHome, fs.yellowAway + fs.redAway];
+      const a = [tot[0] - sure[0], tot[1] - sure[1]]; const b = [tot[0] - poss[0], tot[1] - poss[1]];
+      cards.push({ src: 'flashscore', vals: a[0] === b[0] && a[1] === b[1] ? [a] : [a, b] });
+    }
+  }
+  const out = { ...merged };
+  const rc = voteCounters(corners);
+  if (rc.status === 'agreed') { out.cornersHome = rc.value[0]; out.cornersAway = rc.value[1]; }
+  else if (rc.status === 'disputed') { out.cornersHome = null; out.cornersAway = null; warnVote(matchId, 'corners', rc); }
+  const rk = voteCounters(cards);
+  // Card markets read the yellow / red split (cardsCounted, yellow-only, red-only markets), not the plain total: whenever the cards are
+  // withheld, the whole split goes with them. An agreed total that does not match our own split cannot say WHICH row is wrong: withheld too.
+  const holdCards = () => { for (const k of ['cardsHome', 'cardsAway', 'yellowHome', 'yellowAway', 'redHome', 'redAway']) out[k] = null; };
+  if (rk.status === 'agreed') {
+    const mine = [numOrNaN(out.yellowHome) + numOrNaN(out.redHome), numOrNaN(out.yellowAway) + numOrNaN(out.redAway)];
+    const splitKnown = mine.every(Number.isFinite);
+    if (splitKnown && (mine[0] !== rk.value[0] || mine[1] !== rk.value[1])) { holdCards(); warnVote(matchId, 'cards', { groups: [{ value: rk.value, srcs: ['agreed'] }, { value: mine, srcs: ['yellow+red rows'] }] }); }
+    else { out.cardsHome = rk.value[0]; out.cardsAway = rk.value[1]; }
+  } else if (rk.status === 'disputed') { holdCards(); warnVote(matchId, 'cards', rk); }
+  return out;
+}
+async function loadMatchStatsBase(client, matchId) {
+  return mergeSources(await loadStatSources(client, matchId));
 }
 
 // Half-time counters: the snapshot taken at the break when there is one, otherwise the first-half events.

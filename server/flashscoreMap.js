@@ -204,3 +204,27 @@ export function flashscoreClock(f, now, seenSecondHalfAt = null) {
   if (id === 7 || id === 11 || stage === 'penalties' || stage === 'after penalties') return { status: 'PEN', minute: null, closeOnly: true };
   return null;
 }
+
+// /matches/statistics -> final totals of the whole match { cornersHome, cornersAway, yellowHome, yellowAway, redHome, redAway } (a number, or null
+// when that row is not published), or null when none of the three rows is there. Flashscore counts a second yellow in BOTH "Yellow cards" and
+// "Red cards" (Madryn - Colon 19.12: away 4 yellow + 1 red for 3 yellows and one dismissal).
+export function finalStats(stats) {
+  const periods = (stats && stats.periods) || [];
+  const whole = periods.find((p) => /^match$|^full/i.test(String(p.period || ''))) || periods[0];
+  const num = (v, s) => {
+    if (Number.isFinite(v)) return v;
+    const m = String(s == null ? '' : s).trim().match(/^\d+$/);
+    return m ? Number(m[0]) : null;
+  };
+  const out = { cornersHome: null, cornersAway: null, yellowHome: null, yellowAway: null, redHome: null, redAway: null };
+  const rows = { 'corner kicks': ['cornersHome', 'cornersAway'], 'yellow cards': ['yellowHome', 'yellowAway'], 'red cards': ['redHome', 'redAway'] };
+  let found = false;
+  for (const g of (whole && whole.groups) || []) for (const s of g.statistics || []) {
+    const k = rows[String(s.name || '').trim().toLowerCase()];
+    if (!k) continue;
+    const h = num(s.home_value, s.home); const a = num(s.away_value, s.away);
+    if (h == null || a == null) continue;
+    out[k[0]] = h; out[k[1]] = a; found = true;
+  }
+  return found ? out : null;
+}

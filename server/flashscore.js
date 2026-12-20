@@ -4,7 +4,7 @@
 // Optional: FLASHSCORE_URL (external service)   FLASHSCORE_INTERVAL_MS (default 90000, min 30000)   FLASHSCORE_BACKFILL_HOURS (default 30)
 import { pool } from './db.js';
 import { serviceBase, enabled } from './flashscoreProc.js';
-import { parseMatchList, incidentRows, incidentDiag, findFlashscoreMatch } from './flashscoreMap.js';
+import { parseMatchList, incidentRows, incidentDiag, findFlashscoreMatch, finalStats } from './flashscoreMap.js';
 
 const timeout = () => Math.max(5000, Number(process.env.FLASHSCORE_TIMEOUT_MS) || 20000);
 async function get(path, fetchImpl, base) {
@@ -75,6 +75,25 @@ async function logCards(row, fsCards) {
 }
 
 const doneFinished = new Set();
+// Final corner / card totals (a third opinion for settlement, see statVote.js): fetched once the match is FINISHED, retried a few cycles when
+// Flashscore has not published them yet, then given up. A failure here never touches the names / incidents above.
+const statsDone = new Set();
+const statsTries = new Map();
+const MAX_STATS_TRIES = 12;
+const needsStats = (r) => r.status === 'FINISHED' && !statsDone.has(r.id) && (statsTries.get(r.id) || 0) < MAX_STATS_TRIES;
+async function saveFinalStats(row, f, fetchImpl, base, now) {
+  statsTries.set(row.id, (statsTries.get(row.id) || 0) + 1);
+  const st = finalStats(await get(`/matches/statistics?match=${encodeURIComponent(f.id)}`, fetchImpl, base));
+  if (!st) return false;
+  await pool.query(
+    `INSERT INTO fs_match_stats (match_id, corners_home, corners_away, yellow_home, yellow_away, red_home, red_away, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+     ON CONFLICT (match_id) DO UPDATE SET corners_home = excluded.corners_home, corners_away = excluded.corners_away,
+       yellow_home = excluded.yellow_home, yellow_away = excluded.yellow_away, red_home = excluded.red_home, red_away = excluded.red_away, updated_at = excluded.updated_at`,
+    [row.id, st.cornersHome, st.cornersAway, st.yellowHome, st.yellowAway, st.redHome, st.redAway, now]);
+  statsDone.add(row.id);
+  return true;
+}
 const lastDiag = new Map();
 let backfilled = false;
 
@@ -87,7 +106,7 @@ export async function runFlashscore({ now = Date.now(), fetchImpl = globalThis.f
       ORDER BY start_time`,
     [new Date(now - sinceMs).toISOString(), new Date(now + 5 * 60000).toISOString()]
   );
-  const todo = rows.filter((r) => !doneFinished.has(r.id));
+  const todo = rows.filter((r) => !doneFinished.has(r.id) || needsStats(r));
   if (!todo.length) return { candidates: 0 };
   const base = serviceBase({ now });
   if (!base) return { disabled: true };
@@ -104,6 +123,8 @@ export async function runFlashscore({ now = Date.now(), fetchImpl = globalThis.f
     const f = findFlashscoreMatch(list, row);
     if (!f) { if (unmatched.length < 8) unmatched.push(row.home_team + ' v ' + row.away_team); continue; }
     out.matched++;
+    if (needsStats(row)) { try { if (await saveFinalStats(row, f, fetchImpl, base, now)) out.stats = (out.stats || 0) + 1; } catch (err) { console.error('[flashscore] stats of ' + row.id + ' failed:', err.message); } }
+    if (doneFinished.has(row.id)) continue;
     try {
       const summary = await get(`/matches/summary?match=${encodeURIComponent(f.id)}`, fetchImpl, base);
       const ev = incidentRows(summary, f, row.home_team, row.away_team);
@@ -134,7 +155,7 @@ export function startFlashscoreLoop() {
     const sinceMs = backfilled ? 6 * 3600 * 1000 : backfillMs;
     runFlashscore({ sinceMs }).then((r) => {
       if (r && !r.disabled) backfilled = true;
-      if (r && (r.named || (r.unmatched && r.unmatched.length))) console.log('[flashscore] ' + JSON.stringify(r));
+      if (r && (r.named || r.stats || (r.unmatched && r.unmatched.length))) console.log('[flashscore] ' + JSON.stringify(r));
     }).catch((err) => { if (Date.now() - lastErrAt > 15 * 60000) { lastErrAt = Date.now(); console.error('[flashscore] cycle failed:', err.message); } })
       .finally(() => { busy = false; });
   };
@@ -144,4 +165,4 @@ export function startFlashscoreLoop() {
   console.log('[flashscore] goals on, every ' + every + 'ms');
 }
 
-export const __resetForTests = () => { doneFinished.clear(); lastDiag.clear(); backfilled = false; };
+export const __resetForTests = () => { doneFinished.clear(); statsDone.clear(); statsTries.clear(); lastDiag.clear(); backfilled = false; };
