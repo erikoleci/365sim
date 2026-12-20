@@ -858,15 +858,9 @@ function parseHandicap(leg) {
 // or undefined when we have no counters for the match -- then the leg stays PENDING.
 // cards = yellow + red per team (how the feed counts them); booking-points, "red card"
 // and first-half corner/card markets are NOT decided here (no data), they stay PENDING.
-// Card counts depend on which reds were second yellows (cardCount.js). Where the logs cannot tell (no player names), the leg is judged with
-// those reds counted 1 and counted 2: the same result both ways settles, a different result stays PENDING for the admin (never guessed).
+// Card counts: yellow = 1, any red = 2 (cardCount.js, owner 20.12); no guessing from player names.
 function statsOutcome(leg, marketName, stats, teams) {
-  const low = statsOutcomeAt(leg, marketName, stats, teams, 0, 0);
-  if (!low || !stats) return low;
-  const unsureHome = Math.max(0, (numOrNaN(stats.redPossibleHome) || 0) - (numOrNaN(stats.redSecondHome) || 0));
-  const unsureAway = Math.max(0, (numOrNaN(stats.redPossibleAway) || 0) - (numOrNaN(stats.redSecondAway) || 0));
-  if (!unsureHome && !unsureAway) return low;
-  return statsOutcomeAt(leg, marketName, stats, teams, unsureHome, unsureAway) === low ? low : null;
+  return statsOutcomeAt(leg, marketName, stats, teams, 0, 0);
 }
 function statsOutcomeAt(leg, marketName, stats, { home, away }, bumpHome, bumpAway) {
   const isCorners = /korn|corner/.test(marketName);

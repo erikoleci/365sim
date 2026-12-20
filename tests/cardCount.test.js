@@ -29,10 +29,12 @@ describe('secondYellowReds', () => {
 });
 
 describe('cardsCounted', () => {
-  it('yellow + red + one more per second-yellow red', () => {
+  it('yellow = 1, a red of ANY kind = 2 (owner 20.12): second-yellow information no longer matters', () => {
     expect(cardsCounted(2, 1, 3, 1)).toBe(4);
-    expect(cardsCounted(2, 1, 3, 0)).toBe(3);
-    expect(cardsCounted(2, 1, 3, undefined)).toBe(3);
+    expect(cardsCounted(2, 1, 3, 0)).toBe(4);
+    expect(cardsCounted(2, 1, 3, undefined)).toBe(4);
+    expect(cardsCounted(0, 1, 1, 0)).toBe(2); // a lone straight red
+    expect(cardsCounted(3, 0, 3, 0)).toBe(3);
   });
   it('without the colour split: the plain total', () => {
     expect(cardsCounted(NaN, 1, 3, 1)).toBe(3);

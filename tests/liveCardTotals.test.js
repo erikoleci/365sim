@@ -199,7 +199,7 @@ describe('more markets open in play from live data', () => {
   });
 });
 
-describe('live card totals: a red after a second yellow counts 2, a straight red 1', () => {
+describe('live card totals: yellow 1, a red of any kind 2', () => {
   const colours = (yh, ya, rh, ra, sh = 0, sa = 0) => ({ home: yh + rh, away: ya + ra, yellowHome: yh, yellowAway: ya, redHome: rh, redAway: ra, redSecondHome: sh, redSecondAway: sa, fresh: true });
   it('3 yellows + a second-yellow red = 5 cards: Over 4.5 is already decided, Over 5.5 is still open', () => {
     const r = row({ live_cards: colours(1, 2, 0, 1, 0, 1) });
@@ -207,10 +207,11 @@ describe('live card totals: a red after a second yellow counts 2, a straight red
     expect(reason(r, 'Lart 5.5')).toBeNull();
     expect(reason(r, 'Poshte 4.5')).toBe('OUTCOME_DECIDED'); // Under 4.5 is lost
   });
-  it('the same cards with a straight red = 4: Over 4.5 stays open', () => {
+  it('the same cards with a straight red also = 5 (owner 20.12): Over 4.5 is decided, Over 5.5 stays open', () => {
     const r = row({ live_cards: colours(1, 2, 0, 1, 0, 0) });
     expect(reason(r, 'Lart 3.5')).toBe('OUTCOME_DECIDED');
-    expect(reason(r, 'Lart 4.5')).toBeNull();
+    expect(reason(r, 'Lart 4.5')).toBe('OUTCOME_DECIDED');
+    expect(reason(r, 'Lart 5.5')).toBeNull();
   });
   it('without the colour split the plain total is used', () => {
     const r = row({ live_cards: { home: 2, away: 2, fresh: true } });
