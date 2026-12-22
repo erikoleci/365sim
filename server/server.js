@@ -55,6 +55,7 @@ import { startApiFootballLoop } from './apiFootball.js';
 import { startFlashscoreLoop } from './flashscore.js';
 import { captureHalfTimeFromGoalLog } from './halfTime.js';
 import { startClockWriteFlusher } from './clockWrites.js';
+import { startCpuWatch } from './cpuWatch.js';
 
 let dbReady = false;
 
@@ -327,6 +328,7 @@ async function start() {
 
   const httpServer = app.listen(PORT, () => {
     console.log(`365sim backend listening on http://localhost:${PORT}`);
+    startCpuWatch();
     if (!process.env.JWT_SECRET) {
       console.error(
         'SECURITY WARNING: JWT_SECRET is not set. Using an insecure hardcoded fallback ' +

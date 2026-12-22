@@ -41,6 +41,14 @@ async function logGoals(row, goals) {
 // Nothing is ever added or moved; an already written name is kept, only the mark is added.
 export const SECOND_YELLOW_MARK = ' (2nd yellow)';
 const nameKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\(.*?\)/g, ' ').split(/[^a-z0-9]+/).filter((t) => t.length >= 3).sort((a, b) => b.length - a.length)[0] || '';
+// A player is shown a plain yellow ONCE: his second yellow arrives as a red. A name that would put a second plain yellow on the same side on
+// the same player (Sunderland - Crystal Palace 20.12: "Dario Osorio" written over another card of a side that already had "Osorio D.") is a
+// wrong link between the two feeds, so the name is not written (the card keeps its provider data, with no name).
+export function repeatsYellowName(rows, row, name) {
+  if (row.type !== 'YELLOW_CARD') return false;
+  const key = nameKey(name);
+  return Boolean(key) && rows.some((o) => o !== row && o.type === 'YELLOW_CARD' && o.team === row.team && nameKey(o.player) === key);
+}
 async function logCards(row, fsCards) {
   const { rows: mine } = await pool.query(
     "SELECT id, team, type, player, minute FROM match_events WHERE match_id = $1 AND type IN ('YELLOW_CARD','RED_CARD') ORDER BY created_at, id", [row.id]);
@@ -66,6 +74,7 @@ async function logCards(row, fsCards) {
     let name = e.player || best.c.player || null;
     if (best.c.second && name && !/\(2nd yellow\)/i.test(name)) name += SECOND_YELLOW_MARK;
     else if (best.c.second && !name) name = SECOND_YELLOW_MARK.trim();
+    if (name && name !== e.player && !e.player && repeatsYellowName(mine, e, name)) continue;
     if (name && name !== e.player) {
       await pool.query('UPDATE match_events SET player = $2 WHERE id = $1', [e.id, name]);
       changed++;
