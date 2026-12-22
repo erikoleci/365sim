@@ -224,7 +224,7 @@ describe('same kick-off, one side the same club, the other side a related name (
     expect(dedupeMatches([mk('a', 'Lille OSC', 'Bayern Munich'), mk('b', 'Lille Metropole', 'Bayern Munich')]).length).toBe(1);
   });
   it('keeps apart: different kick-off, unrelated other side, women / youth sides', () => {
-    expect(dedupeMatches([mk('a', 'Lille', 'Bayern Munich'), mk('b', 'Lille', 'Bayern Munich', '2026-11-25T23:30:00Z')]).length).toBe(2);
+    expect(dedupeMatches([mk('a', 'Lille', 'Bayern Munich'), mk('b', 'Lille', 'Bayern Munich', '2026-11-26T04:30:00Z')]).length).toBe(2);
     expect(dedupeMatches([mk('a', 'Lille', 'Bayern Munich'), mk('b', 'Lille', 'Nantes')]).length).toBe(2);
     expect(dedupeMatches([mk('a', 'Lille', 'Bayern Munich'), mk('b', 'Lille (W)', 'Bayern Munich (W)')]).length).toBe(2);
     expect(dedupeMatches([mk('a', 'Lille', 'Bayern Munich'), mk('b', 'Lille U19', 'Bayern Munich U19')]).length).toBe(2);

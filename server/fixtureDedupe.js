@@ -374,7 +374,10 @@ export function liveDataQuality(m) {
 const STALE_CLOCK_MS = 150 * 1000;
 
 export function dedupeMatches(list, onMerge) {
-  const WINDOW_MS = 3 * 60 * 60 * 1000;
+  // The same two clubs cannot play each other twice within hours: identical names (sameFixture) join across a 6 h window, because the
+  // catalogue record often carries another kick-off hour than the in-play one (Samsunspor - Gaziantep 20.12: 09:00 / 13:00 / 13:00, Adelaide
+  // United - Central Coast 27.12: 05:50 / 09:00 stayed doubled with the old 3 h limit). Spelling-tolerant rules keep their 10 minutes.
+  const WINDOW_MS = 6 * 60 * 60 * 1000;
   const sorted = [...list].sort((x, y) => Date.parse(x.startTime) - Date.parse(y.startTime));
   const groups = []; // {rep, candidates, time}
   // Sorted by kick-off, so a group more than WINDOW_MS older than this match is older than every later one too: it is

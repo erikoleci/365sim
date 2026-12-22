@@ -15,7 +15,7 @@ let seed = 12345;
 const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
 
 function refGroups(list) {
-  const WINDOW = 3 * 3600 * 1000;
+  const WINDOW = 6 * 3600 * 1000;
   const sf = (a, b) => (__sameTeamRaw(a.homeTeam, b.homeTeam) && __sameTeamRaw(a.awayTeam, b.awayTeam))
     || (__sameTeamRaw(a.homeTeam, b.awayTeam) && __sameTeamRaw(a.awayTeam, b.homeTeam));
   const sorted = [...list].sort((x, y) => Date.parse(x.startTime) - Date.parse(y.startTime));
