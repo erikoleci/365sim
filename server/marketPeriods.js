@@ -72,6 +72,7 @@ export function marketPeriod(marketName) {
   return null;
 }
 
+export const EXTRA_TIME_CLOCK_MINUTE = 106;
 export const EXTRA_TIME_STATUSES = new Set(['ET', 'EXTRA_TIME', 'PEN', 'PENALTIES', 'AET']);
 
 // Provider live status codes that can only occur AFTER the first half
@@ -147,6 +148,12 @@ export function getMarketClosedReason(row, marketName, now = Date.now()) {
   if (row.id && hasFullTime(row.id) && isShootoutMarket(marketName)) return null;
   // Extra time / penalties: the regular-time result is fixed, and no market of ours is settled on 120 minutes.
   if (EXTRA_TIME_STATUSES.has(String(row.live_status || '').toUpperCase().trim())) return 'REGULAR_TIME_OVER';
+  // The provider's real extra-time status codes are not known (only 1, 2, 3 were ever seen), so a clock that is far past any stoppage time
+  // closes the regular-time markets by itself: nothing but extra time runs beyond ~105'. Shootout markets stay as they are.
+  if (row.status === 'LIVE' && !isShootoutMarket(marketName)) {
+    const clock = minuteOf(row.live_minute);
+    if (clock != null && clock >= EXTRA_TIME_CLOCK_MINUTE) return 'REGULAR_TIME_OVER';
+  }
   if (marketPeriod(marketName) === 'H1' && isPastFirstHalf(row, now)) return 'FIRST_HALF_OVER';
   return null;
 }

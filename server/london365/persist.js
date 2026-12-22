@@ -24,6 +24,18 @@ import { eventMinuteFromClock } from './clock.js';
 // WRITE_HEARTBEAT_MS so the "not updated for 8+ minutes => stale" rule in
 // syncLondon365Live and the repair pass's fetched_at ordering keep working.
 // Heartbeat is clamped to <= 5 min, safely under that 8 minute threshold.
+
+// The provider's numeric api_status was only ever seen as 1 / 2 / 3. Any other value (extra time, penalties, abandoned ...) is logged once per
+// value, so its real meaning is known from the logs instead of guessed.
+const seenProviderStatus = new Set();
+export function noteProviderStatus(matchId, apiStatus, minute) {
+  if (apiStatus == null) return;
+  const v = String(apiStatus);
+  if (v === '1' || v === '2' || v === '3' || seenProviderStatus.has(v) || seenProviderStatus.size >= 40) return;
+  seenProviderStatus.add(v);
+  console.log('[provider-status] new api_status=' + JSON.stringify(v) + ' minute=' + JSON.stringify(minute) + ' match=' + matchId);
+}
+
 export const SKIP_UNCHANGED_WRITES = (process.env.LONDON365_SKIP_UNCHANGED_WRITES || '1') === '1';
 export const WRITE_HEARTBEAT_MS = Math.min(5 * 60 * 1000, Math.max(30 * 1000, Number(process.env.LONDON365_WRITE_HEARTBEAT_MS || 4 * 60 * 1000)));
 export const sameVal = (a, b) => (a ?? null) === (b ?? null);
@@ -116,6 +128,7 @@ export async function upsertMatch(ev, league, status, liveScores, liveInfo, leag
     const inMinute = liveInfo && liveInfo.minute ? liveInfo.minute : null;
     // While the gamedetails feed says the break is on (VC=1015 latch), the provider's numeric api_status
     // must not overwrite HT, or clients would see the clock running again during the break.
+    noteProviderStatus(ev.id, liveInfo && liveInfo.apiStatus, inMinute);
     const inLiveStatus = isHalfTimeLatched(ev.id) ? 'HT' : normalizeProviderStatus(liveInfo && liveInfo.apiStatus, inMinute);
 
     // Effective post-write values, mirroring the UPSERT's CASE/COALESCE rules
