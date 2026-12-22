@@ -52,7 +52,7 @@ export async function repairSparseEvents(opts) {
         const rawRows = row.status === 'LIVE' ? await fetchLiveRows(gameId) : await fetchDetailRows(gameId);
         const fresh = hydrateRowNames(rawRows.filter(function (r) { return r && !Number.isNaN(r.coef); }));
         if (fresh.length <= countOutcomes(ev)) continue;
-        const newEv = buildEvent(gameId, ev.home_team, ev.away_team, ev.commence_time, fresh);
+        const newEv = buildEvent(gameId, ev.home_team, ev.away_team, ev.commence_time, fresh, { apiId: ev.apiId });
         await upsertMatch(newEv, row.league, row.status, null);
         repaired++;
       } catch (err) {

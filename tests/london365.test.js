@@ -191,3 +191,12 @@ describe('london365 leagueKey', function () {
     expect(leagueKey('Some Obscure Regional Cup')).toBe('l365_other__some_obscure_regional_cup');
   });
 });
+
+describe('london365 buildEvent apiId', function () {
+  it('stores the provider api id of the real match when given, nothing when absent or null', function () {
+    expect(buildEvent(1, 'A', 'B', '2026-12-22T10:00:00.000Z', [], { apiId: 15254697 }).apiId).toBe('15254697');
+    expect(buildEvent(1, 'A', 'B', '2026-12-22T10:00:00.000Z', [], { apiId: null }).apiId).toBeUndefined();
+    expect(buildEvent(1, 'A', 'B', '2026-12-22T10:00:00.000Z', [], { apiId: 'null' }).apiId).toBeUndefined();
+    expect(buildEvent(1, 'A', 'B', '2026-12-22T10:00:00.000Z', []).apiId).toBeUndefined();
+  });
+});

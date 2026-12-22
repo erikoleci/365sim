@@ -339,6 +339,7 @@ export function mapEventToMatch(row) {
     // does; The Odds API and others don't). Left undefined otherwise —
     // never filled with a stock/placeholder image here, the frontend
     // decides how to render the "no logo" case.
+    apiId: ev.apiId || undefined, // provider id of the real match (stored, not used for linking yet)
     homeTeamLogo: ev.home_team_logo || undefined,
     awayTeamLogo: ev.away_team_logo || undefined,
     startTime: row.start_time,

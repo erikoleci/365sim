@@ -373,7 +373,7 @@ export async function syncLondon365LiveOnce() {
         // event (mergeEvents), so the known odds are kept.
         if (!odds.length) { noOdds++; if (shouldLogMissingLive('odds-' + g.id)) console.warn('[london365] game ' + g.id + ' (' + g.home_team + ' - ' + g.away_team + ') has NO odds from the provider (detail rows=' + rows.length + ', list odd=' + JSON.stringify(g.odd) + ')'); }
         if (!odds.length && !((liveMeta && (liveMeta.result || liveMeta.minute)) || g.result || g.current_minute)) return;
-        const ev = buildEvent(g.id, g.home_team, g.away_team, isoFromWholeDate(g.whole_date, g.game_date, g.game_time) || new Date().toISOString(), odds);
+        const ev = buildEvent(g.id, g.home_team, g.away_team, isoFromWholeDate(g.whole_date, g.game_date, g.game_time) || new Date().toISOString(), odds, { apiId: g.api_id });
         if (fromDetail && new Set(odds.map((o) => o.marketId)).size >= FULL_LIVE_MIN_MARKETS) ev.liveFull = true; // see applyFullLiveCatalog
         // liveMeta comes from /ajax/livegame/{id} (per-game detail, confirmed
         // against the live provider) and is far more reliable than g.result/

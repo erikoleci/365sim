@@ -332,7 +332,8 @@ export async function importLondon365(opts) {
               game.home_team,
               game.away_team,
               commenceTime,
-              rows
+              rows,
+              { apiId: game.api_id }
             );
             await upsertMatch(ev, leagueKeyResolved, statusFromCommence(ev.commence_time), null, undefined, { id: String(league.id), countryId });
             matchCount++;

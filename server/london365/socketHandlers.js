@@ -83,7 +83,7 @@ export async function applySocketGame(g, status) {
   const odds = hydrateRowNames(parseOddString(g.odd).filter(function (o) { return o ? !Number.isNaN(o.coef) : false; }));
   if (!odds.length) return false;
   const commence = isoFromWholeDate(g.whole_date, g.game_date, g.game_time) || new Date().toISOString();
-  const ev = buildEvent(g.id, g.home_team, g.away_team, commence, odds);
+  const ev = buildEvent(g.id, g.home_team, g.away_team, commence, odds, { apiId: g.api_id });
   const score = parseScore(g.result);
   const minute = g.current_minute || null;
   const resolved = status || (minute ? 'LIVE' : statusFromCommence(commence));

@@ -207,7 +207,9 @@ export function withCardLine(marketName, option, specialValue) {
   return Number.isFinite(line) && line > 0 ? o + ' ' + line : o;
 }
 // Build a canonical event object (The Odds API shape) from parsed odds rows.
-export function buildEvent(gameId, homeTeam, awayTeam, commenceTime, rows) {
+// meta.apiId: the provider's id of the REAL match (live games carry `api_id`, the same number on every record of the fixture). It is only STORED
+// here (raw_json.apiId); linking records by it is a later step, once the stored data shows both records carry it.
+export function buildEvent(gameId, homeTeam, awayTeam, commenceTime, rows, meta) {
   const ev = {
     id: 'l365-' + gameId,
     home_team: homeTeam,
@@ -216,6 +218,7 @@ export function buildEvent(gameId, homeTeam, awayTeam, commenceTime, rows) {
     completed: false,
     bookmakers: [{ title: 'LondonPro365', markets: [] }],
   };
+  if (meta && meta.apiId != null && String(meta.apiId).trim() !== '' && String(meta.apiId) !== 'null') ev.apiId = String(meta.apiId).trim();
   const byKey = new Map();
   const canonicalOwner = new Map(); // canonical key -> marketId of first claim
   for (const r of rows) {
