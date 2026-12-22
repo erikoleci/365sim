@@ -332,7 +332,8 @@ export function retractDecision(top, counts, seen, matchId, now, holdMs = RETRAC
     const key = matchId + '|' + team;
     const logged = Number(top && top[team]) || 0;
     const c = Number(counts && counts[team]);
-    if (!Number.isFinite(c) || c < (allowZero ? 0 : 1) || !(logged > c)) { seen.delete(key); continue; }
+    // To zero only for a single logged row (one phantom corner / card); a counter that restarts at 0 must never wipe a longer log.
+    if (!Number.isFinite(c) || c < 0 || !(logged > c) || (c === 0 && (!allowZero || logged > 1))) { seen.delete(key); continue; }
     const w = seen.get(key);
     if (!w || w.count !== c) { seen.set(key, { count: c, since: now }); continue; }
     if (now - w.since >= holdMs) { out.push({ team, keep: c, was: logged }); seen.delete(key); }
@@ -349,7 +350,7 @@ async function retractCorners(matchId, c1, c2, now) {
       "SELECT team, MAX(NULLIF(regexp_replace(detail, '[^0-9]', '', 'g'), '')::int) AS top FROM match_events WHERE match_id = $1 AND type = 'CORNER' GROUP BY team", [matchId]);
     const top = {};
     for (const r of rows || []) top[r.team] = Number(r.top) || 0;
-    for (const d of retractDecision(top, { home: c1, away: c2 }, retractSeen, matchId, now)) {
+    for (const d of retractDecision(top, { home: c1, away: c2 }, retractSeen, matchId, now, RETRACT_HOLD_MS, true)) {
       const del = await pool.query(
         "DELETE FROM match_events WHERE match_id = $1 AND type = 'CORNER' AND team = $2 AND NULLIF(regexp_replace(detail, '[^0-9]', '', 'g'), '')::int > $3", [matchId, d.team, d.keep]);
       console.log('[corner-retract] ' + matchId + ' ' + d.team + ' ' + d.was + ' -> ' + d.keep + ' (provider counter went down, ' + (del.rowCount || 0) + ' row(s) removed)');

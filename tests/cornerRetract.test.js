@@ -20,7 +20,7 @@ describe('corner events the provider took back', () => {
     retractDecision({ away: 9 }, { away: 8 }, seen, 'm', T0, 90000);
     expect(retractDecision({ away: 9 }, { away: 7 }, seen, 'm', T0 + 95000, 90000)).toEqual([]);
   });
-  it('never goes to zero, never acts when the log is not above the counter', () => {
+  it('never goes to zero without allowZero, never acts when the log is not above the counter', () => {
     const seen = new Map();
     expect(retractDecision({ away: 3 }, { away: 0 }, seen, 'm', T0, 90000)).toEqual([]);
     expect(retractDecision({ away: 3 }, { away: 0 }, seen, 'm', T0 + 999999, 90000)).toEqual([]);
@@ -46,5 +46,18 @@ describe('card events the provider took back', () => {
   it('a card that stays in the counter is never touched', () => {
     const seen = new Map();
     expect(retractDecision({ away: 1 }, { away: 1 }, seen, 'm#RED_CARD', T0 + 999999, 90000, true)).toEqual([]);
+  });
+});
+
+describe('to zero only for a single phantom row', () => {
+  it('one logged row above a counter of 0 is removed after the hold (Mumbay - RCF 22.12: log 1, counter 0)', () => {
+    const seen = new Map();
+    expect(retractDecision({ home: 1 }, { home: 0 }, seen, 'm', T0, 90000, true)).toEqual([]);
+    expect(retractDecision({ home: 1 }, { home: 0 }, seen, 'm', T0 + 91000, 90000, true)).toEqual([{ team: 'home', keep: 0, was: 1 }]);
+  });
+  it('a longer log is never wiped by a counter that shows 0', () => {
+    const seen = new Map();
+    retractDecision({ home: 4 }, { home: 0 }, seen, 'm', T0, 90000, true);
+    expect(retractDecision({ home: 4 }, { home: 0 }, seen, 'm', T0 + 999999, 90000, true)).toEqual([]);
   });
 });
