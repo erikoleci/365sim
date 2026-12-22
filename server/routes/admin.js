@@ -264,6 +264,38 @@ router.get('/my-odds-trim', async (req, res) => {
   const allowed = isSuperAdmin(req.user.role) || Boolean(rows[0] && rows[0].allowed);
   res.json({ allowed, level: rows[0] ? Number(rows[0].level) : 0 });
 });
+// Who gets it: the admin sets a level for one agent (all his players) or one player; null goes back to "as the level above".
+async function oddsTrimAllowedFor(user) {
+  if (isSuperAdmin(user.role)) return true;
+  const { rows } = await pool.query('SELECT allowed FROM admin_odds_trim WHERE admin_id = $1', [user.id]);
+  return Boolean(rows[0] && rows[0].allowed);
+}
+router.get('/my-odds-trim/targets', async (req, res) => {
+  if (!(await oddsTrimAllowedFor(req.user))) return res.status(403).json({ error: 'Not allowed' });
+  const scope = scopeOf(req.user);
+  const { rows } = await pool.query(
+    `SELECT u.id, u.username, u.name, u.role, u.agent_id, t.level FROM users u LEFT JOIN odds_trim_targets t ON t.target_id = u.id
+      WHERE u.role IN ('AGENT', 'USER') AND ($1::text IS NULL OR u.admin_id = $1) ORDER BY u.role, u.name LIMIT 2000`, [scope]);
+  const pick = (r) => ({ id: r.id, username: r.username, name: r.name, agentId: r.agent_id || null, level: r.level == null ? null : Number(r.level) });
+  res.json({ agents: rows.filter((r) => r.role === 'AGENT').map(pick), users: rows.filter((r) => r.role === 'USER').map(pick) });
+});
+router.put('/my-odds-trim/targets', async (req, res) => {
+  if (!(await oddsTrimAllowedFor(req.user))) return res.status(403).json({ error: 'Not allowed' });
+  const targetId = String((req.body && req.body.targetId) || '');
+  const raw = req.body ? req.body.level : undefined;
+  const level = raw === null ? null : Number(raw);
+  if (!targetId || (level !== null && ![0, 1, 2].includes(level))) return res.status(400).json({ error: 'targetId and level (0, 1, 2 or null) required' });
+  const scope = scopeOf(req.user);
+  const { rows } = await pool.query("SELECT id FROM users WHERE id = $1 AND role IN ('AGENT', 'USER') AND ($2::text IS NULL OR admin_id = $2)", [targetId, scope]);
+  if (!rows[0]) return res.status(404).json({ error: 'Not found' });
+  if (level === null) await pool.query('DELETE FROM odds_trim_targets WHERE target_id = $1', [targetId]);
+  else await pool.query(
+    `INSERT INTO odds_trim_targets (target_id, level, set_by, updated_at) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (target_id) DO UPDATE SET level = EXCLUDED.level, set_by = EXCLUDED.set_by, updated_at = EXCLUDED.updated_at`,
+    [targetId, level, req.user.id, Date.now()]);
+  forgetOddsTrimCache();
+  res.json({ ok: true, targetId, level });
+});
 router.put('/my-odds-trim', async (req, res) => {
   const level = Number(req.body && req.body.level);
   if (![0, 1, 2].includes(level)) return res.status(400).json({ error: 'level must be 0, 1 or 2' });

@@ -1249,3 +1249,6 @@ export const adminOddsTrimList = () => request<{ admins: OddsTrimAdmin[] }>('/ad
 export const adminOddsTrimAllow = (adminId: string, allowed: boolean) => request<{ ok: boolean; allowed: boolean }>(`/admin/odds-trim/${encodeURIComponent(adminId)}/allowed`, { method: 'PUT', body: JSON.stringify({ allowed }) });
 export const myOddsTrim = () => request<{ allowed: boolean; level: number }>('/admin/my-odds-trim');
 export const setMyOddsTrim = (level: number) => request<{ ok: boolean; level: number }>('/admin/my-odds-trim', { method: 'PUT', body: JSON.stringify({ level }) });
+export interface OddsTrimTarget { id: string; username: string; name: string; agentId: string | null; level: number | null }
+export const myOddsTrimTargets = () => request<{ agents: OddsTrimTarget[]; users: OddsTrimTarget[] }>('/admin/my-odds-trim/targets');
+export const setOddsTrimTarget = (targetId: string, level: number | null) => request<{ ok: boolean }>('/admin/my-odds-trim/targets', { method: 'PUT', body: JSON.stringify({ targetId, level }) });

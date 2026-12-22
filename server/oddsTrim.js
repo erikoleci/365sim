@@ -39,52 +39,67 @@ export function trimChanges(changes, delta) {
 }
 
 // ---- who gets which trim ----
+// Order (owner 22.12): the player's own setting, else his agent's, else his admin's general level. A setting is a row in
+// odds_trim_targets (a level 0 there means "off for this one", no row means "as the one above"). Admin rows only count while allowed.
 const SETTINGS_TTL_MS = 20000;
 const USER_TTL_MS = 5 * 60 * 1000;
-let settings = null; // Map adminId -> delta
+let settings = null; // { admins: Map adminId -> level, targets: Map userId|agentId -> level, active: boolean }
 let settingsAt = 0;
 let settingsLoading = null;
-const userAdmin = new Map(); // userId -> { adminId, at }
+const userInfo = new Map(); // userId -> { adminId, agentId, at }
+
+// Pure: the level (0, 1, 2) of one player.
+export function resolveTrimLevel(info, cfg) {
+  if (!info || !info.adminId || !cfg || !cfg.admins.has(info.adminId)) return 0;
+  if (cfg.targets.has(info.userId)) return cfg.targets.get(info.userId);
+  if (info.agentId && cfg.targets.has(info.agentId)) return cfg.targets.get(info.agentId);
+  return cfg.admins.get(info.adminId);
+}
 
 async function loadSettings() {
   if (settings && Date.now() - settingsAt < SETTINGS_TTL_MS) return settings;
   if (!settingsLoading) {
-    settingsLoading = pool.query('SELECT admin_id, allowed, level FROM admin_odds_trim WHERE allowed = TRUE AND level > 0')
-      .then(({ rows }) => {
-        const m = new Map();
-        for (const r of rows) m.set(r.admin_id, TRIM_LEVELS[r.level] || 0);
-        settings = m; settingsAt = Date.now();
-        return m;
+    settingsLoading = Promise.all([
+      pool.query('SELECT admin_id, level FROM admin_odds_trim WHERE allowed = TRUE'),
+      pool.query('SELECT target_id, level FROM odds_trim_targets'),
+    ])
+      .then(([a, t]) => {
+        const admins = new Map(); const targets = new Map();
+        for (const r of a.rows) admins.set(r.admin_id, Number(r.level) || 0);
+        for (const r of t.rows) targets.set(r.target_id, Number(r.level) || 0);
+        // nothing above level 0 anywhere (the usual state): every player answers 0 without a user lookup
+        const active = [...admins.values()].some((v) => v > 0) || [...targets.values()].some((v) => v > 0);
+        settings = { admins, targets, active }; settingsAt = Date.now();
+        return settings;
       })
-      .catch(() => settings || new Map()) // table not there yet / database hiccup: no trim, never an error for the player
+      .catch(() => settings || { admins: new Map(), targets: new Map(), active: false }) // table missing / database hiccup: no trim, never an error for the player
       .finally(() => { settingsLoading = null; });
   }
   return settingsLoading;
 }
-export function forgetOddsTrimCache() { settings = null; settingsAt = 0; }
+export function forgetOddsTrimCache() { settings = null; settingsAt = 0; userInfo.clear(); }
 
-async function adminOf(userId) {
-  const hit = userAdmin.get(userId);
-  if (hit && Date.now() - hit.at < USER_TTL_MS) return hit.adminId;
+async function infoOf(userId) {
+  const hit = userInfo.get(userId);
+  if (hit && Date.now() - hit.at < USER_TTL_MS) return hit;
   try {
-    const { rows } = await pool.query('SELECT admin_id FROM users WHERE id = $1', [userId]);
-    if (userAdmin.size > 20000) userAdmin.clear();
-    const adminId = rows[0] ? rows[0].admin_id || null : null;
-    userAdmin.set(userId, { adminId, at: Date.now() });
-    return adminId;
+    const { rows } = await pool.query('SELECT admin_id, agent_id FROM users WHERE id = $1', [userId]);
+    if (userInfo.size > 20000) userInfo.clear();
+    const info = { userId, adminId: rows[0] ? rows[0].admin_id || null : null, agentId: rows[0] ? rows[0].agent_id || null : null, at: Date.now() };
+    userInfo.set(userId, info);
+    return info;
   } catch { return null; }
 }
 export async function trimDeltaForUser(userId) {
   if (!userId) return 0;
-  const all = await loadSettings();
-  if (!all.size) return 0; // nobody has a trim: no user lookup at all
-  const adminId = await adminOf(userId);
-  return (adminId && all.get(adminId)) || 0;
+  const cfg = await loadSettings();
+  if (!cfg.active) return 0;
+  return TRIM_LEVELS[resolveTrimLevel(await infoOf(userId), cfg)] || 0;
 }
 // Public routes carry an optional bearer token: the delta of whoever it is, 0 for visitors and bad tokens.
 export async function trimDeltaForRequest(req) {
-  const all = await loadSettings();
-  if (!all.size) return 0;
+  const cfg = await loadSettings();
+  if (!cfg.active) return 0;
   const header = (req.headers && req.headers.authorization) || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return 0;
