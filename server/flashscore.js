@@ -4,7 +4,9 @@
 // Optional: FLASHSCORE_URL (external service)   FLASHSCORE_INTERVAL_MS (default 90000, min 30000)   FLASHSCORE_BACKFILL_HOURS (default 30)
 import { pool } from './db.js';
 import { serviceBase, enabled } from './flashscoreProc.js';
-import { parseMatchList, incidentRows, incidentDiag, findFlashscoreMatch, finalStats } from './flashscoreMap.js';
+import { parseMatchList, incidentRows, incidentDiag, findFlashscoreMatch, finalStats, fsPhaseOf, liveStatsFrom } from './flashscoreMap.js';
+import { noteFsPhase, fsLinkOf, rememberFsLink, forgetFsPhase } from './fsPhase.js';
+import { getWatchedMatchIds } from './ws.js';
 
 const timeout = () => Math.max(5000, Number(process.env.FLASHSCORE_TIMEOUT_MS) || 20000);
 async function get(path, fetchImpl, base) {
@@ -83,6 +85,43 @@ async function logCards(row, fsCards) {
   return changed;
 }
 
+
+// The fixture of one of our matches. The first link is made by names + kick-off (findFlashscoreMatch); from then on the match keeps the
+// Flashscore fixture ID, so every later cycle reads the same fixture. A fixture that vanished from the list is looked up again by names.
+function linkFixture(list, row) {
+  const id = fsLinkOf(row.id);
+  if (id) { const hit = list.find((x) => x.id === id); if (hit) return hit; }
+  const f = findFlashscoreMatch(list, row);
+  if (f) rememberFsLink(row.id, f.id);
+  return f;
+}
+function observePhase(row, f, now) {
+  const phase = fsPhaseOf(f);
+  if (!phase) return;
+  noteFsPhase(row.id, { fsId: f.id, phase, home: f.homeScore, away: f.awayScore, stageId: f.stageId, start: f.start }, now);
+}
+// Shots / shots on target / possession / xG for the match page, only for matches somebody is looking at. Only EMPTY columns are filled:
+// a value the provider sent is never replaced.
+const liveStatsAt = new Map();
+async function saveLiveStats(row, f, fetchImpl, base, now) {
+  if (now - (liveStatsAt.get(row.id) || 0) < 60000) return;
+  liveStatsAt.set(row.id, now);
+  if (liveStatsAt.size > 2000) liveStatsAt.clear();
+  const st = liveStatsFrom(await get(`/matches/statistics?match=${encodeURIComponent(f.id)}`, fetchImpl, base));
+  if (!st) return;
+  const v = (k, i) => (st[k] ? st[k][i] : null);
+  const rnd = (x) => (x == null ? null : Math.round(x));
+  await pool.query(
+    `INSERT INTO live_statistics (match_id, shots_home, shots_away, shots_on_target_home, shots_on_target_away, possession_home, possession_away, xg_home, xg_away, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+     ON CONFLICT (match_id) DO UPDATE SET
+       shots_home = COALESCE(live_statistics.shots_home, excluded.shots_home), shots_away = COALESCE(live_statistics.shots_away, excluded.shots_away),
+       shots_on_target_home = COALESCE(live_statistics.shots_on_target_home, excluded.shots_on_target_home), shots_on_target_away = COALESCE(live_statistics.shots_on_target_away, excluded.shots_on_target_away),
+       possession_home = COALESCE(live_statistics.possession_home, excluded.possession_home), possession_away = COALESCE(live_statistics.possession_away, excluded.possession_away),
+       xg_home = COALESCE(live_statistics.xg_home, excluded.xg_home), xg_away = COALESCE(live_statistics.xg_away, excluded.xg_away)`,
+    [row.id, v('shots', 0), v('shots', 1), v('shotsOnTarget', 0), v('shotsOnTarget', 1), rnd(v('possession', 0)), rnd(v('possession', 1)), v('xg', 0), v('xg', 1), now]);
+}
+
 const doneFinished = new Set();
 // Final corner / card totals (a third opinion for settlement, see statVote.js): fetched once the match is FINISHED, retried a few cycles when
 // Flashscore has not published them yet, then given up. A failure here never touches the names / incidents above.
@@ -127,11 +166,17 @@ export async function runFlashscore({ now = Date.now(), fetchImpl = globalThis.f
   const seen = new Set();
   for (let i = list.length - 1; i >= 0; i--) { if (seen.has(list[i].id)) list.splice(i, 1); else seen.add(list[i].id); }
   const out = { candidates: todo.length, matched: 0, named: 0 };
+  let watched = new Set();
+  try { watched = new Set([...getWatchedMatchIds()].map(String)); } catch { /* nobody is watching */ }
   const unmatched = [];
   for (const row of todo) { // one match after the other
-    const f = findFlashscoreMatch(list, row);
+    const f = linkFixture(list, row);
     if (!f) { if (unmatched.length < 8) unmatched.push(row.home_team + ' v ' + row.away_team); continue; }
     out.matched++;
+    if (row.status === 'LIVE') {
+      observePhase(row, f, now);
+      if (watched.has(String(row.id)) || watched.has(String(row.id).replace(/^l365-/, ''))) { try { await saveLiveStats(row, f, fetchImpl, base, now); } catch (err) { console.error('[flashscore] live stats of ' + row.id + ' failed:', err.message); } }
+    } else forgetFsPhase(row.id);
     if (needsStats(row)) { try { if (await saveFinalStats(row, f, fetchImpl, base, now)) out.stats = (out.stats || 0) + 1; } catch (err) { console.error('[flashscore] stats of ' + row.id + ' failed:', err.message); } }
     if (doneFinished.has(row.id)) continue;
     try {
@@ -174,4 +219,4 @@ export function startFlashscoreLoop() {
   console.log('[flashscore] goals on, every ' + every + 'ms');
 }
 
-export const __resetForTests = () => { doneFinished.clear(); statsDone.clear(); statsTries.clear(); lastDiag.clear(); backfilled = false; };
+export const __resetForTests = () => { liveStatsAt.clear(); doneFinished.clear(); statsDone.clear(); statsTries.clear(); lastDiag.clear(); backfilled = false; };

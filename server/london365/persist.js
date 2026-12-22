@@ -1,4 +1,5 @@
 // Writing matches to the database: skip-unchanged upserts, per-key write locks, goal recording.
+import { getFsPhase } from '../fsPhase.js';
 import { halfSql } from '../eventHalf.js';
 import pool from '../db.js';
 import { clearGoalAnnounced, announceGoalIfChanged } from '../goalAnnouncer.js';
@@ -129,7 +130,9 @@ export async function upsertMatch(ev, league, status, liveScores, liveInfo, leag
     // While the gamedetails feed says the break is on (VC=1015 latch), the provider's numeric api_status
     // must not overwrite HT, or clients would see the clock running again during the break.
     noteProviderStatus(ev.id, liveInfo && liveInfo.apiStatus, inMinute);
-    const inLiveStatus = isHalfTimeLatched(ev.id) ? 'HT' : normalizeProviderStatus(liveInfo && liveInfo.apiStatus, inMinute);
+    // Extra time / penalties come from Flashscore (verified over two cycles): the provider's own numeric codes for them were never seen.
+    const fsP = getFsPhase(ev.id);
+    const inLiveStatus = isHalfTimeLatched(ev.id) ? 'HT' : (fsP && (fsP.phase === 'ET' || fsP.phase === 'PEN')) ? fsP.phase : normalizeProviderStatus(liveInfo && liveInfo.apiStatus, inMinute);
 
     // Effective post-write values, mirroring the UPSERT's CASE/COALESCE rules
     // exactly (a different-match/reused id has `existing` cleared above, so

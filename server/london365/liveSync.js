@@ -10,8 +10,10 @@ import { forgetLiveState } from '../london365GameDetails.js';
 import { unsubscribeGameDetails } from '../london365Socket.js';
 import { canSettleFromLiveScore, settleMatch, explainSettleBlock } from '../matchSettlement.js';
 import { minuteOf } from '../marketPeriods.js';
-import { trackClock, isRegularTimeFinished, fullTimeWasSeen, forgetFullTime } from '../regularTimeClose.js';
+import { trackClock, isRegularTimeFinished, fullTimeWasSeen, forgetFullTime, SHOOTOUT_STATUSES } from '../regularTimeClose.js';
 import { lastShootoutActivity } from '../shootout.js';
+import { getFsPhase, forgetFsPhase } from '../fsPhase.js';
+import { fsDecision } from '../fsDecision.js';
 import { LIVE_INTERVAL_MS, ENABLED, DETAIL_DELAY_MS, sleep, SPORTS_RAW } from './config.js';
 import { ensureMarketNamesLoaded, fetchLiveRows, parseOddString, usableLiveOdds, buildEvent, FULL_LIVE_MIN_MARKETS } from './markets.js';
 import { resolveSports, api } from './api.js';
@@ -135,6 +137,25 @@ async function hasShootoutMarkets(matchId) {
   } catch { return false; }
 }
 const clockSeen = new Map(); // id -> { text, since }: since when the clock shows the same value
+// Closes a LIVE row on a final score: the same steps as every other end path (settle, tell the clients, forget the state).
+async function finishLiveRow(row, home, away, why) {
+  await pool.query("UPDATE matches_cache SET live_status = 'ended' WHERE id = $1 AND live_status IS DISTINCT FROM 'ended'", [row.id]);
+  await settleMatch(row.id, home, away);
+  pushMatchEnded(row.id, { homeScore: home, awayScore: away });
+  forgetLiveState(row.id);
+  unsubscribeGameDetails(row.id);
+  noteMatchStatus(row.id, 'FINISHED');
+  forgetLiveRow(row.id);
+  clockSeen.delete(row.id);
+  forgetFullTime(row.id);
+  keptLiveForShootout.delete(row.id);
+  forgetFsPhase(row.id);
+  missedLiveCycles.delete(row.id);
+  missingSinceById.delete(row.id);
+  console.log('[london365] ' + why + ' ' + row.id + ' ' + home + '-' + away + ' (live_status=' + JSON.stringify(row.live_status) + ' minute=' + JSON.stringify(row.live_minute) + ')');
+}
+const fsMismatchLogged = new Map();
+
 // Pure decision logic, exported for direct testing: should a match that's
 // marked LIVE in the DB but missing from the provider's current live list
 // be settled as finished right now?
@@ -456,6 +477,19 @@ export async function syncLondon365LiveOnce() {
     );
     retainLiveKnown(rows.map((r) => r.id), endQueryStartedAt);
     for (const row of rows) {
+      // Flashscore (fsPhase.js / fsDecision.js): finished there + the same fixture + our score = closed now; still playing there = no clock-based
+      // or feed-based close. No information (not linked, stale, not verified) = the rules below as before.
+      const fsd = fsDecision(row, getFsPhase(row.id));
+      if (fsd.action === 'close') {
+        try { await finishLiveRow(row, fsd.home, fsd.away, 'Flashscore says finished, settled'); bump('endDetection.flashscore_finished'); }
+        catch (err) { console.error('[london365] Flashscore close of ' + row.id + ' failed:', err.message); }
+        continue;
+      }
+      if (fsd.action === 'mismatch' && (fsMismatchLogged.get(row.id) !== fsd.ours + '|' + fsd.theirs)) {
+        fsMismatchLogged.set(row.id, fsd.ours + '|' + fsd.theirs);
+        if (fsMismatchLogged.size > 500) fsMismatchLogged.clear();
+        console.warn('[fs-status] ' + row.id + ' finished on Flashscore with ' + fsd.theirs + ' but ours is ' + fsd.ours + ': not closed on it');
+      }
       // A match the provider still lists as live long after it must have ended is over in practice (see isOverdueLive):
       // treat it like one that left the feed so its tickets close.
       const overdue = isOverdueLive(row);
@@ -464,14 +498,19 @@ export async function syncLondon365LiveOnce() {
         missingSinceById.delete(row.id);
         // Penalties / clock stopped at full time: the 90 minutes are over although the match is still listed, settle on them.
         const frozenSince = trackClock(clockSeen, row.id, row.live_minute);
-        if (isRegularTimeFinished(row, { frozenSince, fullTime: fullTimeWasSeen(row.id) })) {
+        const fullTimeSeen = fullTimeWasSeen(row.id);
+        const fsKeep = fsd.action === 'keep'; // Flashscore: extra time or penalties are being played
+        // Only the frozen clock says it is over, Flashscore says it is still being played: wait.
+        const frozenOnly = !fullTimeSeen && !SHOOTOUT_STATUSES.has(String(row.live_status || '').toUpperCase().trim());
+        if (fsd.action === 'hold' && frozenOnly) { bump('endDetection.held_flashscore'); continue; }
+        if (fsKeep || isRegularTimeFinished(row, { frozenSince, fullTime: fullTimeSeen })) {
           const home = Number(row.live_home_score), away = Number(row.live_away_score);
           // The provider offers penalty-shootout markets: settle the 90 minutes but keep the match LIVE until the shootout is over.
           // Only a LEVEL score can go to penalties, and only while the feed is alive: no shootout activity for SHOOTOUT_MAX_SILENT_MIN
           // (default 25) minutes after the final whistle = give up and close like any other match (tickets of the shootout stay PENDING).
           const keptSince = keptLiveForShootout.get(row.id);
           const silentTooLong = keptSince != null && Date.now() - Math.max(keptSince, lastShootoutActivity(row.id)) > SHOOTOUT_MAX_SILENT_MS;
-          if (!silentTooLong && home === away && (keptSince != null || await hasShootoutMarkets(row.id))) {
+          if (fsKeep || (!silentTooLong && home === away && (keptSince != null || await hasShootoutMarkets(row.id)))) {
             if (keptSince == null) {
               keptLiveForShootout.set(row.id, Date.now());
               try {
@@ -505,6 +544,7 @@ export async function syncLondon365LiveOnce() {
         bump('endDetection.held_stoppage');
         continue;
       }
+      if (fsd.action === 'hold' || fsd.action === 'keep') { bump('endDetection.held_flashscore'); continue; } // still playing on Flashscore: not over
       const misses = (missedLiveCycles.get(row.id) || 0) + 1;
       missedLiveCycles.set(row.id, misses);
       const shouldSettle = overdue || shouldSettleMissingLiveMatch({

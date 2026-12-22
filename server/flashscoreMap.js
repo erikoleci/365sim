@@ -228,3 +228,44 @@ export function finalStats(stats) {
   }
   return found ? out : null;
 }
+
+// Flashscore's stage of a fixture (stage ids from flashscore-service/flashscore/refs.py) -> our phase. null = nothing usable (scheduled ...).
+//   FT = finished (3 finished, 8 finished/retired, 10 after extra time, 11 after penalties); ET 6; PEN 7; BREAK 46 (break inside extra time)
+export function fsPhaseOf(f) {
+  if (!f) return null;
+  const id = Number(f.stageId);
+  const stage = String(f.stage || '').toLowerCase();
+  if (id === 12 || stage === '1st half') return '1H';
+  if (id === 38 || stage === 'half time') return 'HT';
+  if (id === 13 || stage === '2nd half') return '2H';
+  if (id === 6 || stage === 'extra time') return 'ET';
+  if (id === 7 || stage === 'penalties') return 'PEN';
+  if (id === 46 || stage === 'break time') return 'BREAK';
+  if ([3, 8, 10, 11].includes(id) || ['finished', 'after extra time', 'after penalties', 'finished / retired'].includes(stage)) return 'FT';
+  if ([36, 37, 42, 43, 45].includes(id)) return 'OTHER';
+  return null;
+}
+
+// /matches/statistics of a LIVE match -> shots, shots on target, possession and xG for the match page. A number, or null when the row is not published.
+const pctOrNum = (v, s) => {
+  if (Number.isFinite(v)) return v;
+  const m = String(s == null ? '' : s).trim().match(/^(\d+(?:\.\d+)?)\s*%?$/);
+  return m ? Number(m[1]) : null;
+};
+export function liveStatsFrom(stats) {
+  const periods = (stats && stats.periods) || [];
+  const whole = periods.find((p) => /^match$|^full/i.test(String(p.period || ''))) || periods[0];
+  const rows = {
+    'total shots': 'shots', 'shots': 'shots', 'shots on target': 'shotsOnTarget', 'shots on goal': 'shotsOnTarget',
+    'ball possession': 'possession', 'possession': 'possession', 'expected goals (xg)': 'xg', 'expected goals': 'xg',
+  };
+  const out = {};
+  for (const g of (whole && whole.groups) || []) for (const s of g.statistics || []) {
+    const k = rows[String(s.name || '').trim().toLowerCase()];
+    if (!k || out[k]) continue;
+    const h = pctOrNum(s.home_value, s.home); const a = pctOrNum(s.away_value, s.away);
+    if (h == null || a == null) continue;
+    out[k] = [h, a];
+  }
+  return Object.keys(out).length ? out : null;
+}
