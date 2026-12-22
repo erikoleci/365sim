@@ -44,7 +44,7 @@ const OddsTrimPanel: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
         <div className="bg-brand-panel border border-[#444] rounded">
           <div className="px-3 py-2 text-xs font-bold uppercase tracking-wider border-b border-[#444]">{t('Kujt ia hap butonat')}</div>
           {!admins ? <div className="text-xs text-brand-textMuted p-3">Loading...</div> : (
-            <table className="w-full text-xs"><tbody>
+            <div className="overflow-x-auto"><table className="w-full text-xs"><tbody>
               {admins.map((a) => (
                 <tr key={a.id} className="border-t border-[#333]">
                   <td className="p-2">{a.name || a.username} <span className="text-brand-textMuted">@{a.username}</span></td>
@@ -57,7 +57,7 @@ const OddsTrimPanel: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
                   </td>
                 </tr>
               ))}
-            </tbody></table>
+            </tbody></table></div>
           )}
         </div>
       )}
