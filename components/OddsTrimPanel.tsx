@@ -14,7 +14,7 @@ const OddsTrimPanel: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const load = useCallback(() => {
-    api.myOddsTrim().then((r) => { setMine(r); if (r.allowed) api.myOddsTrimTargets().then(setTargets).catch((e) => setErr(e.message || 'Error')); }).catch((e) => setErr(e.message || 'Error'));
+    api.myOddsTrim().then((r) => { setMine(r); if (r.allowed && !isSuper) api.myOddsTrimTargets().then(setTargets).catch((e) => setErr(e.message || 'Error')); }).catch((e) => setErr(e.message || 'Error'));
     if (isSuper) api.adminOddsTrimList().then((r) => setAdmins(r.admins)).catch((e) => setErr(e.message || 'Error'));
   }, [isSuper]);
   useEffect(() => { load(); }, [load]);
@@ -57,7 +57,7 @@ const OddsTrimPanel: React.FC<{ isSuper: boolean }> = ({ isSuper }) => {
           {levelButtons(mine.level, (l) => run(() => api.setMyOddsTrim(l)), false)}
         </div>
       )}
-      {mine && mine.allowed && targets && (
+      {!isSuper && mine && mine.allowed && targets && (
         <div className="bg-brand-panel border border-[#444] rounded">
           <div className="px-3 py-2 text-xs font-bold uppercase tracking-wider border-b border-[#444]">{t('Kujt ia ul')}</div>
           <div className="text-[11px] text-brand-textMuted px-3 py-2">{t('Lojtari ka përparësi, pastaj agjenti, pastaj niveli i përgjithshëm lart. "Si lart" do të thotë pa rregull të veçantë.')}</div>

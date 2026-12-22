@@ -266,7 +266,7 @@ router.get('/my-odds-trim', async (req, res) => {
 });
 // Who gets it: the admin sets a level for one agent (all his players) or one player; null goes back to "as the level above".
 async function oddsTrimAllowedFor(user) {
-  if (isSuperAdmin(user.role)) return true;
+  if (isSuperAdmin(user.role)) return false; // owner only opens/closes admins; targets belong to the ordinary admins
   const { rows } = await pool.query('SELECT allowed FROM admin_odds_trim WHERE admin_id = $1', [user.id]);
   return Boolean(rows[0] && rows[0].allowed);
 }
