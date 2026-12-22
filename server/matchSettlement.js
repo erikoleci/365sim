@@ -1083,6 +1083,16 @@ export function determineLegOutcome(leg, { winner, totalGoals, bothScored, homeS
         if (!Number.isFinite(fin) || !Number.isFinite(ht) || ht < 0 || fin < ht) { periodStats[k] = NaN; continue; }
         periodStats[k] = period === 'H1' ? ht : fin - ht;
       }
+      // Cards: the same rule as the whole match (yellow 1, any red 2, cardCount.js), per half. The snapshot / counter totals are yellow + red, so a
+      // half's yellows are total - reds. Without the split the plain total stays (a red then counts 1) as before.
+      for (const side of ['Home', 'Away']) {
+        const finY = numOrNaN(stats['yellow' + side]); const finR = numOrNaN(stats['red' + side]);
+        const htC = numOrNaN(htStats['cards' + side]); const htR = numOrNaN(htStats['red' + side]);
+        if (![finY, finR, htC, htR].every((v) => Number.isFinite(v) && v >= 0) || htC < htR) continue;
+        const htY = htC - htR;
+        if (finY < htY || finR < htR) continue;
+        periodStats['cards' + side] = period === 'H1' ? htY + 2 * htR : (finY - htY) + 2 * (finR - htR);
+      }
       return statsOutcome({ ...leg, market_id: '' }, base, periodStats, { home: leg.match_home && norm(leg.match_home), away: leg.match_away && norm(leg.match_away) });
     }
     if (!hasScore || !Number.isFinite(htHome) || !Number.isFinite(htAway)) return null;
