@@ -8,6 +8,7 @@
 // frontend to keep re-polling once connected.
 import { WebSocketServer } from 'ws';
 import jwt from 'jsonwebtoken';
+import { primeSocketTrim, trimChanges } from './oddsTrim.js';
 import { JWT_SECRET } from './routes/auth.js';
 
 let wss = null;
@@ -28,6 +29,7 @@ export function initWebSocket(httpServer) {
       if (msg.type === 'auth' && typeof msg.token === 'string') {
         try {
           socket.userId = jwt.verify(msg.token, JWT_SECRET).id;
+          primeSocketTrim(socket).catch(() => { socket.oddsTrim = 0; }); // price frames wait until the trim of this player is known
         } catch {
           socket.userId = null; // invalid/expired token — leave unauthenticated
         }
@@ -93,9 +95,20 @@ export function broadcast(topic, payload, { droppable = false } = {}) {
   const set = subscribers.get(topic);
   if (!set || set.size === 0) return;
   const msg = JSON.stringify({ topic, ...payload });
+  const priced = payload && payload.type === 'ODDS_CHANGED' && Array.isArray(payload.changes);
+  const variants = priced ? new Map() : null; // one serialised copy per trim level
   for (const socket of set) {
     if (socket.readyState !== socket.OPEN) continue;
     if (droppable && socket.bufferedAmount > MAX_SOCKET_BUFFER_BYTES) continue;
+    if (priced && socket.userId) {
+      const d = socket.oddsTrim;
+      if (d === undefined) continue; // trim not known yet: never send a price that may be the wrong one
+      if (d) {
+        if (!variants.has(d)) variants.set(d, JSON.stringify({ topic, ...payload, changes: trimChanges(payload.changes, d) }));
+        socket.send(variants.get(d));
+        continue;
+      }
+    }
     socket.send(msg);
   }
 }

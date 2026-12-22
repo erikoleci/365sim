@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import pool from '../db.js';
 import { requireAuth } from './auth.js';
 import { resolveCurrentSelection, mapEventToMatch, isStaleLive } from '../oddsUtils.js';
+import { trimDeltaForUser, trimOdds } from '../oddsTrim.js';
 import { getBetBlockReason, describeBlockReason, nextEventKind, eventOrderOrdinal, isLiveCornerMarket, isLiveCardMarket } from '../marketRules.js';
 import { readNextEventCounters, readLiveCorners, readLiveCards, liveFairProbability, liveEdge, edgeTestApplies } from '../matchSettlement.js';
 import { minuteOf } from '../marketPeriods.js';
@@ -220,6 +221,7 @@ router.post('/', wrap(async (req, res) => {
   const { rows: userRows } = await dbq('SELECT * FROM users WHERE id = $1', [req.user.id]);
   const user = userRows[0];
   if (!user) return res.status(404).json({ error: 'User not found' });
+  const trimDelta = await trimDeltaForUser(user.id); // the price this player was shown is the trimmed one (oddsTrim.js)
   if (Number(user[wallet]) < stake) {
     return res.status(400).json({ error: 'Insufficient balance' });
   }
@@ -394,7 +396,7 @@ router.post('/', wrap(async (req, res) => {
         closed: [{ matchId: sel.matchId, marketId: sel.marketId, selectionId: sel.selectionId }],
       });
     }
-    let currentOdds = current.odds;
+    let currentOdds = trimOdds(current.odds, trimDelta);
     // A price this low is never a genuine quote — it's the provider's
     // "market suspended" placeholder (see isSuspendedPrice in oddsUtils.js).
     // Betting must be rejected here even if a stale client somehow still

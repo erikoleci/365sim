@@ -4,6 +4,7 @@ import { gzip as gzipCb } from 'zlib';
 import { promisify } from 'util';
 import { queryWithRetry } from '../db.js';
 import { mapEventToMatch } from '../oddsUtils.js';
+import { trimDeltaForRequest, trimBody, trimOdds } from '../oddsTrim.js';
 import { ensureLondon365Import, getLondon365LeagueNames, getLondon365LeagueMeta } from '../london365.js';
 import { wrap } from '../asyncHandler.js';
 import { dedupeMatches, sameTeam } from '../fixtureDedupe.js';
@@ -69,14 +70,33 @@ function storeMatchesEntry(cacheKey, entry) {
   }
 }
 
-function sendMatchesEntry(req, res, entry) {
-  res.setHeader('Vary', 'Accept-Encoding');
-  res.type('application/json');
-  if (entry.gz && req.acceptsEncodings('gzip')) {
-    res.setHeader('Content-Encoding', 'gzip');
-    return res.send(entry.gz);
+// Players of an admin with an odds trim get their own copy of the list (one per level, built once per refresh and kept on the entry).
+async function trimmedVariant(entry, delta) {
+  if (!entry.trimmed) entry.trimmed = new Map();
+  let v = entry.trimmed.get(delta);
+  if (!v) {
+    v = (async () => {
+      const json = JSON.stringify(trimBody(JSON.parse(entry.json), delta));
+      let gz = null;
+      try { gz = await gzipAsync(json, { level: 6 }); } catch { /* served uncompressed */ }
+      return { json, gz };
+    })();
+    entry.trimmed.set(delta, v);
+    v.catch(() => entry.trimmed.delete(delta));
   }
-  return res.send(entry.json);
+  return v;
+}
+async function sendMatchesEntry(req, res, entry) {
+  res.setHeader('Vary', 'Accept-Encoding, Authorization');
+  res.type('application/json');
+  const delta = await trimDeltaForRequest(req);
+  const src = delta ? await trimmedVariant(entry, delta) : entry;
+  if (delta) res.setHeader('Cache-Control', 'private, no-store');
+  if (src.gz && req.acceptsEncodings('gzip')) {
+    res.setHeader('Content-Encoding', 'gzip');
+    return res.send(src.gz);
+  }
+  return res.send(src.json);
 }
 
 export function getMatchesResponseCacheSize() {
@@ -272,9 +292,10 @@ setInterval(() => {
 const CHANGES_WINDOW_BACK_MS = 2 * 24 * 3600 * 1000;
 const CHANGES_WINDOW_FWD_MS = 21 * 24 * 3600 * 1000;
 router.get('/changes', wrap(async (req, res) => {
+  const delta = await trimDeltaForRequest(req);
   const info = getChangesSince(Number(req.query.since), String(req.query.boot || ''));
   const reply = { boot: info.boot, seq: info.seq, full: info.full, matches: [] };
-  if (info.full || !info.ids.length) return res.json(reply);
+  if (info.full || !info.ids.length) return res.json(trimBody(reply, delta));
   const { rows } = await queryWithRetry(`SELECT ${MATCH_COLUMNS_LIST} FROM matches_cache WHERE id = ANY($1::text[])`, [info.ids]);
   const now = Date.now();
   for (const r of rows) {
@@ -283,7 +304,7 @@ router.get('/changes', wrap(async (req, res) => {
     if (!inWindow) continue;
     try { reply.matches.push(mapEventToMatch(r)); } catch (err) { console.error(`[matches] skipped unreadable changed row ${r && r.id}: ${err && err.message}`); }
   }
-  res.json(reply);
+  res.json(trimBody(reply, delta));
 }));
 
 // The import is throttled (IMPORT_THROTTLE_MS) and used to start only when somebody asked for the list. With the
@@ -314,16 +335,17 @@ async function buildLiveList() {
   }
   return { matches: dedupeMatches(matches, logMerge) };
 }
-router.get('/live', wrap(async (_req, res) => {
-  if (liveListCache && Date.now() - liveListCache.at < LIVE_LIST_TTL_MS) return res.json(liveListCache.body);
+router.get('/live', wrap(async (req, res) => {
+  const delta = await trimDeltaForRequest(req);
+  if (delta) res.setHeader('Cache-Control', 'private, no-store');
+  if (liveListCache && Date.now() - liveListCache.at < LIVE_LIST_TTL_MS) return res.json(trimBody(liveListCache.body, delta));
   if (!liveListInflight) {
     liveListInflight = buildLiveList()
       .then((body) => { liveListCache = { at: Date.now(), body }; return body; })
       .finally(() => { liveListInflight = null; });
   }
-  res.json(await liveListInflight);
+  res.json(trimBody(await liveListInflight, delta));
 }));
-
 router.get('/live-health', wrap(async (_req, res) => {
   const { rows } = await queryWithRetry(
     `SELECT id, live_minute, live_minute_updated_at, live_home_score, live_away_score
@@ -340,7 +362,8 @@ router.get('/:id/odds-history', wrap(async (req, res) => {
     'SELECT market_id, selection_id, old_odds, new_odds, changed_by, reason, created_at FROM odds_history WHERE match_id = $1 ORDER BY created_at ASC',
     [req.params.id]
   );
-  res.json({ history: rows });
+  const delta = await trimDeltaForRequest(req);
+  res.json({ history: delta ? rows.map((r) => ({ ...r, old_odds: trimOdds(r.old_odds, delta), new_odds: trimOdds(r.new_odds, delta) })) : rows });
 }));
 
 // Live stats + match events for the Match Details "Statistika"/"Ngjarjet"
@@ -463,7 +486,9 @@ router.get('/:id', wrap(async (req, res) => {
       if (merged.length === 1) match = { ...merged[0], id: match.id, liveSourceId: sourceId };
     }
   }
-  res.json({ match });
+  const delta = await trimDeltaForRequest(req);
+  if (delta) res.setHeader('Cache-Control', 'private, no-store');
+  res.json(trimBody({ match }, delta));
 }));
 
 export default router;

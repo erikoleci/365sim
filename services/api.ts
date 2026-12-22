@@ -1242,3 +1242,10 @@ export async function adminFetchResults(period?: string | ReportPeriod) {
 export async function agentFetchResults(period?: string | ReportPeriod) {
   return request<ResultsReportData>(`/agent/reports/results${periodQuery(period)}`);
 }
+
+// ---------------- odds trim: owner opens the two buttons per admin, the admin sets -0.03 / -0.06 for his players ----------------
+export interface OddsTrimAdmin { id: string; username: string; name: string; role: string; allowed: boolean; level: number }
+export const adminOddsTrimList = () => request<{ admins: OddsTrimAdmin[] }>('/admin/odds-trim');
+export const adminOddsTrimAllow = (adminId: string, allowed: boolean) => request<{ ok: boolean; allowed: boolean }>(`/admin/odds-trim/${encodeURIComponent(adminId)}/allowed`, { method: 'PUT', body: JSON.stringify({ allowed }) });
+export const myOddsTrim = () => request<{ allowed: boolean; level: number }>('/admin/my-odds-trim');
+export const setMyOddsTrim = (level: number) => request<{ ok: boolean; level: number }>('/admin/my-odds-trim', { method: 'PUT', body: JSON.stringify({ level }) });

@@ -38,6 +38,7 @@ import { planManualResolve } from '../manualResolve.js';
 import { describeOpenLeg, refineOpenLeg } from '../legWhy.js';
 import { deleteUserIfUnused, deleteBlockedMessage, forceDeleteUser } from '../userDeletion.js';
 import { scores365ForMatches } from '../providers/365scores/index.js';
+import { forgetOddsTrimCache } from '../oddsTrim.js';
 
 const router = express.Router();
 
@@ -237,6 +238,43 @@ router.get('/overview', async (req, res) => {
     netResult: t.netResult,
     netResultEur: t.netResultEur,
   });
+});
+
+// ---- Odds trim (oddsTrim.js): the owner opens or closes the two buttons per admin, the admin sets -0.03 / -0.06 for his players ----
+router.get('/odds-trim', requireSuperAdmin, async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.username, u.name, u.role, COALESCE(t.allowed, FALSE) AS allowed, COALESCE(t.level, 0) AS level
+       FROM users u LEFT JOIN admin_odds_trim t ON t.admin_id = u.id
+      WHERE u.role IN ('ADMIN', 'SUPER_ADMIN') ORDER BY u.created_at`);
+  res.json({ admins: rows.map((r) => ({ id: r.id, username: r.username, name: r.name, role: r.role, allowed: r.allowed, level: Number(r.level) })) });
+});
+router.put('/odds-trim/:adminId/allowed', requireSuperAdmin, async (req, res) => {
+  const allowed = req.body && req.body.allowed === true;
+  const { rows } = await pool.query("SELECT id FROM users WHERE id = $1 AND role IN ('ADMIN', 'SUPER_ADMIN')", [req.params.adminId]);
+  if (!rows[0]) return res.status(404).json({ error: 'Admin not found' });
+  await pool.query(
+    `INSERT INTO admin_odds_trim (admin_id, allowed, level, updated_at) VALUES ($1, $2, 0, $3)
+     ON CONFLICT (admin_id) DO UPDATE SET allowed = EXCLUDED.allowed, level = CASE WHEN EXCLUDED.allowed THEN admin_odds_trim.level ELSE 0 END, updated_at = EXCLUDED.updated_at`,
+    [req.params.adminId, allowed, Date.now()]);
+  forgetOddsTrimCache();
+  res.json({ ok: true, allowed });
+});
+router.get('/my-odds-trim', async (req, res) => {
+  const { rows } = await pool.query('SELECT allowed, level FROM admin_odds_trim WHERE admin_id = $1', [req.user.id]);
+  const allowed = isSuperAdmin(req.user.role) || Boolean(rows[0] && rows[0].allowed);
+  res.json({ allowed, level: rows[0] ? Number(rows[0].level) : 0 });
+});
+router.put('/my-odds-trim', async (req, res) => {
+  const level = Number(req.body && req.body.level);
+  if (![0, 1, 2].includes(level)) return res.status(400).json({ error: 'level must be 0, 1 or 2' });
+  const { rows } = await pool.query('SELECT allowed FROM admin_odds_trim WHERE admin_id = $1', [req.user.id]);
+  if (!isSuperAdmin(req.user.role) && !(rows[0] && rows[0].allowed)) return res.status(403).json({ error: 'Not allowed' });
+  await pool.query(
+    `INSERT INTO admin_odds_trim (admin_id, allowed, level, updated_at) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (admin_id) DO UPDATE SET level = EXCLUDED.level, updated_at = EXCLUDED.updated_at`,
+    [req.user.id, true, level, Date.now()]);
+  forgetOddsTrimCache();
+  res.json({ ok: true, level });
 });
 
 router.get('/agents', async (req, res) => {
