@@ -23,6 +23,7 @@ import { isoFromWholeDate, parseScore, normalizeLiveMinute } from './clock.js';
 import { upsertMatch, recordGoalIfChanged } from './persist.js';
 import { leagueKeyFromCountry } from './leagueKeys.js';
 import { endTwinVerdict } from '../liveTwin.js';
+import { pickFinishedTwin, MAX_LIVE_HOURS } from './abandonedLive.js';
 
 // ---- feed watch (log only) -------------------------------------------------------------------------------------------------
 // "Is the provider sending it?" For every match somebody has a pending ticket on that kicked off a while ago but still has no live
@@ -584,8 +585,44 @@ export async function syncLondon365LiveOnce() {
   pruneDetailAt(new Set(Array.from(liveIds, (id) => String(id).replace(/^l365-/, ''))));
   noteLiveSyncCompleted();
   void runFeedWatch();
+  void closeAbandonedLive();
   if (liveSeen) console.log('[london365] live cycle: ' + gamesSynced + '/' + liveSeen + ' games synced, ' + detailFailures + ' detail fetch failures, ' + detailFetched + ' full refreshes, ' + noMinute + ' without minute, ' + noScore + ' without score, ' + noOdds + ' without odds');
   return { games: gamesSynced };
+}
+// Backstop (abandonedLive.js): a record still LIVE after MAX_LIVE_HOURS is over whatever the provider's list says. Every 5 minutes, at most 20 rows.
+let lastAbandonedSweep = 0;
+async function closeAbandonedLive() {
+  const nowMs = Date.now();
+  if (nowMs - lastAbandonedSweep < 5 * 60 * 1000) return;
+  lastAbandonedSweep = nowMs;
+  try {
+    const { rows } = await pool.query(
+      "SELECT id, home_team, away_team, start_time FROM matches_cache WHERE status = 'LIVE' AND start_time_tz(start_time) < NOW() - ($1::text || ' hours')::interval LIMIT 20", [String(MAX_LIVE_HOURS)]);
+    for (const row of rows || []) {
+      const t = Date.parse(row.start_time);
+      if (!Number.isFinite(t)) continue;
+      const { rows: cands } = await pool.query(
+        "SELECT id, home_team, away_team, start_time, status, result_home, result_away FROM matches_cache WHERE id LIKE 'l365-%' AND id <> $1 AND status = 'FINISHED' AND start_time_tz(start_time) BETWEEN $2::timestamptz AND $3::timestamptz",
+        [row.id, new Date(t - 20 * 60000).toISOString(), new Date(t + 20 * 60000).toISOString()]);
+      const pick = pickFinishedTwin(row, cands || []);
+      try {
+        if (pick) {
+          await pool.query("UPDATE matches_cache SET live_status = 'ended', live_home_score = $2, live_away_score = $3 WHERE id = $1", [row.id, pick.home, pick.away]);
+          await settleMatch(row.id, pick.home, pick.away);
+          console.log('[london365] abandoned LIVE record ' + row.id + ' closed ' + pick.home + '-' + pick.away + ' from its finished twin ' + pick.twinId);
+        } else {
+          await pool.query("UPDATE matches_cache SET status = 'FINISHED', live_status = 'ended' WHERE id = $1 AND status = 'LIVE'", [row.id]);
+          console.warn('[london365] abandoned LIVE record ' + row.id + ' (' + row.home_team + ' - ' + row.away_team + ') closed WITHOUT a result: no finished twin (any ticket stays pending for the owner)');
+        }
+        pushMatchEnded(row.id, pick ? { homeScore: pick.home, awayScore: pick.away } : {});
+        forgetLiveState(row.id);
+        unsubscribeGameDetails(row.id);
+        noteMatchStatus(row.id, 'FINISHED');
+        forgetLiveRow(row.id);
+        missedLiveCycles.delete(row.id);
+      } catch (err) { console.error('[london365] closing abandoned LIVE record ' + row.id + ' failed:', err.message); }
+    }
+  } catch (err) { console.error('[london365] abandoned LIVE sweep failed:', err.message); }
 }
 export let liveTimer = null;
 export function startLondon365LiveLoop() {
