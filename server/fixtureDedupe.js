@@ -18,6 +18,8 @@
 //      same fixture even though their names are textually close ("Chelsea" vs
 //      "Chelsea W"), otherwise a men's match would absorb a women's/youth match.
 
+import { fsLinkOf } from './fsPhase.js';
+
 function outcomeCount(m) {
   let n = 0;
   for (const mk of m.markets || []) n += (mk.options || []).length;
@@ -288,6 +290,14 @@ function relatedNames(x, y) {
   for (const w of sx) if (sy.has(w)) return true;
   return false;
 }
+
+// Two records that were linked to the SAME Flashscore fixture (flashscore.js links each LIVE / just-finished record by names + kick-off + country,
+// then keeps the fixture ID) are one match, whatever the two feeds call the clubs. The caller's 6 h window still applies. No link = false.
+export function sameFlashscoreFixture(a, b) {
+  if (!a || !b || !a.id || !b.id || a.id === b.id) return false;
+  const x = fsLinkOf(a.id);
+  return Boolean(x) && x === fsLinkOf(b.id);
+}
 export function sameFixtureLoose(a, b) {
   const pairs = [[a.homeTeam, b.homeTeam, a.awayTeam, b.awayTeam], [a.homeTeam, b.awayTeam, a.awayTeam, b.homeTeam]];
   for (const [x1, y1, x2, y2] of pairs) {
@@ -393,7 +403,7 @@ export function dedupeMatches(list, onMerge) {
       for (let gi = ordered ? lo : 0; gi < groups.length; gi++) {
         const g = groups[gi];
         if (Math.abs(t - g.time) > WINDOW_MS) continue;
-        if (sameFixture(g.rep, m) || (Math.abs(t - g.time) <= LOOSE_WINDOW_MS && (sameFixtureLoose(g.rep, m) || sameFixtureByLeagueQualifier(g.rep, m) || sameFixtureFuzzy(g.rep, m)))) {
+        if (sameFixture(g.rep, m) || sameFlashscoreFixture(g.rep, m) || (Math.abs(t - g.time) <= LOOSE_WINDOW_MS && (sameFixtureLoose(g.rep, m) || sameFixtureByLeagueQualifier(g.rep, m) || sameFixtureFuzzy(g.rep, m)))) {
           g.candidates.push(m);
           placed = true;
           break;
