@@ -138,7 +138,8 @@ async function hasShootoutMarkets(matchId) {
 }
 const clockSeen = new Map(); // id -> { text, since }: since when the clock shows the same value
 // Closes a LIVE row on a final score: the same steps as every other end path (settle, tell the clients, forget the state).
-async function finishLiveRow(row, home, away, why) {
+async function finishLiveRow(row, home, away, why, { writeScore = false } = {}) {
+  if (writeScore) await pool.query('UPDATE matches_cache SET live_home_score = $2, live_away_score = $3 WHERE id = $1', [row.id, home, away]);
   await pool.query("UPDATE matches_cache SET live_status = 'ended' WHERE id = $1 AND live_status IS DISTINCT FROM 'ended'", [row.id]);
   await settleMatch(row.id, home, away);
   pushMatchEnded(row.id, { homeScore: home, awayScore: away });
@@ -473,7 +474,7 @@ export async function syncLondon365LiveOnce() {
     bump('endDetection.ran');
     const endQueryStartedAt = Date.now();
     const { rows } = await pool.query(
-      "SELECT id, home_team, away_team, league, live_home_score, live_away_score, live_minute, live_status, live_minute_updated_at, start_time, fetched_at FROM matches_cache WHERE id LIKE 'l365-%' AND status = 'LIVE'"
+      "SELECT id, home_team, away_team, league, live_home_score, live_away_score, live_minute, live_status, live_minute_updated_at, start_time, fetched_at, rt_home, rt_away FROM matches_cache WHERE id LIKE 'l365-%' AND status = 'LIVE'"
     );
     retainLiveKnown(rows.map((r) => r.id), endQueryStartedAt);
     for (const row of rows) {
@@ -481,7 +482,7 @@ export async function syncLondon365LiveOnce() {
       // or feed-based close. No information (not linked, stale, not verified) = the rules below as before.
       const fsd = fsDecision(row, getFsPhase(row.id));
       if (fsd.action === 'close') {
-        try { await finishLiveRow(row, fsd.home, fsd.away, 'Flashscore says finished, settled'); bump('endDetection.flashscore_finished'); }
+        try { await finishLiveRow(row, fsd.home, fsd.away, fsd.fromFlashscore ? 'Flashscore says finished, our feed was silent/behind, settled on the Flashscore score' : 'Flashscore says finished, settled', { writeScore: Boolean(fsd.fromFlashscore) }); bump('endDetection.flashscore_finished'); }
         catch (err) { console.error('[london365] Flashscore close of ' + row.id + ' failed:', err.message); }
         continue;
       }

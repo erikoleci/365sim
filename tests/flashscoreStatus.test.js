@@ -62,12 +62,13 @@ describe('what Flashscore means for closing', () => {
     expect(fsDecision(row({ live_minute: '12:00' }), fs())).toEqual({ action: 'close', home: 2, away: 1 }); // the clock does not matter
   });
   it('a different score is never closed on (mismatch), a different fixture neither', () => {
-    expect(fsDecision(row(), fs({ home: 3 })).action).toBe('mismatch');
+    expect(fsDecision(row(), fs({ home: 1, away: 2 })).action).toBe('mismatch'); // ours is not behind theirs on both sides
     expect(fsDecision(row(), fs({ start: start + 3 * 3600000 })).action).toBe('none');
   });
   it('after penalties a level score of ours is accepted even when Flashscore prints the shootout', () => {
     expect(fsDecision(row({ live_home_score: 1, live_away_score: 1 }), fs({ home: 4, away: 3, sawPen: true })).action).toBe('close');
-    expect(fsDecision(row({ live_home_score: 1, live_away_score: 1 }), fs({ home: 4, away: 3, sawPen: false })).action).toBe('mismatch');
+    expect(fsDecision(row({ live_home_score: 1, live_away_score: 1 }), fs({ home: 4, away: 3, sawPen: false, stageId: 11 })).action).toBe('close'); // stage 11 = after penalties, never their shootout score
+    expect(fsDecision(row({ live_home_score: 1, live_away_score: 1 }), fs({ home: 4, away: 3, sawPen: false, stageId: 11 })).fromFlashscore).toBeUndefined();
   });
   it('still being played = hold; extra time / penalties = keep; nothing known = none', () => {
     for (const phase of ['1H', 'HT', '2H']) expect(fsDecision(row(), fs({ phase })).action).toBe('hold');
@@ -78,8 +79,18 @@ describe('what Flashscore means for closing', () => {
   it('the hold has an end: 5 hours after kick-off the old backstops take over', () => {
     expect(fsDecision(row(), fs({ phase: '2H' }), start + 6 * 3600000).action).toBe('none');
   });
-  it('no usable score of ours = no close', () => {
-    expect(fsDecision(row({ live_home_score: null }), fs()).action).toBe('none');
+  it('our feed stopped behind Flashscore: their score closes it; ahead or different goals do not', () => {
+    expect(fsDecision(row({ live_home_score: 1, live_away_score: 1 }), fs())).toEqual({ action: 'close', home: 2, away: 1, fromFlashscore: true });
+    expect(fsDecision(row({ live_home_score: 3, live_away_score: 0 }), fs()).action).toBe('mismatch');
+    expect(fsDecision(row({ live_home_score: 0, live_away_score: 2 }), fs()).action).toBe('mismatch');
+  });
+  it('no score of ours at all: their final score, but never after penalties and, with extra time, only when the 90-minute score is captured', () => {
+    expect(fsDecision(row({ live_home_score: null, live_away_score: null }), fs())).toEqual({ action: 'close', home: 2, away: 1, fromFlashscore: true });
+    expect(fsDecision(row({ live_home_score: null, live_away_score: null }), fs({ sawPen: true })).action).toBe('none');
+    expect(fsDecision(row({ live_home_score: null, live_away_score: null }), fs({ sawEt: true })).action).toBe('none');
+    expect(fsDecision(row({ live_home_score: null, live_away_score: null, rt_home: 1, rt_away: 1 }), fs({ sawEt: true })).action).toBe('close');
+    expect(fsDecision(row({ live_home_score: 1, live_away_score: 1 }), fs({ sawEt: true })).action).toBe('mismatch');
+    expect(fsDecision(row({ live_home_score: 1, live_away_score: 1, rt_home: 1, rt_away: 1 }), fs({ sawEt: true })).fromFlashscore).toBe(true);
   });
 });
 
