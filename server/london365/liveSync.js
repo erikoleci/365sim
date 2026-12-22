@@ -24,6 +24,7 @@ import { upsertMatch, recordGoalIfChanged } from './persist.js';
 import { leagueKeyFromCountry } from './leagueKeys.js';
 import { endTwinVerdict } from '../liveTwin.js';
 import { pickFinishedTwin, MAX_LIVE_HOURS } from './abandonedLive.js';
+import { reconcileFinishedGoals } from '../goalReconcile.js';
 
 // ---- feed watch (log only) -------------------------------------------------------------------------------------------------
 // "Is the provider sending it?" For every match somebody has a pending ticket on that kicked off a while ago but still has no live
@@ -623,6 +624,7 @@ async function closeAbandonedLive() {
       } catch (err) { console.error('[london365] closing abandoned LIVE record ' + row.id + ' failed:', err.message); }
     }
   } catch (err) { console.error('[london365] abandoned LIVE sweep failed:', err.message); }
+  try { await reconcileFinishedGoals(); } catch (err) { console.error('[goal-reconcile] failed:', err.message); }
 }
 export let liveTimer = null;
 export function startLondon365LiveLoop() {
