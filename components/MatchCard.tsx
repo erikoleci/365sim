@@ -1,3 +1,4 @@
+import { oddsFlashFor } from '../utils/oddsFlash';
 import React from 'react';
 import { Match, MatchStatus } from '../types';
 import * as api from '../services/api';
@@ -262,20 +263,8 @@ const MatchRow: React.FC<MatchRowProps> = ({ match, onBetClick, onOpenDetail, is
   const [oddsFlash, setOddsFlash] = React.useState<Map<string, 'up' | 'down'>>(new Map());
 
   React.useEffect(() => {
-    const prev = prevOddsRef.current;
-    const nextFlash = new Map<string, 'up' | 'down'>();
-    let changed = false;
-    for (const market of match.markets) {
-      for (const opt of market.options) {
-        const key = `${market.id}-${opt.id}`;
-        const last = prev.get(key);
-        if (last != null && last !== opt.odds) {
-          nextFlash.set(key, opt.odds > last ? 'up' : 'down');
-          changed = true;
-        }
-        prev.set(key, opt.odds);
-      }
-    }
+    const nextFlash = oddsFlashFor(prevOddsRef.current, match.markets);
+    const changed = nextFlash.size > 0;
     if (changed) {
       setOddsFlash(nextFlash);
       const flashTimer = setTimeout(() => setOddsFlash(new Map()), 2500);
