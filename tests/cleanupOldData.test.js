@@ -52,4 +52,13 @@ describe('cleanupOldData', function () {
     expect(stale).toBeDefined();
     expect(stale).toMatch(/NOT EXISTS\s*\(SELECT 1 FROM bet_selections bs WHERE bs\.match_id = matches_cache\.id AND bs\.status = 'PENDING'\)/);
   });
+  it('removes UPCOMING matches that were never played (3 days past kick-off) but never one a ticket leg points at', async function () {
+    const { cleanupOldData } = await import('../server/db.js');
+    await cleanupOldData();
+    const q = queries.find((x) => x.includes('DELETE FROM matches_cache') && x.includes("status = 'UPCOMING'"));
+    expect(q).toBeDefined();
+    expect(q).toMatch(/INTERVAL '3 days'/);
+    expect(q).toMatch(/NOT EXISTS\s*\(SELECT 1 FROM bet_selections bs WHERE bs\.match_id = matches_cache\.id\)/);
+    expect(q).not.toMatch(/status = 'PENDING'/);
+  });
 });

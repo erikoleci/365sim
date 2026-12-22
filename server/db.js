@@ -708,6 +708,18 @@ export async function cleanupOldData() {
       [String(STALE_MATCH_DAYS)]
     )).rowCount;
 
+    // A match that is still UPCOMING 3 days after its kick-off was never played in our feed (the pre-match catalogue record of a fixture whose
+    // in-play twin carried the game, or one the provider dropped): nobody can bet on it and the page never lists it, but each row keeps its full
+    // odds blob (9-30 KB), 8,000+ of them filled the table (22.12 audit: 59 over 30 days, 6,774 of 7-30 days, 1,621 of 1-7 days; none with a ticket).
+    // Never one that any ticket leg points at, whatever its status.
+    results.matches_cache_old_upcoming = (await pool.query(
+      `DELETE FROM matches_cache
+       WHERE id LIKE 'l365-%'
+         AND status = 'UPCOMING'
+         AND start_time_tz(start_time) < NOW() - INTERVAL '3 days'
+         AND NOT EXISTS (SELECT 1 FROM bet_selections bs WHERE bs.match_id = matches_cache.id)`
+    )).rowCount;
+
     // live_statistics is keyed by match_id (PRIMARY KEY, one row per match,
     // overwritten in place) — clean up rows whose match no longer exists in
     // matches_cache so it doesn't grow unbounded either.
