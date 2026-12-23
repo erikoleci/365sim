@@ -1134,7 +1134,7 @@ router.post('/bets/:id/cancel', async (req, res) => {
     if (!ownsRow(req.user, ownerRows[0])) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Bet not found' }); }
     ownerAdminId = ownerRows[0]?.admin_id ?? null;
     if (bet.status === 'CANCELLED') { await client.query('ROLLBACK'); return res.status(400).json({ error: 'Bileta është anuluar tashmë', code: 'BET_NOT_PENDING' }); }
-    const { rows: legs } = await client.query('SELECT status FROM bet_selections WHERE bet_id = $1', [bet.id]);
+    const { rows: legs } = await client.query('SELECT * FROM bet_selections WHERE bet_id = $1 ORDER BY id', [bet.id]);
     decidedLegs = legs.filter((l) => l.status !== 'PENDING').length;
     if (!superAdmin && (bet.status !== 'PENDING' || decidedLegs > 0)) {
       await client.query('ROLLBACK');
@@ -1147,9 +1147,9 @@ router.post('/bets/:id/cancel', async (req, res) => {
     if (bet.status === 'WON') await refundAdminForWin(client, bet);
     const now = Date.now();
     await client.query(
-      `INSERT INTO ticket_cancellations (bet_id, ticket_no, user_id, owner_admin_id, actor_id, actor_username, actor_role, stake, currency, status_before, decided_legs, balance_change, reason, created_at, seen_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-      [bet.id, bet.ticket_no ?? null, bet.user_id, ownerAdminId, req.user.id, req.user.username ?? null, req.user.role, bet.stake, bet.currency || 'ALL', bet.status, decidedLegs, delta, reason || null, now, superAdmin ? now : null]
+      `INSERT INTO ticket_cancellations (bet_id, ticket_no, user_id, owner_admin_id, actor_id, actor_username, actor_role, stake, currency, status_before, decided_legs, balance_change, reason, created_at, seen_at, snapshot)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb)`,
+      [bet.id, bet.ticket_no ?? null, bet.user_id, ownerAdminId, req.user.id, req.user.username ?? null, req.user.role, bet.stake, bet.currency || 'ALL', bet.status, decidedLegs, delta, reason || null, now, superAdmin ? now : null, JSON.stringify({ bet, selections: legs })]
     );
     // Cancelled = refunded AND removed from the lists right away (legs included); the audit log keeps the trace.
     await client.query('DELETE FROM bet_selections WHERE bet_id = $1', [bet.id]);
@@ -1171,11 +1171,56 @@ router.get('/cancellations', requireSuperAdmin, async (req, res) => {
   const { rows } = await pool.query(
     `SELECT c.id, c.bet_id AS "betId", c.ticket_no AS "ticketNo", c.user_id AS "userId", u.username AS "playerUsername", c.owner_admin_id AS "ownerAdminId",
             c.actor_id AS "actorId", c.actor_username AS "actorUsername", c.actor_role AS "actorRole", c.stake, c.currency, c.status_before AS "statusBefore",
-            c.decided_legs AS "decidedLegs", c.balance_change AS "balanceChange", c.reason, c.created_at AS "createdAt", c.seen_at AS "seenAt"
+            c.decided_legs AS "decidedLegs", c.balance_change AS "balanceChange", c.reason, c.created_at AS "createdAt", c.seen_at AS "seenAt",
+            (c.snapshot IS NOT NULL AND c.restored_at IS NULL AND COALESCE(c.status_before, '') <> 'WON') AS "canRestore", c.restored_at AS "restoredAt"
        FROM ticket_cancellations c LEFT JOIN users u ON u.id = c.user_id
       ORDER BY c.created_at DESC LIMIT $1`, [limit]);
   const { rows: un } = await pool.query('SELECT COUNT(*)::int AS n FROM ticket_cancellations WHERE seen_at IS NULL');
-  res.json({ unread: un[0].n, items: rows.map((r) => ({ ...r, ticketNo: r.ticketNo == null ? null : Number(r.ticketNo), stake: Number(r.stake), balanceChange: Number(r.balanceChange), createdAt: Number(r.createdAt), seenAt: r.seenAt == null ? null : Number(r.seenAt) })) });
+  res.json({ unread: un[0].n, items: rows.map((r) => ({ ...r, ticketNo: r.ticketNo == null ? null : Number(r.ticketNo), stake: Number(r.stake), balanceChange: Number(r.balanceChange), createdAt: Number(r.createdAt), seenAt: r.seenAt == null ? null : Number(r.seenAt), restoredAt: r.restoredAt == null ? null : Number(r.restoredAt) })) });
+});
+// Super admin: put a wrongly cancelled ticket back exactly as it was (same ticket number, legs, statuses) and take the refunded money from the player again.
+// It only runs when: the cancellation kept a snapshot, it was not restored before, the ticket was not WON (a win also moved admin money), the ticket number is free,
+// and the player's wallet still holds the refund. Everything happens in one transaction; any failed check changes nothing.
+router.post('/cancellations/:id/restore', requireSuperAdmin, async (req, res) => {
+  const client = await pool.connect();
+  const fail = async (status, code, error) => { await client.query('ROLLBACK'); return res.status(status).json({ error, code }); };
+  let bet; let delta = 0;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM ticket_cancellations WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const c = rows[0];
+    if (!c) return await fail(404, 'NOT_FOUND', 'Anulimi nuk u gjet');
+    if (c.restored_at != null) return await fail(400, 'ALREADY_RESTORED', 'Bileta është rikthyer tashmë');
+    if (!c.snapshot) return await fail(400, 'NO_SNAPSHOT', 'Ky anulim është para funksionit të rikthimit: të dhënat e biletës nuk janë ruajtur');
+    if (c.status_before === 'WON') return await fail(400, 'WON_NOT_SUPPORTED', 'Bileta ishte fituese: rikthimi i saj prek edhe paranë e adminit, kërkon veprim të veçantë');
+    const snap = typeof c.snapshot === 'string' ? JSON.parse(c.snapshot) : c.snapshot;
+    bet = snap && snap.bet;
+    const legs = (snap && Array.isArray(snap.selections)) ? snap.selections : [];
+    if (!bet || !bet.id || legs.length === 0) return await fail(400, 'NO_SNAPSHOT', 'Të dhënat e ruajtura të biletës janë të paplota');
+    const { rows: clash } = await client.query('SELECT 1 FROM bets WHERE id = $1 OR ($2::bigint IS NOT NULL AND ticket_no = $2::bigint)', [bet.id, bet.ticket_no ?? null]);
+    if (clash.length > 0) return await fail(400, 'BET_EXISTS', 'Një biletë me këtë id ose numër ekziston tashmë');
+    const { rows: urows } = await client.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [c.user_id]);
+    const user = urows[0];
+    if (!user) return await fail(404, 'USER_GONE', 'Lojtari nuk ekziston më');
+    delta = Number(c.balance_change) || 0;
+    if (delta < 0) return await fail(400, 'WON_NOT_SUPPORTED', 'Anulimi ka kthyer para nga lojtari: rikthimi nuk mbështetet');
+    if (delta > 0) {
+      const col = walletColumn(c.currency);
+      if (Number(user[col]) < delta) return await fail(400, 'INSUFFICIENT_BALANCE', `Portofoli i lojtarit (${Number(user[col]).toFixed(2)}) ka më pak se paraja e kthyer (${delta.toFixed(2)}): e ka përdorur`);
+      await client.query(`UPDATE users SET ${col} = ${col} - $1 WHERE id = $2`, [delta, user.id]);
+    }
+    await client.query('INSERT INTO bets SELECT * FROM json_populate_record(NULL::bets, $1::json)', [JSON.stringify(bet)]);
+    await client.query('INSERT INTO bet_selections SELECT * FROM json_populate_recordset(NULL::bet_selections, $1::json)', [JSON.stringify(legs)]);
+    await client.query('UPDATE ticket_cancellations SET restored_at = $2, restored_by = $3 WHERE id = $1', [c.id, Date.now(), req.user.id]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  await logAudit(req.user, 'BET_RESTORE', bet.id, { userId: bet.user_id, stake: bet.stake, wasStatus: bet.status, balanceChange: -delta });
+  res.json({ ok: true, ticketNo: bet.ticket_no == null ? null : Number(bet.ticket_no), balanceChange: -delta });
 });
 router.get('/cancellations/unread', requireSuperAdmin, async (req, res) => {
   const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM ticket_cancellations WHERE seen_at IS NULL');

@@ -491,9 +491,12 @@ export interface TicketCancellation {
   id: number; betId: string; ticketNo: number | null; userId: string; playerUsername: string | null; ownerAdminId: string | null;
   actorId: string; actorUsername: string | null; actorRole: string | null; stake: number; currency: 'ALL' | 'EUR'; statusBefore: string | null;
   decidedLegs: number; balanceChange: number; reason: string | null; createdAt: number; seenAt: number | null;
+  canRestore: boolean; restoredAt: number | null;
 }
 export async function adminFetchCancellations() { return request<{ unread: number; items: TicketCancellation[] }>('/admin/cancellations'); }
 export async function adminCancellationsUnread() { return request<{ unread: number }>('/admin/cancellations/unread'); }
+/** Super admin: put a wrongly cancelled ticket back (same number and legs) and take the refund from the player again. */
+export async function adminRestoreCancellation(id: number) { return request<{ ok: true; ticketNo: number | null; balanceChange: number }>(`/admin/cancellations/${id}/restore`, { method: 'POST' }); }
 export async function adminMarkCancellationsSeen() { return request<{ ok: true }>('/admin/cancellations/seen', { method: 'POST' }); }
 
 export async function adminCreateAdmin(a: { name: string; username: string; password: string; balance: number }) {

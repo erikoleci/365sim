@@ -72,8 +72,16 @@ const mocks = vi.hoisted(() => {
     if (s.startsWith("UPDATE bets SET status = 'CANCELLED' WHERE id = $1")) { bets.get(params[0]).status = 'CANCELLED'; return { rows: [] }; }
     if (s.includes("type IN ('ADMIN_PAYS_WIN', 'ADMIN_WIN_REVERSAL')")) return { rows: [] }; // a win that cost no admin anything
     if (s.startsWith('DELETE FROM bets WHERE id = $1')) { bets.delete(params[0]); return { rows: [] }; }
+    if (s.startsWith('SELECT * FROM bet_selections WHERE bet_id = $1 ORDER BY id')) return { rows: (legs.get(params[0]) || []).map((status, i) => ({ id: i + 1, bet_id: params[0], status })) };
     if (s.startsWith('SELECT status FROM bet_selections WHERE bet_id = $1')) return { rows: (legs.get(params[0]) || []).map((status) => ({ status })) };
-    if (s.startsWith('INSERT INTO ticket_cancellations')) { calls.cancellations.push({ bet_id: params[0], actor_id: params[4], actor_role: params[6], status_before: params[9], decided_legs: params[10], balance_change: params[11], reason: params[12], seen_at: params[14] }); return { rows: [] }; }
+    if (s.startsWith('INSERT INTO ticket_cancellations')) { calls.cancellations.push({ id: calls.cancellations.length + 1, bet_id: params[0], user_id: params[2], currency: params[8], actor_id: params[4], actor_role: params[6], status_before: params[9], decided_legs: params[10], balance_change: params[11], reason: params[12], seen_at: params[14], snapshot: params[15], restored_at: null }); return { rows: [] }; }
+    if (s.startsWith('SELECT c.id, c.bet_id AS "betId"')) return { rows: calls.cancellations.map((c) => ({ id: c.id, betId: c.bet_id, ticketNo: null, userId: c.user_id, playerUsername: 'u', ownerAdminId: null, actorId: c.actor_id, actorUsername: 'a', actorRole: c.actor_role, stake: '10', currency: c.currency, statusBefore: c.status_before, decidedLegs: c.decided_legs, balanceChange: c.balance_change, reason: c.reason, createdAt: '1', seenAt: c.seen_at, canRestore: Boolean(c.snapshot) && c.restored_at == null && (c.status_before || '') !== 'WON', restoredAt: c.restored_at })) };
+    if (s.startsWith('SELECT * FROM ticket_cancellations WHERE id = $1 FOR UPDATE')) { const c = calls.cancellations.find((x) => String(x.id) === String(params[0])); return { rows: c ? [c] : [] }; }
+    if (s.startsWith('SELECT 1 FROM bets WHERE id = $1 OR')) return { rows: bets.has(params[0]) ? [{}] : [] };
+    if (s.startsWith('UPDATE users SET balance = balance - $1 WHERE id = $2')) { users.get(params[1]).balance -= params[0]; return { rows: [] }; }
+    if (s.startsWith('INSERT INTO bets SELECT')) { const b = JSON.parse(params[0]); bets.set(b.id, b); return { rows: [] }; }
+    if (s.startsWith('INSERT INTO bet_selections SELECT')) { const l = JSON.parse(params[0]); legs.set(l[0].bet_id, l.map((x) => x.status)); return { rows: [] }; }
+    if (s.startsWith('UPDATE ticket_cancellations SET restored_at')) { const c = calls.cancellations.find((x) => String(x.id) === String(params[0])); c.restored_at = params[1]; return { rows: [] }; }
     if (s.startsWith('SELECT COUNT(*)::int AS n FROM ticket_cancellations WHERE seen_at IS NULL')) return { rows: [{ n: calls.cancellations.filter((c) => c.seen_at == null).length }] };
     if (s.startsWith('UPDATE ticket_cancellations SET seen_at')) { for (const c of calls.cancellations) if (c.seen_at == null) c.seen_at = params[0]; return { rows: [] }; }
     if (s.startsWith('SELECT * FROM users ORDER BY created_at')) return { rows: [...users.values()] };
@@ -352,6 +360,49 @@ describe('dashboard figures', () => {
     const k = await (await call('GET', '/dashboard/kpi', SUPER)).json();
     expect(k).toMatchObject({ profit: 100, loss: 30, net: 70, ticketsOpen: 2, ticketsWon: 3, ticketsLost: 4, turnover: 550, turnoverEur: 110, openLiability: 200, openLiabilityEur: 40, openBets: 3, ggr: 150, ggrEur: 40 });
     expect(k.totalUsers).toBeGreaterThan(0);
+  });
+});
+
+describe('restoring a cancelled ticket (super admin only)', () => {
+  it('cancel keeps a snapshot; restore puts the ticket back and takes the refund again', async () => {
+    mocks.legs.set('bet-pending', ['PENDING']);
+    expect((await call('POST', '/bets/bet-pending/cancel', ADMIN, { reason: 'gabim i lojtarit' })).status).toBe(200);
+    expect(mocks.bets.has('bet-pending')).toBe(false);
+    expect(mocks.users.get('user-1').balance).toBe(20);
+    expect(JSON.parse(mocks.calls.cancellations[0].snapshot).bet.id).toBe('bet-pending');
+    const list = await (await call('GET', '/cancellations', SUPER)).json();
+    expect(list.items[0]).toMatchObject({ canRestore: true });
+    const res = await call('POST', '/cancellations/1/restore', SUPER);
+    expect(res.status).toBe(200);
+    expect(mocks.bets.get('bet-pending')).toMatchObject({ id: 'bet-pending', status: 'PENDING' });
+    expect(mocks.users.get('user-1').balance).toBe(10);        // the refunded stake is taken again
+    expect(mocks.calls.audit.some((a) => a.action === 'BET_RESTORE' && a.actor_id === 'super-1')).toBe(true);
+    const again = await call('POST', '/cancellations/1/restore', SUPER);
+    expect(again.status).toBe(400); expect((await again.json()).code).toBe('ALREADY_RESTORED');
+    expect(mocks.users.get('user-1').balance).toBe(10);        // never twice
+  });
+  it('an admin cannot restore (403)', async () => {
+    mocks.legs.set('bet-pending', ['PENDING']);
+    await call('POST', '/bets/bet-pending/cancel', ADMIN, { reason: 'gabim i lojtarit' });
+    expect((await call('POST', '/cancellations/1/restore', ADMIN)).status).toBe(403);
+    expect(mocks.bets.has('bet-pending')).toBe(false);
+  });
+  it('refused (nothing changes) when the player already spent the refund', async () => {
+    mocks.legs.set('bet-pending', ['PENDING']);
+    await call('POST', '/bets/bet-pending/cancel', ADMIN, { reason: 'gabim i lojtarit' });
+    mocks.users.get('user-1').balance = 5;
+    const res = await call('POST', '/cancellations/1/restore', SUPER);
+    expect(res.status).toBe(400); expect((await res.json()).code).toBe('INSUFFICIENT_BALANCE');
+    expect(mocks.bets.has('bet-pending')).toBe(false); expect(mocks.users.get('user-1').balance).toBe(5);
+  });
+  it('a cancelled WON ticket and an old cancellation without snapshot are not restorable', async () => {
+    mocks.legs.set('bet-won', ['WON']);
+    await call('POST', '/bets/bet-won/cancel', SUPER, { reason: 'gabim i rezultatit' });
+    const w = await call('POST', '/cancellations/1/restore', SUPER);
+    expect(w.status).toBe(400); expect((await w.json()).code).toBe('WON_NOT_SUPPORTED');
+    mocks.calls.cancellations.push({ id: 2, bet_id: 'old', user_id: 'user-1', currency: 'ALL', status_before: 'PENDING', balance_change: 10, snapshot: null, restored_at: null });
+    const o = await call('POST', '/cancellations/2/restore', SUPER);
+    expect(o.status).toBe(400); expect((await o.json()).code).toBe('NO_SNAPSHOT');
   });
 });
 
