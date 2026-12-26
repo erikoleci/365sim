@@ -361,6 +361,13 @@ const RULES = [
     if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
     return won(resultOf(h, a) === sel.toUpperCase());
   }],
+  // "Rezultat final me Korne" (1 / X / 2): which side had more corners in the whole match (2 = the away side had more).
+  [/^rezultat final me korne$/, (m, sel, c) => {
+    if (!/^[1x2]$/.test(sel) || !c.stats) return null;
+    const h = fin(c.stats.cornersHome); const a = fin(c.stats.cornersAway);
+    if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
+    return won(resultOf(h, a) === sel.toUpperCase());
+  }],
   [/^(?:(1st half) - )?corner 1x2$/, (m, sel, c) => {
     if (!/^[1x2]$/.test(sel) || !c.stats) return null;
     let h = fin(c.stats.cornersHome); let a = fin(c.stats.cornersAway);
