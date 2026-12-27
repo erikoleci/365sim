@@ -32,7 +32,7 @@ const LiveTv: React.FC<{ matchId: string }> = ({ matchId }) => {
             sandbox="allow-scripts allow-same-origin allow-presentation"
             allow="autoplay; fullscreen"
             allowFullScreen
-            referrerPolicy="origin"
+            referrerPolicy="no-referrer"
           />
         </div>
       )}
