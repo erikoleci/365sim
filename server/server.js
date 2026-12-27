@@ -25,7 +25,6 @@ import agentRouter from './routes/agent.js';
 import casinoRouter from './routes/casino.js';
 import scrapeRouter from './routes/scrape.js';
 import favoritesRouter from './routes/favorites.js';
-import liveTvRouter from './routes/liveTv.js';
 import supportRouter from './routes/support.js';
 import pushRouter from './routes/push.js';
 import scores365Router from './routes/scores365.js';
@@ -182,7 +181,6 @@ app.use('/api/agent', agentRouter);
 app.use('/api/casino', casinoRouter);
 app.use('/api/scrape', scrapeRouter);
 app.use('/api/favorites', favoritesRouter);
-app.use('/api/live-tv', liveTvRouter);
 app.use('/api/support', supportRouter);
 app.use('/api/push', pushRouter);
 

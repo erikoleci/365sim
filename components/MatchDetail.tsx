@@ -2,7 +2,6 @@ import { oddsFlashFor } from '../utils/oddsFlash';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Match, MatchStatus } from '../types';
 import * as api from '../services/api';
-import LiveTv from './LiveTv';
 import type { LiveStatistics, MatchEvent } from '../services/api';
 import StadiumPitch from './StadiumPitch';
 import StatRings from './StatRings';
@@ -379,7 +378,6 @@ const MatchDetail: React.FC<MatchDetailProps> = ({ match, leagueLabel, onClose, 
               <StadiumPitch match={match} stats={liveDetail?.statistics ?? null} flash={cardFlash} />
             </div>
           )}
-          {isLive && <LiveTv matchId={match.id} />}
           {isFinished && (() => {
             const ch = liveDetail?.statistics?.corners_home, ca = liveDetail?.statistics?.corners_away;
             const chips: Array<[string, string]> = [];

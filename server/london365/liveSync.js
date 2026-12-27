@@ -15,7 +15,6 @@ import { lastShootoutActivity } from '../shootout.js';
 import { getFsPhase, forgetFsPhase } from '../fsPhase.js';
 import { fsDecision } from '../fsDecision.js';
 import { LIVE_INTERVAL_MS, ENABLED, DETAIL_DELAY_MS, sleep, SPORTS_RAW } from './config.js';
-import { rememberStream } from '../liveTv.js';
 import { ensureMarketNamesLoaded, fetchLiveRows, parseOddString, usableLiveOdds, buildEvent, FULL_LIVE_MIN_MARKETS } from './markets.js';
 import { resolveSports, api } from './api.js';
 import { leagueById, resolveLeagueByName } from './leagueRegistry.js';
@@ -379,7 +378,6 @@ export async function syncLondon365LiveOnce() {
             if (DETAIL_DELAY_MS) await sleep(DETAIL_DELAY_MS);
             rows = await fetchLiveRows(g.id);
             liveMeta = rows.meta || null;
-            if (liveMeta && liveMeta.streamUrl) rememberStream(g.id, liveMeta.streamUrl);
             fromDetail = rows.some((o) => o && !Number.isNaN(o.coef));
             markDetailFetched(g.id);
             detailFetched++;

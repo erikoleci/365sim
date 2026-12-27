@@ -151,7 +151,6 @@ export async function fetchLiveRows(gameId) {
           minute: m.current_minute || null,
           result: m.result || null,
           apiStatus: m.api_status != null ? String(m.api_status) : null,
-          streamUrl: typeof m.stream_url === 'string' ? m.stream_url : null,
         };
       }
       rememberMarketName(m.market_id, m.market);
