@@ -893,6 +893,13 @@ export async function casinoVideoPokerDraw(roundId: string, holdIndices: number[
 export type FavoriteType = 'TEAM' | 'LEAGUE' | 'MATCH';
 export interface Favorite { type: FavoriteType; value: string; }
 
+export async function getLiveTvUrl(matchId: string): Promise<string | null> {
+  try {
+    const r = await request<{ url: string }>(`/live-tv/${encodeURIComponent(matchId)}`);
+    return r.url || null;
+  } catch { return null; }
+}
+
 export async function getFavorites() {
   return request<{ favorites: Favorite[] }>('/favorites');
 }
