@@ -80,9 +80,6 @@ app.use(helmet({
     directives: {
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
       'img-src': ["'self'", 'data:', 'https:'],
-      // Live TV: the provider's video page is shown in a sandboxed frame (components/LiveTv.tsx); without this the default
-      // policy (frames from this site only) blocks it and the frame stays empty. https only, nothing else is widened.
-      'frame-src': ["'self'", 'https:'],
     },
   },
 }));
