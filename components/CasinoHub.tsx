@@ -37,6 +37,8 @@ import GameShell from './casino/GameShell';
 import { TILES, LIVE_TILES } from './casino/lobby/catalog';
 import type { Tile } from './casino/lobby/catalog';
 import AgCasino from './casino/ag/AgCasino';
+import SoftAggDemo from './casino/SoftAggDemo';
+import { softStatus, type SoftStatus } from '../services/softaggCasino';
 import { agStatus, type AgStatus } from '../services/agCasino';
 import DemoSlots from './casino/demo/DemoSlots';
 import { demoSlots, type DemoData } from '../services/demoSlots';
@@ -65,7 +67,9 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   // Games of the external providers (AG GAME): a second section, drawn only when the server says this account may see it.
   const { t } = useI18n();
   const [ag, setAg] = useState<AgStatus | null>(null);
-  const [section, setSection] = useState<'own' | 'ag' | 'demo'>('own');
+  const [section, setSection] = useState<'own' | 'ag' | 'demo' | 'soft'>('own');
+  const [soft, setSoft] = useState<SoftStatus | null>(null);
+  useEffect(() => { softStatus().then((s) => setSoft(s.visible ? s : null)).catch(() => setSoft(null)); }, []); // super admin only: others get 403 and see nothing
   const [demo, setDemo] = useState<DemoData | null>(null);
   useEffect(() => { demoSlots().then((d) => setDemo(d.visible ? d : null)).catch(() => setDemo(null)); }, []);
   useEffect(() => { agStatus().then((s) => setAg(s.visible ? s : null)).catch(() => setAg(null)); }, []);
@@ -117,14 +121,15 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
     <div className="p-2 sm:p-4 text-white min-h-[80vh]">
       {musicBtn}
       {loadingTile && <GameLoader name={loadingTile.name} img={loadingTile.img} art={loadingTile.art} onDone={() => { setActiveGame(loadingTile.game); setLoadingTile(null); }} />}
-      {(ag || demo) && (
+      {(ag || demo || soft) && (
         <div className="ag-switch" role="group" aria-label={t('Kazino')}>
           <button type="button" aria-pressed={section === 'own'} onClick={() => setSection('own')}>{t('Lojërat tona')}</button>
           {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => setSection('ag')}>{t('Slote nga ofruesit')}</button>}
           {demo && <button type="button" aria-pressed={section === 'demo'} onClick={() => setSection('demo')}>{t('Demo falas')}</button>}
+          {soft && <button type="button" aria-pressed={section === 'soft'} onClick={() => setSection('soft')}>{t('Prototipe')}</button>}
         </div>
       )}
-      {demo && section === 'demo' ? <DemoSlots data={demo} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
+      {soft && section === 'soft' ? <SoftAggDemo status={soft} /> : demo && section === 'demo' ? <DemoSlots data={demo} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
         slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} />}
     </div>
   );

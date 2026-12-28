@@ -28,6 +28,8 @@ import demoSlotsRouter from './routes/demoSlots.js';
 import { DEMO_FRAME_SOURCES } from './demoslots/catalog.js';
 import { createAgCallbackRouter } from './extcasino/ag/callbacks.js';
 import { agConfig, frameSources } from './extcasino/ag/config.js';
+import softaggCasinoRouter from './routes/softaggCasino.js';
+import { softaggConfig, softaggFrameSources } from './softagg/config.js';
 import scrapeRouter from './routes/scrape.js';
 import favoritesRouter from './routes/favorites.js';
 import supportRouter from './routes/support.js';
@@ -85,7 +87,7 @@ app.use(helmet({
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
       'img-src': ["'self'", 'data:', 'https:'],
       // Games of the external casino provider open in a frame: only from the hosts in AG_GAME_HOSTS (none while AG is off).
-      'frame-src': ["'self'", ...DEMO_FRAME_SOURCES, ...frameSources(agConfig())],
+      'frame-src': ["'self'", ...DEMO_FRAME_SOURCES, ...frameSources(agConfig()), ...softaggFrameSources(softaggConfig())],
     },
   },
 }));
@@ -190,6 +192,7 @@ app.use('/api/admin/1-3plus', threePlusRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/agent', agentRouter);
 app.use('/api/casino/demo', demoSlotsRouter);
+app.use('/api/casino/softagg', softaggCasinoRouter); // SoftAggregator preview (super admin, demo only)
 app.use('/api/casino/ag', agCasinoRouter); // before the general casino router: it has its own switch
 app.use('/api/casino', casinoRouter);
 app.use('/api/scrape', scrapeRouter);
