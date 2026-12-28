@@ -145,7 +145,7 @@ export async function eventSourceIdFor(query, row, { ttlMs = TTL_MS } = {}) {
         [row.id, new Date(t - WINDOW_MS).toISOString(), new Date(t + WINDOW_MS).toISOString()]
       );
       const same = (rows || []).filter((c) => sameFixture({ homeTeam: row.home_team, awayTeam: row.away_team }, { homeTeam: c.home_team, awayTeam: c.away_team })
-        || sameKickoffFixture(row, c, t) || strictSameFixture(row, c));
+        || sameKickoffFixture(row, c, t) || strictSameFixture(row, c) || sameFlashscoreFixture(row, c));
       if (same.length) {
         const ids = [row.id, ...same.map((c) => c.id)];
         const { rows: cnt } = await query('SELECT match_id, COUNT(*)::int AS n FROM match_events WHERE match_id = ANY($1::text[]) GROUP BY match_id', [ids]);
