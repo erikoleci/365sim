@@ -26,6 +26,7 @@ export type AgMode = 'off' | 'super' | 'all';
 export interface AgAdminStatus {
   access: AgMode; casinoAccess: AgMode; environment: string; enabled: boolean; ready: boolean; canSync: boolean; canLaunch: boolean; missing: string[]; missingCatalog: string[]; missingLaunch: string[];
   callbacks: string[]; currencies: Record<string, string>; games: number; vendors: number; syncedAt: number | null; publicCatalog: { date: string; providers: number; games: number };
+  coverage: { total: number; ALL: { country: string; code: string }[]; EUR: { country: string; code: string }[] }; unlistedCurrencies: string[];
   totals: { currency: 'ALL' | 'EUR'; applied: number; rejected: number; debit: number; credit: number }[];
 }
 export interface AgAdminTx extends AgHistoryRow { transaction_id: string; bet_id: string; username: string; status: string; reject_reason: string | null }

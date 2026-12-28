@@ -1,5 +1,8 @@
 // English translations for the casino area, keyed by the exact Albanian source text.
 export const enCasino: Record<string, string> = {
+  "Kodet e monedhave për AG_CONTRACT": "Currency codes for AG_CONTRACT",
+  "Nga lista publike e AG ({n} vende). Kodin e saktë e konfirmon AG.": "From AG's public list ({n} entries). AG confirms the exact code.",
+  "Jashtë listës së AG: {c}": "Not on AG's list: {c}",
   "Lojërat e AG do t'u hapen TË GJITHË lojtarëve. E ke autorizimin me shkrim të studiove?": "The AG games will open to ALL players. Do you have the studios' written authorisation?",
   "Për lidhjen me AG": "To connect to AG",
   "Për katalogun": "For the catalogue",

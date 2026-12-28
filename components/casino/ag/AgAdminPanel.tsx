@@ -54,6 +54,13 @@ const AgAdminPanel: React.FC = () => {
       </div>
 
       <details>
+        <summary className="font-bold cursor-pointer">{t('Kodet e monedhave për AG_CONTRACT')}</summary>
+        <div className="text-brand-textMuted my-2">{t('Nga lista publike e AG ({n} vende). Kodin e saktë e konfirmon AG.', { n: st.coverage.total })}</div>
+        {(['ALL', 'EUR'] as const).map((c) => <div key={c} className="mb-1"><b>{c === 'EUR' ? '€' : 'L'}</b> {st.coverage[c].map((x) => `${x.country} ${x.code}`).join(' · ')}</div>)}
+        {st.unlistedCurrencies.length > 0 && <div className="text-red-400">{t('Jashtë listës së AG: {c}', { c: st.unlistedCurrencies.join(', ') })}</div>}
+      </details>
+
+      <details>
         <summary className="font-bold cursor-pointer">{t('Shiko përgjigjen e vërtetë të AG')}</summary>
         <div className="text-brand-textMuted my-2">{t('Vetëm lexim. Përdore për të plotësuar AG_CONTRACT me emrat e saktë të fushave.')}</div>
         <div className="flex flex-wrap gap-2 mb-2">

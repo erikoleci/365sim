@@ -13,6 +13,7 @@ import { syncCatalog } from '../extcasino/ag/catalog.js';
 import { getAgAccess, setAgAccess } from '../extcasino/ag/access.js';
 
 const PUBLIC_CATALOG = createRequire(import.meta.url)('../extcasino/ag/publicCatalog.json');
+const COVERAGE = createRequire(import.meta.url)('../extcasino/ag/publicCoverage.json').entries;
 const PAGE = 48;
 const router = express.Router();
 router.use(requireAuth);
@@ -45,6 +46,9 @@ router.get('/admin/status', superOnly, async (req, res) => {
     missing: cfg.missing, missingCatalog: cfg.missingCatalog, missingLaunch: cfg.missingLaunch, callbacks: cfg.contract.callbacks, currencies: cfg.contract.currencies,
     games: cat[0].games, vendors: cat[0].vendors, syncedAt: cat[0].synced_at ? Number(cat[0].synced_at) : null,
     publicCatalog: { date: PUBLIC_CATALOG.catalogDate, providers: PUBLIC_CATALOG.providers.length, games: PUBLIC_CATALOG.providers.reduce((a, p) => a + p.games.length, 0) },
+    // Codes AG publishes for our two wallets, and configured ones that are not on its list (a warning: AG has the last word).
+    coverage: { total: COVERAGE.length, ALL: COVERAGE.filter((c) => c.code.endsWith('_ALL')), EUR: COVERAGE.filter((c) => c.code.endsWith('_EUR')) },
+    unlistedCurrencies: Object.values(cfg.contract.currencies).filter((c) => !COVERAGE.some((x) => x.code === c)),
     totals: tx.map((r) => ({ ...r, debit: Number(r.debit), credit: Number(r.credit) })),
   });
 });
@@ -159,7 +163,7 @@ router.get('/games', async (req, res) => {
   if (!(await hasLive())) {
     if (!isSuperAdmin(req.user.role)) return res.json({ games: [], total: 0, page, pageSize: PAGE });
     const needle = q.toLowerCase();
-    const lists = PUBLIC_CATALOG.providers.filter((p) => !vendor || p.name === vendor).map((p) => p.games.map((name, i) => ({ code: `${p.name}:${i}`, name, vendor: p.name, vendorName: p.name, category: null, image: null })).filter((g) => !needle || g.name.toLowerCase().includes(needle)));
+    const lists = PUBLIC_CATALOG.providers.filter((p) => !vendor || p.name === vendor).map((p) => p.games.map(([name, zh], i) => ({ zh, code: `${p.name}:${i}`, name, vendor: p.name, vendorName: p.name, category: null, image: null })).filter((g) => !needle || g.name.toLowerCase().includes(needle) || (g.zh || '').includes(q)).map(({ zh, ...g }) => g));
     const all = [];
     for (let i = 0; lists.some((l) => i < l.length); i += 1) for (const l of lists) if (i < l.length) all.push(l[i]); // one of each provider in turn
     return res.json({ games: all.slice((page - 1) * PAGE, page * PAGE), total: all.length, page, pageSize: PAGE });

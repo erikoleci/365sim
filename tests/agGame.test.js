@@ -44,6 +44,18 @@ describe('AG configuration', () => {
   });
 });
 
+describe('data taken from the public AG repository', () => {
+  it('has all 13 providers, 1459 games and 165 region / currency codes, the lek and euro ones included', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (f) => JSON.parse(readFileSync(new URL(`../server/extcasino/ag/${f}`, import.meta.url), 'utf8'));
+    const cat = read('publicCatalog.json').providers; const cov = read('publicCoverage.json').entries.map((c) => c.code);
+    expect(cat).toHaveLength(13);
+    expect(cat.flatMap((p) => p.games)).toHaveLength(1459);
+    expect(cat.flatMap((p) => p.games).every(([name]) => typeof name === 'string' && name)).toBe(true);
+    expect(new Set(cov).size).toBe(165); expect(cov).toEqual(expect.arrayContaining(['AL_ALL', 'DE_EUR']));
+  });
+});
+
 describe('AG signature', () => {
   it('follows the documented formula merchantCode + timestamp + nonce + HmacSHA256 + body', () => {
     const o = { merchantCode: 'M1', timestamp: '1', nonce: 'n', body: '{"a":"ë"}', secretKey: 'k' };
