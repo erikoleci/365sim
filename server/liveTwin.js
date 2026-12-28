@@ -2,7 +2,7 @@
 // points at) and the in-play record that actually receives the score, minute and events. A ticket leg on the
 // pre-match record would show "~85'" with no score and an empty timeline although the match is being played.
 // This finds the record that carries the live data so the ticket can show it.
-import { sameFixture, sameTeam } from './fixtureDedupe.js';
+import { sameFixture, sameTeam, sameFlashscoreFixture } from './fixtureDedupe.js';
 import { strictSameFixture } from './fixtureLink.js';
 
 const WINDOW_MS = 3 * 60 * 60 * 1000;
@@ -33,7 +33,8 @@ export function pickLiveTwin(row, candidates, now = Date.now()) {
     && (!hasLiveData(row) || Number(c.live_minute_updated_at || 0) > rowStamp) // a record with frozen data only gives way to a fresher one
     && Math.abs(Date.parse(c.start_time) - t) <= WINDOW_MS
     && (sameFixture({ homeTeam: row.home_team, awayTeam: row.away_team }, { homeTeam: c.home_team, awayTeam: c.away_team })
-      || sameKickoffFixture(row, c, t) || strictSameFixture(row, c)));
+      || sameKickoffFixture(row, c, t) || strictSameFixture(row, c)
+      || sameFlashscoreFixture(row, c))); // both records linked to the same Flashscore fixture ("AL Ahly SC (EGY)" / "Al Ahly Cairo")
   if (!same.length) return null;
   same.sort((x, y) => Number(y.live_minute_updated_at || 0) - Number(x.live_minute_updated_at || 0));
   return same[0];
@@ -73,7 +74,7 @@ export function sameFixtureIds(row, candidates) {
   for (const c of candidates || []) {
     if (!c || c.id === row.id || Math.abs(Date.parse(c.start_time) - t) > WINDOW_MS) continue;
     if (sameFixture({ homeTeam: row.home_team, awayTeam: row.away_team }, { homeTeam: c.home_team, awayTeam: c.away_team })
-      || sameKickoffFixture(row, c, t) || strictSameFixture(row, c)) ids.push(c.id);
+      || sameKickoffFixture(row, c, t) || strictSameFixture(row, c) || sameFlashscoreFixture(row, c)) ids.push(c.id);
   }
   return ids;
 }
