@@ -71,6 +71,19 @@ describe('SoftAggregator wallet callbacks', () => {
     expect((await call({ action: 'debit', amount: '2001', call_id: 'c3' })).body).toEqual({ error: 1, balance: 1250 });
     expect(wallet.applyBet).not.toHaveBeenCalled();
   });
+  it('minimum bet 0.50 EUR / 50 ALL, maximum 20 EUR / 2000 ALL; a free spin (debit 0) passes', async () => {
+    wallet.applyBet.mockResolvedValue({ balance: '12.00' });
+    expect((await call({ action: 'debit', amount: '49', call_id: 'm1' })).body.error).toBe(1);
+    expect(wallet.applyBet).not.toHaveBeenCalled();
+    expect((await call({ action: 'debit', amount: '50', call_id: 'm2' })).body.error).toBe(0);
+    expect((await call({ action: 'debit', amount: '0', call_id: 'm3' })).body.error).toBe(0);
+    wallet.applyBet.mockClear();
+    expect((await call({ action: 'debit', amount: '4999', call_id: 'm4', currency: 'ALL' })).body.error).toBe(1); // 49.99 L
+    expect((await call({ action: 'debit', amount: '5000', call_id: 'm5', currency: 'ALL' })).body.error).toBe(0); // 50 L
+    expect((await call({ action: 'debit', amount: '200000', call_id: 'm6', currency: 'ALL' })).body.error).toBe(0); // 2000 L
+    expect((await call({ action: 'debit', amount: '200001', call_id: 'm7', currency: 'ALL' })).body.error).toBe(1);
+    expect((await call({ action: 'debit', amount: '2001', call_id: 'm8' })).body.error).toBe(1); // 20.01 EUR
+  });
   it('credit pays a win, also with no earlier debit', async () => {
     wallet.applySettle.mockResolvedValue({ balance: '15.05' });
     const r = await call({ action: 'credit', amount: '255', call_id: 'c4', round_id: 'r4' });

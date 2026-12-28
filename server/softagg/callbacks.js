@@ -32,7 +32,14 @@ export function signatureOk(query, headers, cfg, nowMs = Date.now()) {
   return true;
 }
 
-const maxBetCents = (env) => { const v = Number(env.SOFTAGG_MAX_BET ?? 20); return Math.round((Number.isFinite(v) && v > 0 ? v : 20) * 100); };
+// Bet limits per currency, in cents. Defaults: minimum 0.50 EUR / 50 ALL, maximum 20 EUR / 2000 ALL (SOFTAGG_MIN_BET_EUR, SOFTAGG_MIN_BET_ALL,
+// SOFTAGG_MAX_BET_EUR, SOFTAGG_MAX_BET_ALL). A debit of 0 (a free spin) is never a bet.
+const DEFAULT_LIMITS = { EUR: { min: 0.5, max: 20 }, ALL: { min: 50, max: 2000 } };
+export function betLimitsCents(env, currency) {
+  const num = (k, d) => { const v = Number(env[k]); return Number.isFinite(v) && v > 0 ? v : d; };
+  const d = DEFAULT_LIMITS[currency];
+  return { min: Math.round(num(`SOFTAGG_MIN_BET_${currency}`, d.min) * 100), max: Math.round(num(`SOFTAGG_MAX_BET_${currency}`, d.max) * 100) };
+}
 
 export function createSoftaggCallbackRouter({ pool = defaultPool, getConfig = softaggConfig, env = process.env, now = () => Date.now() } = {}) {
   const router = express.Router();
@@ -63,7 +70,10 @@ export function createSoftaggCallbackRouter({ pool = defaultPool, getConfig = so
         if (action === 'debit') {
           // Taking a paid win back needs a person: refused here and left in the log, not applied by guess.
           if (rollback) return fail(1, await balanceNow(), `rollback of a win (call ${callId}) needs a person`);
-          if (Number(amount) > maxBetCents(env)) return fail(1, await balanceNow(), `bet over the limit (${amount})`);
+          const lim = betLimitsCents(env, currency);
+          const n = Number(amount);
+          if (n > 0 && n < lim.min) return fail(1, await balanceNow(), `bet under the minimum (${amount} < ${lim.min})`);
+          if (n > lim.max) return fail(1, await balanceNow(), `bet over the limit (${amount} > ${lim.max})`);
           const r = await applyBet({ ...base, betId: callId, betAmount: toAmount(Number(amount)) }, pool);
           return res.status(200).json({ error: 0, balance: cents(r.balance) });
         }
