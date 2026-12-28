@@ -1,0 +1,12 @@
+.fun-reel { position: relative; overflow: hidden; aspect-ratio: 1 / 3; border-radius: 10px; background: rgba(4, 2, 20, .72); }
+.fun-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.fun-cell img { width: 86%; height: 86%; object-fit: contain; }
+.fun-hit { border-radius: 10px; background: rgba(255, 184, 0, .28); box-shadow: inset 0 0 0 2px #ffb800; }
+.fun-wheel { display: flex; justify-content: center; overflow: hidden; }
+.fun-tile { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; text-align: left; background: #1a2c38; border: 1px solid rgba(255, 255, 255, .12); transition: transform .15s; }
+.fun-tile:hover { transform: translateY(-3px); }
+.fun-tile:focus-visible { outline: 3px solid #ffb800; outline-offset: 2px; }
+.fun-pic { color: #fff; font-weight: 900; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; font-size: clamp(40px, 9vw, 64px); }
+.fun-pic img { width: 62%; height: 78%; object-fit: contain; }
+/* The rush games are narrow cards: centre them on wide screens. */
+.gs-main > .max-w-md, .gs-main > .max-w-lg, .gs-main > .max-w-xl { margin-inline: auto; }

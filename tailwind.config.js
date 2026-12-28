@@ -21,6 +21,8 @@ export default {
           accent: '#26ffbe',
           divider: '#4e4e4e',
         },
+        // components/casino/fun/rush (free-coin games)
+        rush: { bg: '#0F212E', panel: '#1A2C38', accent: '#00E701', brand: '#FFB800', muted: '#7B8BA8', secondary: '#B1BAD3' },
       },
       fontFamily: {
         sans: ['Verdana', 'sans-serif'],

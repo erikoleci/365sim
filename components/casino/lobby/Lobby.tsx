@@ -4,6 +4,7 @@ import { CATEGORIES, Category, LIVE_TILES, TILES, Tile } from './catalog';
 import { WheelCover, KenoCover, ScratchCover, TumbleCover } from '../CasinoCovers';
 import LiveWins from '../LiveWins';
 import SlotGames from '../SlotGames';
+import FunZone from '../fun/FunZone';
 
 const ART: Record<string, React.ReactNode> = { wheel: <WheelCover />, keno: <KenoCover />, scratch: <ScratchCover />, tumble: <TumbleCover /> };
 const FEATURED: { key: string; title: string; line: string }[] = [
@@ -114,6 +115,7 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
         : <div className="mt-6">{shown.length ? grid(shown) : <div className="text-center text-slate-400 py-16">No games found.</div>}
             {cat === 'slots' && showSlotsLobby && <div className="mt-6"><SlotGames {...slotsProps} /></div>}</div>}
       {cat === 'all' && !query && <div className="mt-8"><LiveWins /></div>}
+      {cat === 'all' && !query && <FunZone />}
     </div>
   );
 };
