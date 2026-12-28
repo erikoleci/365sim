@@ -23,6 +23,9 @@ import betsRouter from './routes/bets.js';
 import adminRouter from './routes/admin.js';
 import agentRouter from './routes/agent.js';
 import casinoRouter from './routes/casino.js';
+import agCasinoRouter from './routes/agCasino.js';
+import { createAgCallbackRouter } from './extcasino/ag/callbacks.js';
+import { agConfig, frameSources } from './extcasino/ag/config.js';
 import scrapeRouter from './routes/scrape.js';
 import favoritesRouter from './routes/favorites.js';
 import supportRouter from './routes/support.js';
@@ -79,6 +82,8 @@ app.use(helmet({
     directives: {
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
       'img-src': ["'self'", 'data:', 'https:'],
+      // Games of the external casino provider open in a frame: only from the hosts in AG_GAME_HOSTS (none while AG is off).
+      'frame-src': ["'self'", ...frameSources(agConfig())],
     },
   },
 }));
@@ -94,6 +99,10 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || '')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
+
+// Wallet callbacks of AG GAME (server to server). Before cors / json / the general limiter on purpose: the signature is checked on the
+// raw bytes, and every player's rounds arrive from the provider's few addresses. Closed (404) until AG is configured.
+app.use('/api/ag-wallet', createAgCallbackRouter());
 
 app.use('/api', cors(
   allowedOrigins.length
@@ -178,6 +187,7 @@ app.use('/api/admin/1xbet', xbetOddsRouter);
 app.use('/api/admin/1-3plus', threePlusRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/agent', agentRouter);
+app.use('/api/casino/ag', agCasinoRouter); // before the general casino router: it has its own switch
 app.use('/api/casino', casinoRouter);
 app.use('/api/scrape', scrapeRouter);
 app.use('/api/favorites', favoritesRouter);

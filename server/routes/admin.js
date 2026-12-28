@@ -1779,8 +1779,9 @@ router.put('/settings/casino-games', requireSuperAdmin, async (req, res) => {
 });
 router.get('/casino/report', requireSuperAdmin, async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT game, currency, COUNT(*)::int AS rounds, COALESCE(SUM(stake),0) AS staked, COALESCE(SUM(payout),0) AS paid
-     FROM casino_rounds GROUP BY game, currency ORDER BY game, currency`
+    `SELECT COALESCE(e.name, r.game) AS game, r.currency, COUNT(*)::int AS rounds, COALESCE(SUM(r.stake),0) AS staked, COALESCE(SUM(r.payout),0) AS paid
+     FROM casino_rounds r LEFT JOIN ext_casino_games e ON r.game = e.provider || ':' || e.game_code
+     WHERE r.status <> 'CANCELLED' GROUP BY 1, 2 ORDER BY 1, 2`
   );
   res.json({ rows: rows.map((r) => ({ game: r.game, currency: r.currency, rounds: r.rounds, staked: Number(r.staked), paid: Number(r.paid), houseResult: Number(r.staked) - Number(r.paid) })) });
 });

@@ -89,6 +89,18 @@ services:
       NTFY_SERVER: ${NTFY_SERVER:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # AG GAME: lojëra kazinoje nga jashtë me kredite virtuale (docs/AG-GAME.md). Çelësat vetëm në .env.local.
+      AG_ENABLED: ${AG_ENABLED:-0}
+      AG_ENV: ${AG_ENV:-test}
+      AG_BASE_URL: ${AG_BASE_URL:-}
+      AG_MERCHANT_CODE: ${AG_MERCHANT_CODE:-}
+      AG_SECRET_KEY: ${AG_SECRET_KEY:-}
+      AG_CONTENT_PROCESSING_TYPE: ${AG_CONTENT_PROCESSING_TYPE:-}
+      AG_GAME_HOSTS: ${AG_GAME_HOSTS:-}
+      AG_RETURN_URL: ${AG_RETURN_URL:-}
+      AG_CALLBACK_IPS: ${AG_CALLBACK_IPS:-}
+      AG_LANGUAGE: ${AG_LANGUAGE:-en}
+      AG_CONTRACT: ${AG_CONTRACT:-}
     ports:
       - "127.0.0.1:3001:3001"   # http://localhost:3001 vetëm nga kjo PC
 

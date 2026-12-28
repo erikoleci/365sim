@@ -36,6 +36,9 @@ import Lobby from './casino/lobby/Lobby';
 import GameShell from './casino/GameShell';
 import { TILES, LIVE_TILES } from './casino/lobby/catalog';
 import type { Tile } from './casino/lobby/catalog';
+import AgCasino from './casino/ag/AgCasino';
+import { agStatus, type AgStatus } from '../services/agCasino';
+import { useI18n } from '../i18n';
 
 interface CasinoHubProps {
   userBalance: number;
@@ -57,6 +60,11 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   const [activeGame, setActiveGame] = useState<'slots' | 'blackjack' | 'roulette' | 'poker' | 'baccarat' | 'dice' | 'plinko' | 'mines' | 'dragontiger' | 'wheel' | 'keno' | 'scratch' | 'tumble' | 'crash' | 'hilo' | 'holdwin' | 'penalty' | 'tower' | 'horses' | 'cups' | 'liveroulette' | 'livehorses' | 'dogs' | 'livedogs' | 'livecrash' | 'livekeno' | null>(null);
   const [disabled, setDisabled] = useState<string[]>([]);
   useEffect(() => { casinoAccess().then((a) => setDisabled(a.disabledGames || [])).catch(() => {}); }, []);
+  // Games of the external providers (AG GAME): a second section, drawn only when the server says this account may see it.
+  const { t } = useI18n();
+  const [ag, setAg] = useState<AgStatus | null>(null);
+  const [section, setSection] = useState<'own' | 'ag'>('own');
+  useEffect(() => { agStatus().then((s) => setAg(s.visible ? s : null)).catch(() => setAg(null)); }, []);
   // The table games are played in lek: a euro-only account gets the slots only.
   const open = (key: string) => (showAllGames || !disabled.includes(key)) && (!euroOnly || key === 'slots');
 
@@ -105,8 +113,14 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
     <div className="p-2 sm:p-4 text-white min-h-[80vh]">
       {musicBtn}
       {loadingTile && <GameLoader name={loadingTile.name} img={loadingTile.img} art={loadingTile.art} onDone={() => { setActiveGame(loadingTile.game); setLoadingTile(null); }} />}
-      <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
-        slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} />
+      {ag && (
+        <div className="ag-switch" role="group" aria-label={t('Kazino')}>
+          <button type="button" aria-pressed={section === 'own'} onClick={() => setSection('own')}>{t('Lojërat tona')}</button>
+          <button type="button" aria-pressed={section === 'ag'} onClick={() => setSection('ag')}>{t('Slote nga ofruesit')}</button>
+        </div>
+      )}
+      {ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
+        slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} />}
     </div>
   );
 };

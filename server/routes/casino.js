@@ -1141,8 +1141,8 @@ router.post('/cups/play', async (req, res) => {
 export const maskName = (u) => { const t = String(u || '').trim(); return t.length <= 2 ? `${t[0] || '?'}***` : `${t.slice(0, 2)}***${t.slice(-1)}`; };
 router.get('/live', async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT r.game, r.currency, r.stake, r.payout, r.created_at, u.username, u.role
-       FROM casino_rounds r JOIN users u ON u.id = r.user_id
+    `SELECT COALESCE(e.name, r.game) AS game, r.currency, r.stake, r.payout, r.created_at, u.username, u.role
+       FROM casino_rounds r JOIN users u ON u.id = r.user_id LEFT JOIN ext_casino_games e ON r.game = e.provider || ':' || e.game_code
       WHERE r.status = 'FINISHED' AND u.role <> 'SUPER_ADMIN' AND r.created_at > $1
       ORDER BY r.created_at DESC LIMIT 40`, [Date.now() - 24 * 3600 * 1000]);
   const feed = rows.map((r) => ({

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import * as api from '../services/api';
 import CasinoHub from './CasinoHub';
 import CasinoProfilesPanel from './CasinoProfilesPanel';
+import AgAdminPanel from './casino/ag/AgAdminPanel';
 
 const MODES: { value: api.CasinoMode; label: string; hint: string }[] = [
   { value: 'off', label: 'Hidden', hint: 'Nobody can see the casino' },
@@ -90,6 +91,8 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
           ))}
         </div>
       </div>
+
+      <AgAdminPanel />
 
       <CasinoProfilesPanel />
 

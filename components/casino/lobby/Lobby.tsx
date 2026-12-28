@@ -53,7 +53,7 @@ const Hero: React.FC<{ onPlay: (t: Tile) => void; isOpen: (k: string) => boolean
           <div className="lb-hero-bg" style={{ backgroundImage: `url(/casino/${t.img}.jpg)` }} />
           <div className="lb-hero-shade" />
           <div className="relative z-10 h-full flex flex-col justify-center p-6 pb-12 sm:p-10 sm:pb-12 max-w-[62%] sm:max-w-[58%]" style={{ minHeight: 300 }}>
-            <span className="text-[11px] font-black tracking-[.2em] text-[color:var(--lb-em)] mb-2" style={{ color: '#26ffbe' }}>FEATURED</span>
+            <span className="text-[11px] font-black tracking-[.2em] text-[color:var(--lb-em)] mb-2">FEATURED</span>
             <h2 className="lb-serif lb-foil text-4xl sm:text-6xl font-black leading-[1.02] mb-3">{f.title}</h2>
             <p className="text-sm sm:text-base text-slate-300 mb-5 max-w-md">{f.line}</p>
             <div><button className="lb-cta" tabIndex={n === i ? 0 : -1} onClick={() => onPlay(t)}>▶ Play now</button></div>
