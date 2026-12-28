@@ -129,7 +129,7 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
           {soft && <button type="button" aria-pressed={section === 'soft'} onClick={() => setSection('soft')}>{t('Prototipe')}</button>}
         </div>
       )}
-      {soft && section === 'soft' ? <SoftAggDemo status={soft} /> : demo && section === 'demo' ? <DemoSlots data={demo} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
+      {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
         slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} />}
     </div>
   );

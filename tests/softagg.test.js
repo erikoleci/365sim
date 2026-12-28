@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { softaggConfig, hostAllowed, softaggFrameSources } from '../server/softagg/config.js';
-import { softPost, loadGames, demoLaunchUrl, demoPlayer, SoftaggError, _resetCache } from '../server/softagg/client.js';
+import { softPost, loadGames, demoLaunchUrl, realLaunchUrl, demoPlayer, SoftaggError, _resetCache } from '../server/softagg/client.js';
 
 const env = (o = {}) => ({ SOFTAGG_ENABLED: '1', SOFTAGG_API_LOGIN: 'login', SOFTAGG_API_PASSWORD: 'pw', SOFTAGG_SALT_KEY: 'salt', ...o });
 const reply = (obj) => vi.fn(async () => ({ status: 200, text: async () => JSON.stringify(obj) }));
@@ -78,11 +78,22 @@ describe('SoftAggregator client', () => {
     expect(body.user_password).not.toContain('salt');
     await expect(demoLaunchUrl({ userId: 'u1', hash: 'h1' }, { cfg, fetchImpl: reply({ error: 0, response: 'javascript:alert(1)' }) })).rejects.toBeInstanceOf(SoftaggError);
   });
-  it('never offers a real-money launch', async () => {
-    const mod = await import('../server/softagg/client.js');
-    expect(Object.keys(mod)).not.toContain('realLaunchUrl');
-    const f = reply({ error: 0, response: 'https://play.example.com/g' });
-    await demoLaunchUrl({ userId: 'u1', hash: 'h1' }, { cfg: softaggConfig(env()), fetchImpl: f });
-    expect(JSON.parse(f.mock.calls[0][1].body).method).toBe('getGameDemo');
+});
+
+describe('real launch (our credit)', () => {
+  const cfgW = (o = {}) => softaggConfig(env({ SOFTAGG_WALLET: '1', ...o }));
+  it('is refused while the wallet is off, and without email/phone settings', async () => {
+    await expect(realLaunchUrl({ userId: 'u', hash: 'h', currency: 'EUR' }, { cfg: softaggConfig(env()), fetchImpl: reply({}), playerIdFor: async () => 'pid' })).rejects.toMatchObject({ kind: 'CONFIG' });
+    await expect(realLaunchUrl({ userId: 'u', hash: 'h', currency: 'EUR' }, { cfg: cfgW(), fetchImpl: reply({}), playerIdFor: async () => 'pid' })).rejects.toMatchObject({ kind: 'CONFIG' });
+  });
+  it('builds email and phone from the site data as configured, and calls getGame with the wallet player', async () => {
+    const f = reply({ error: 0, response: 'https://play.example.com/real' });
+    const url = await realLaunchUrl({ userId: 'u9', hash: 'h1', currency: 'ALL' }, { cfg: cfgW({ SOFTAGG_PLAYER_EMAIL_DOMAIN: '365sim.uk', SOFTAGG_PLAYER_PHONE: '+355690000000' }), fetchImpl: f, playerIdFor: async () => 'pid123' });
+    expect(url).toBe('https://play.example.com/real');
+    const body = JSON.parse(f.mock.calls[0][1].body);
+    expect(body).toMatchObject({ method: 'getGame', user_username: 'pid123', currency: 'ALL', email: 'pid123@365sim.uk', phone: '+355690000000', play_for_fun: 0 });
+  });
+  it('refuses a currency other than ALL or EUR', async () => {
+    await expect(realLaunchUrl({ userId: 'u', hash: 'h', currency: 'USD' }, { cfg: cfgW({ SOFTAGG_TEST_EMAIL: 'a@b.com', SOFTAGG_TEST_PHONE: '+1' }), fetchImpl: reply({}), playerIdFor: async () => 'p' })).rejects.toBeInstanceOf(SoftaggError);
   });
 });

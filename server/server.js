@@ -29,6 +29,7 @@ import { DEMO_FRAME_SOURCES } from './demoslots/catalog.js';
 import { createAgCallbackRouter } from './extcasino/ag/callbacks.js';
 import { agConfig, frameSources } from './extcasino/ag/config.js';
 import softaggCasinoRouter from './routes/softaggCasino.js';
+import { createSoftaggCallbackRouter } from './softagg/callbacks.js';
 import { softaggConfig, softaggFrameSources } from './softagg/config.js';
 import scrapeRouter from './routes/scrape.js';
 import favoritesRouter from './routes/favorites.js';
@@ -107,6 +108,8 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || '')
 // Wallet callbacks of AG GAME (server to server). Before cors / json / the general limiter on purpose: the signature is checked on the
 // raw bytes, and every player's rounds arrive from the provider's few addresses. Closed (404) until AG is configured.
 app.use('/api/ag-wallet', createAgCallbackRouter());
+// Same for SoftAggregator (GET, signed with md5(timestamp+salt); closed until SOFTAGG_WALLET=1 and the keys are set).
+app.use('/api/softagg-wallet', createSoftaggCallbackRouter()); // called by SoftAggregator, signed; off unless SOFTAGG_WALLET=1
 
 app.use('/api', cors(
   allowedOrigins.length

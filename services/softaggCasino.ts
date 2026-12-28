@@ -1,7 +1,7 @@
 // SoftAggregator preview (super admin only, free play). The browser never sees keys or the aggregator's address.
 import { request } from './api';
 
-export interface SoftStatus { visible: boolean; ready: boolean; missing: string[]; demoOnly: boolean }
+export interface SoftStatus { visible: boolean; ready: boolean; missing: string[]; demoOnly: boolean; wallet?: boolean }
 export interface SoftGame { hash: string; name: string; provider: string; providerName: string; type: string; category: string; image: string | null; demo: boolean }
 export interface SoftPage { total: number; page: number; pageSize: number; providers: { code: string; name: string }[]; games: SoftGame[] }
 
@@ -13,3 +13,5 @@ export const softGames = (p: { q?: string; provider?: string; page?: number }) =
 };
 export const softDemo = (hash: string, device: 'desktop' | 'mobile') =>
   request<{ url: string; name: string; host: string }>('/casino/softagg/demo', { method: 'POST', body: JSON.stringify({ hash, device }) });
+export const softReal = (hash: string, currency: 'ALL' | 'EUR', device: 'desktop' | 'mobile') =>
+  request<{ url: string; name: string; host: string }>('/casino/softagg/real', { method: 'POST', body: JSON.stringify({ hash, currency, device }) });

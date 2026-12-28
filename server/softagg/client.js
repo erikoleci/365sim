@@ -1,5 +1,6 @@
 import { createHmac } from 'crypto';
 import { softaggConfig } from './config.js';
+import { playerIdFor } from '../extcasino/wallet.js';
 
 export class SoftaggError extends Error {
   constructor(kind, message) { super(message); this.name = 'SoftaggError'; this.kind = kind; } // CONFIG | TRANSPORT | BAD_RESPONSE | BUSINESS
@@ -61,6 +62,26 @@ export async function demoLaunchUrl({ userId, hash, device = 'desktop', lang = '
   const cfg = opts.cfg ?? softaggConfig();
   const url = await softPost('getGameDemo', {
     ...demoPlayer(userId, cfg), gameid: hash, lang, currency, device: device === 'mobile' ? 'mobile' : 'desktop', homeurl: '',
+  }, { ...opts, cfg });
+  if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new SoftaggError('BAD_RESPONSE', 'The launch address is not an https link');
+  return url;
+}
+
+// Real-money launch (our credit): only for a player the wallet callbacks accept (a super admin while the test lasts). The aggregator
+// refuses test or placeholder email addresses, so the real email and phone come from the .env of the server, never invented.
+export async function realLaunchUrl({ userId, hash, currency, device = 'desktop', lang = 'en', email: givenEmail, phone: givenPhone }, opts = {}) {
+  const cfg = opts.cfg ?? softaggConfig();
+  if (!cfg.wallet) throw new SoftaggError('CONFIG', 'Wallet play is off: set SOFTAGG_WALLET=1');
+  if (!['ALL', 'EUR'].includes(currency)) throw new SoftaggError('BAD_RESPONSE', 'currency must be ALL or EUR');
+  const username = await (opts.playerIdFor ?? playerIdFor)('softagg', userId);
+  // Email and phone: the explicit values if given, otherwise built from this site's own data as agreed with the provider
+  // (SOFTAGG_PLAYER_EMAIL_DOMAIN: <player id>@<domain>, SOFTAGG_PLAYER_PHONE: one number for all).
+  const email = givenEmail || (cfg.playerEmailDomain ? `${username}@${cfg.playerEmailDomain}` : '');
+  const phone = givenPhone || cfg.playerPhone;
+  if (!email || !phone) throw new SoftaggError('CONFIG', 'Set SOFTAGG_PLAYER_EMAIL_DOMAIN and SOFTAGG_PLAYER_PHONE (as agreed with the provider) or SOFTAGG_TEST_EMAIL and SOFTAGG_TEST_PHONE in .env');
+  const url = await softPost('getGame', {
+    user_username: username, user_password: createHmac('sha256', cfg.salt).update(`real:${userId}`).digest('hex').slice(0, 24),
+    gameid: hash, lang, currency, email, phone, device: device === 'mobile' ? 'mobile' : 'desktop', homeurl: '', play_for_fun: 0,
   }, { ...opts, cfg });
   if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new SoftaggError('BAD_RESPONSE', 'The launch address is not an https link');
   return url;

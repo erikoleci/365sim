@@ -17,7 +17,11 @@ export function softaggConfig(env = process.env) {
   if (!password) missing.push('SOFTAGG_API_PASSWORD');
   if (!salt) missing.push('SOFTAGG_SALT_KEY');
   if (!/^https:\/\//.test(baseUrl)) missing.push('SOFTAGG_API_URL must be https');
-  return { enabled: env.SOFTAGG_ENABLED === '1', ready: missing.length === 0, missing, baseUrl, login, password, salt, gameHosts, timeoutMs: 15000 };
+  const wallet = env.SOFTAGG_WALLET === '1';
+  const playerEmailDomain = String(env.SOFTAGG_PLAYER_EMAIL_DOMAIN || '').trim().toLowerCase();
+  const playerPhone = String(env.SOFTAGG_PLAYER_PHONE || '').trim();
+  const walletRoles = env.SOFTAGG_WALLET_ROLES === 'all' ? 'all' : 'super'; // who may play with our credit: super admin only until the test is done
+  return { wallet, playerEmailDomain, playerPhone, walletRoles, enabled: env.SOFTAGG_ENABLED === '1', ready: missing.length === 0, missing, baseUrl, login, password, salt, gameHosts, timeoutMs: 15000 };
 }
 
 export const hostAllowed = (cfg, host) => cfg.gameHosts.includes('*') || cfg.gameHosts.some((h) => (h.startsWith('.') ? host.endsWith(h) : host === h));
