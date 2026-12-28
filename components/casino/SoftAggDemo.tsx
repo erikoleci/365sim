@@ -31,6 +31,12 @@ const SoftAggDemo: React.FC<Props> = ({ status, balance = 0, balanceEur = 0, onS
 
   useEffect(() => { if (!status.ready) return undefined; const id = window.setTimeout(() => load(1, true), 250); return () => window.clearTimeout(id); }, [q, provider, status.ready, load]);
 
+  const open = (g: soft.SoftGame) => {
+    if (g.demo) return play(g, false);
+    if (status.wallet) return play(g, true);
+    setError(t('Kjo lojë nuk ka demo falas te SoftAggregator. Për ta provuar duhet të ndezet loja me kredi (SOFTAGG_WALLET=1).'));
+    return undefined;
+  };
   const play = (g: soft.SoftGame, real = false) => {
     setOpening(g.hash); setError('');
     const device = window.innerWidth < 700 ? 'mobile' : 'desktop';
@@ -58,8 +64,8 @@ const SoftAggDemo: React.FC<Props> = ({ status, balance = 0, balanceEur = 0, onS
       <div className="ag-grid" aria-busy={state === 'loading'}>
         {games.map((g) => (
           <article key={g.hash} className="ag-card">
-            <button type="button" className="ag-card-main" onClick={() => play(g)} disabled={opening === g.hash} aria-label={`${g.name}, ${g.providerName}`}>
-              <span className="ag-media"><GameCover name={g.name} image={g.image} vendor={g.provider} />{opening === g.hash && <span className="ag-over ag-over-on"><span className="ag-spin" /></span>}</span>
+            <button type="button" className="ag-card-main" onClick={() => open(g)} disabled={opening === g.hash} aria-label={`${g.name}, ${g.providerName}`}>
+              <span className="ag-media">{g.demo && <span style={{ position: 'absolute', top: 6, left: 6, zIndex: 2, background: 'rgba(0,0,0,.65)', color: '#f5c518', fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 6 }}>Demo</span>}<GameCover name={g.name} image={g.image} vendor={g.provider} />{opening === g.hash && <span className="ag-over ag-over-on"><span className="ag-spin" /></span>}</span>
               <span className="ag-meta"><b>{g.name}</b><i>{g.providerName}</i></span>
             </button>
             {status.wallet && <button type="button" className="ag-btn" style={{ width: '100%', marginTop: 4 }} onClick={() => play(g, true)} disabled={opening === g.hash}>{t('Luaj me kredi')} ({cur === 'EUR' ? '€' : 'L'})</button>}

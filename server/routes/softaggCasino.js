@@ -29,7 +29,7 @@ router.get('/games', async (req, res) => {
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 60);
     const provider = String(req.query.provider || '').trim();
     const page = Math.max(1, Math.min(500, parseInt(String(req.query.page), 10) || 1));
-    const filtered = games.filter((g) => g.demo && (!provider || g.provider === provider) && (!q || g.name.toLowerCase().includes(q)));
+    const filtered = games.filter((g) => (!provider || g.provider === provider) && (!q || g.name.toLowerCase().includes(q)));
     const providers = [...new Map(games.map((g) => [g.provider, g.providerName])).entries()].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
     res.json({ total: filtered.length, page, pageSize: PAGE, providers, games: filtered.slice((page - 1) * PAGE, page * PAGE) });
   } catch (e) { return sendError(res, e); }
