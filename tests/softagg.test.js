@@ -18,6 +18,11 @@ describe('SoftAggregator configuration', () => {
     expect(softaggConfig(env()).ready).toBe(true);
     expect(softaggConfig(env({ SOFTAGG_API_URL: 'http://x.example' })).ready).toBe(false);
   });
+  it('also reads the plain names from the provider welcome message', () => {
+    const c = softaggConfig({ SOFTAGG_ENABLED: '1', API_LOGIN: 'l', API_PASSWORD: 'p', SALT_KEY: 's', API_BASE_URL: 'https://api.softaggregator.com/api/v1' });
+    expect(c).toMatchObject({ ready: true, login: 'l', password: 'p', salt: 's' });
+    expect(softaggConfig({ SOFTAGG_ENABLED: '1', SOFTAGG_API_LOGIN: 'x', API_LOGIN: 'l', API_PASSWORD: 'p', SALT_KEY: 's' }).login).toBe('x');
+  });
   it('frame hosts: exact, wildcard suffix and any', () => {
     const c = softaggConfig(env({ SOFTAGG_GAME_HOSTS: 'a.example.com,.cdn.example.net' }));
     expect(hostAllowed(c, 'a.example.com')).toBe(true);

@@ -5,10 +5,11 @@ const DEFAULT_URL = 'https://api.softaggregator.com/api/v1';
 const list = (v) => String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 export function softaggConfig(env = process.env) {
-  const baseUrl = String(env.SOFTAGG_API_URL || DEFAULT_URL).trim().replace(/\/+$/, '');
-  const login = String(env.SOFTAGG_API_LOGIN || '').trim();
-  const password = String(env.SOFTAGG_API_PASSWORD || '').trim();
-  const salt = String(env.SOFTAGG_SALT_KEY || '').trim();
+  // The account's keys may already sit in .env under the plain names the provider's welcome message uses (API_LOGIN, API_PASSWORD, SALT_KEY, API_BASE_URL).
+  const baseUrl = String(env.SOFTAGG_API_URL || env.API_BASE_URL || DEFAULT_URL).trim().replace(/\/+$/, '');
+  const login = String(env.SOFTAGG_API_LOGIN || env.API_LOGIN || '').trim();
+  const password = String(env.SOFTAGG_API_PASSWORD || env.API_PASSWORD || '').trim();
+  const salt = String(env.SOFTAGG_SALT_KEY || env.SALT_KEY || '').trim();
   const gameHosts = list(env.SOFTAGG_GAME_HOSTS); // hosts the demo frame may load from ('*' = any https host)
   const missing = [];
   if (env.SOFTAGG_ENABLED !== '1') missing.push('SOFTAGG_ENABLED=1');
