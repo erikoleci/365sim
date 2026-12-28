@@ -24,6 +24,8 @@ import adminRouter from './routes/admin.js';
 import agentRouter from './routes/agent.js';
 import casinoRouter from './routes/casino.js';
 import agCasinoRouter from './routes/agCasino.js';
+import demoSlotsRouter from './routes/demoSlots.js';
+import { DEMO_FRAME_SOURCES } from './demoslots/catalog.js';
 import { createAgCallbackRouter } from './extcasino/ag/callbacks.js';
 import { agConfig, frameSources } from './extcasino/ag/config.js';
 import scrapeRouter from './routes/scrape.js';
@@ -83,7 +85,7 @@ app.use(helmet({
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
       'img-src': ["'self'", 'data:', 'https:'],
       // Games of the external casino provider open in a frame: only from the hosts in AG_GAME_HOSTS (none while AG is off).
-      'frame-src': ["'self'", ...frameSources(agConfig())],
+      'frame-src': ["'self'", ...DEMO_FRAME_SOURCES, ...frameSources(agConfig())],
     },
   },
 }));
@@ -187,6 +189,7 @@ app.use('/api/admin/1xbet', xbetOddsRouter);
 app.use('/api/admin/1-3plus', threePlusRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/agent', agentRouter);
+app.use('/api/casino/demo', demoSlotsRouter);
 app.use('/api/casino/ag', agCasinoRouter); // before the general casino router: it has its own switch
 app.use('/api/casino', casinoRouter);
 app.use('/api/scrape', scrapeRouter);

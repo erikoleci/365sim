@@ -75,4 +75,10 @@ export const enCasino: Record<string, string> = {
   "Lojërat tona": "Our games",
   "Lojërat e ofruesit ende nuk janë aktivizuar": "The provider games are not activated yet",
   "Kjo lojë nuk është në dispozicion tani": "This game is not available right now",
+  "Demo falas": "Free demos",
+  "Vetëm për provë.": "For trying out only.",
+  "Këto lojëra kanë paratë e tyre të lojës. Kreditet e tua nuk preken dhe fitimet nuk shtohen në balancë. 365sim nuk është partner zyrtar i studiove.": "These games have their own play money. Your credits are not touched and wins are not added to your balance. 365sim is not an official partner of the studios.",
+  "Provo": "Try",
+  "Pa lidhje me kreditet e lojtarëve": "Not connected to the players' credits",
+  "Kush i sheh demot": "Who sees the demos",
 };

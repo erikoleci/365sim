@@ -5,8 +5,8 @@
 .ag button:focus-visible, .ag input:focus-visible, .ag-frame button:focus-visible, .ag-switch button:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; }
 .ag i { font-style: normal; }
 
-.ag-switch { display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 14px; background: #150a2a; border: 1px solid var(--ln); width: fit-content; max-width: 100%; }
-.ag-switch button { padding: 9px 18px; border-radius: 10px; font-weight: 800; font-size: 14px; color: #b3a3cf; }
+.ag-switch { display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 14px; background: #150a2a; border: 1px solid var(--ln); width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ag-switch button { white-space: nowrap; padding: 9px 18px; border-radius: 10px; font-weight: 800; font-size: 14px; color: #b3a3cf; }
 .ag-switch button[aria-pressed='true'] { background: linear-gradient(180deg, #ffeeb0, var(--g) 55%, var(--g2)); color: #22103f; }
 
 .ag-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -54,6 +54,7 @@
 .ag-over-on { opacity: 1; align-items: center; padding: 0; background: rgba(13,6,25,.7); }
 .ag-card-main:hover .ag-over, .ag-card-main:focus-visible .ag-over { opacity: 1; }
 .ag-play, .ag-btn { display: inline-block; padding: 9px 22px; border-radius: 10px; font-size: 14px; font-weight: 900; color: #22103f !important; background: linear-gradient(180deg, #ffeeb0, var(--g) 55%, var(--g2)); }
+.ag-demo { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 800; color: #22103f; background: var(--g); }
 .ag-meta { display: block; padding: 8px 2px 0; }
 .ag-meta b, .ag-meta i { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-meta b { font-size: 14px; font-weight: 700; } .ag-meta i { font-size: 12px; color: var(--mut); }

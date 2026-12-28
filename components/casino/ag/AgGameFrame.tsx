@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { agBalance } from '../../../services/agCasino';
 import { useI18n } from '../../../i18n';
 
-interface Props { url: string; name: string; balance: string; onSetBalance: (balance: number, balanceEur?: number) => void; onClose: () => void; onRetry: () => void }
+interface Props { url: string; name: string; balance: string; /** Left out for a demo: then the 365sim balance is not asked for. */ onSetBalance?: (balance: number, balanceEur?: number) => void; onClose: () => void; onRetry: () => void }
 
 // The provider's game in a full-screen frame under our own bar. The frame may not navigate the site itself (no top navigation).
 const AgGameFrame: React.FC<Props> = ({ url, name, balance, onSetBalance, onClose, onRetry }) => {
@@ -12,7 +12,7 @@ const AgGameFrame: React.FC<Props> = ({ url, name, balance, onSetBalance, onClos
   const [slow, setSlow] = useState(false);
   const closeRef = useRef(onClose); closeRef.current = onClose;
   const setRef = useRef(onSetBalance); setRef.current = onSetBalance;
-  const refresh = useCallback(() => agBalance().then((b) => setRef.current(b.balance, b.balanceEur)).catch(() => {}), []);
+  const refresh = useCallback(() => (setRef.current ? agBalance().then((b) => setRef.current?.(b.balance, b.balanceEur)).catch(() => {}) : Promise.resolve()), []);
 
   useEffect(() => {
     const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
