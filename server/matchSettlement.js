@@ -6,7 +6,7 @@ import { voteCounters } from './statVote.js';
 import pool from './db.js';
 import { isShootoutMarket, shootoutLegOutcome } from './shootout.js';
 import { loadShootout } from './shootoutStore.js';
-import { sameFixture } from './fixtureDedupe.js';
+import { sameFixture, sameFlashscoreFixture } from './fixtureDedupe.js';
 import { pickLiveTwin as pickLiveTwinRow, eventSourceIdFor, fixtureRecordIds } from './liveTwin.js';
 import { looseSameClub, strictSameFixture, LINK_START_TOLERANCE_MS } from './fixtureLink.js';
 export { strictSameFixture, LINK_START_TOLERANCE_MS };
@@ -1841,7 +1841,7 @@ export function pickLiveTwin(leg, candidates, now = Date.now()) {
     const sameKickoffMinute = Math.abs(start - ref) <= 10 * 60000;
     const strict = strictSameFixture(self, c);
     if (strict) strictHits.push(c.id);
-    if (!strict && !sameFixture(wanted, candTeams) && !(sameKickoffMinute && looseSameFixture(wanted, candTeams))) continue;
+    if (!strict && !sameFixture(wanted, candTeams) && !(sameKickoffMinute && looseSameFixture(wanted, candTeams)) && !sameFlashscoreFixture({ id: leg.match_id }, c)) continue; // last: both records linked to one Flashscore fixture (Al Ahly SC / Al Ahly Cairo)
     const gap = Math.abs(start - ref);
     if (!best || gap < best.gap) best = { id: c.id, gap, strict };
   }
