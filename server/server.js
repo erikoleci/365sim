@@ -24,10 +24,13 @@ import adminRouter from './routes/admin.js';
 import agentRouter from './routes/agent.js';
 import casinoRouter from './routes/casino.js';
 import agCasinoRouter from './routes/agCasino.js';
+import hzuraCasinoRouter from './routes/hzuraCasino.js';
+import { createHzuraCallbackRouter } from './extcasino/hzura/callbacks.js';
 import demoSlotsRouter from './routes/demoSlots.js';
 import { DEMO_FRAME_SOURCES } from './demoslots/catalog.js';
 import { createAgCallbackRouter } from './extcasino/ag/callbacks.js';
 import { agConfig, frameSources } from './extcasino/ag/config.js';
+import { hzuraConfig, frameSources as hzuraFrameSources } from './extcasino/hzura/config.js';
 import softaggCasinoRouter from './routes/softaggCasino.js';
 import { createSoftaggCallbackRouter } from './softagg/callbacks.js';
 import { softaggConfig, softaggFrameSources } from './softagg/config.js';
@@ -88,7 +91,7 @@ app.use(helmet({
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
       'img-src': ["'self'", 'data:', 'https:'],
       // Games of the external casino provider open in a frame: only from the hosts in AG_GAME_HOSTS (none while AG is off).
-      'frame-src': ["'self'", ...DEMO_FRAME_SOURCES, ...frameSources(agConfig()), ...softaggFrameSources(softaggConfig())],
+      'frame-src': ["'self'", ...DEMO_FRAME_SOURCES, ...frameSources(agConfig()), ...hzuraFrameSources(hzuraConfig()), ...softaggFrameSources(softaggConfig())],
     },
   },
 }));
@@ -108,6 +111,8 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || '')
 // Wallet callbacks of AG GAME (server to server). Before cors / json / the general limiter on purpose: the signature is checked on the
 // raw bytes, and every player's rounds arrive from the provider's few addresses. Closed (404) until AG is configured.
 app.use('/api/ag-wallet', createAgCallbackRouter());
+// HZURA GAME wallet (one address, signed with HMAC-SHA256 of timestamp.body); closed (404) until HZURA_ENABLED=1 and the keys are set.
+app.use('/api/hzura-wallet', createHzuraCallbackRouter());
 // Same for SoftAggregator (GET, signed with md5(timestamp+salt); closed until SOFTAGG_WALLET=1 and the keys are set).
 app.use('/api/softagg-wallet', createSoftaggCallbackRouter()); // called by SoftAggregator, signed; off unless SOFTAGG_WALLET=1
 
@@ -197,6 +202,7 @@ app.use('/api/agent', agentRouter);
 app.use('/api/casino/demo', demoSlotsRouter);
 app.use('/api/casino/softagg', softaggCasinoRouter); // SoftAggregator preview (super admin, demo only)
 app.use('/api/casino/ag', agCasinoRouter); // before the general casino router: it has its own switch
+app.use('/api/casino/hzura', hzuraCasinoRouter); // HZURA GAME, its own switch too
 app.use('/api/casino', casinoRouter);
 app.use('/api/scrape', scrapeRouter);
 app.use('/api/favorites', favoritesRouter);

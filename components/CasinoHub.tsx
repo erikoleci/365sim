@@ -37,6 +37,7 @@ import GameShell from './casino/GameShell';
 import { TILES, LIVE_TILES } from './casino/lobby/catalog';
 import type { Tile } from './casino/lobby/catalog';
 import AgCasino from './casino/ag/AgCasino';
+import { hzuraApi, hzuraStatus } from '../services/hzuraCasino';
 import SoftAggDemo from './casino/SoftAggDemo';
 import { softStatus, type SoftStatus } from '../services/softaggCasino';
 import { agStatus, type AgStatus } from '../services/agCasino';
@@ -68,16 +69,18 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   // Games of the external providers (AG GAME): a second section, drawn only when the server says this account may see it.
   const { t } = useI18n();
   const [ag, setAg] = useState<AgStatus | null>(null);
-  const [section, setSection] = useState<'own' | 'ag' | 'demo' | 'soft'>('own');
+  const [hz, setHz] = useState<AgStatus | null>(null); // HZURA GAME, a section of its own
+  const [section, setSection] = useState<'own' | 'ag' | 'hz' | 'demo' | 'soft'>('own');
   const [soft, setSoft] = useState<SoftStatus | null>(null);
   useEffect(() => { softStatus().then((s) => setSoft(s.visible ? s : null)).catch(() => setSoft(null)); }, []); // super admin only: others get 403 and see nothing
   const [demo, setDemo] = useState<DemoData | null>(null);
   useEffect(() => { demoSlots().then((d) => setDemo(d.visible ? d : null)).catch(() => setDemo(null)); }, []);
+  useEffect(() => { hzuraStatus().then((s) => setHz(s.visible ? s : null)).catch(() => setHz(null)); }, []);
   useEffect(() => { agStatus().then((s) => setAg(s.visible ? s : null)).catch(() => setAg(null)); }, []);
   // The table games are played in lek: a euro-only account gets the slots only.
   // The section of our own games can be closed by the super admin; the admin preview (showAllGames) always shows it.
   const ownShown = ownOpen || showAllGames;
-  useEffect(() => { if (!ownShown && section === 'own') setSection(ag ? 'ag' : demo ? 'demo' : soft ? 'soft' : 'own'); }, [ownShown, section, ag, demo, soft]);
+  useEffect(() => { if (!ownShown && section === 'own') setSection(ag ? 'ag' : hz ? 'hz' : demo ? 'demo' : soft ? 'soft' : 'own'); }, [ownShown, section, ag, hz, demo, soft]);
   const open = (key: string) => (showAllGames || !disabled.includes(key)) && (!euroOnly || key === 'slots');
 
   const [loadingTile, setLoadingTile] = useState<{ game: NonNullable<typeof activeGame>; name: string; img?: string; art?: React.ReactNode } | null>(null);
@@ -125,15 +128,16 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
     <div className="p-2 sm:p-4 text-white min-h-[80vh]">
       {musicBtn}
       {loadingTile && <GameLoader name={loadingTile.name} img={loadingTile.img} art={loadingTile.art} onDone={() => { setActiveGame(loadingTile.game); setLoadingTile(null); }} />}
-      {(ag || demo || soft) && (
+      {(ag || hz || demo || soft) && (
         <div className="ag-switch" role="group" aria-label={t('Kazino')}>
           {ownShown && <button type="button" aria-pressed={section === 'own'} onClick={() => setSection('own')}>{t('Lojërat tona')}</button>}
           {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => setSection('ag')}>{'AG GAME'}</button>}
+          {hz && <button type="button" aria-pressed={section === 'hz'} onClick={() => setSection('hz')}>{'HZURA GAME'}</button>}
           {demo && <button type="button" aria-pressed={section === 'demo'} onClick={() => setSection('demo')}>{t('Demo falas')}</button>}
           {soft && <button type="button" aria-pressed={section === 'soft'} onClick={() => setSection('soft')}>{t('Prototipe')}</button>}
         </div>
       )}
-      {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ownShown ? <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
+      {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} />   : hz && section === 'hz' ? <AgCasino key="hz" api={hzuraApi} title="HZURA GAME" status={hz} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ownShown ? <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
         slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} /> : <div className="text-center text-gray-400 py-16 text-sm">{t('Kazinoja nuk është e hapur tani.')}</div>}
     </div>
   );

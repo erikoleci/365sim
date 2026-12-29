@@ -101,6 +101,14 @@ services:
       AG_CALLBACK_IPS: ${AG_CALLBACK_IPS:-}
       AG_LANGUAGE: ${AG_LANGUAGE:-en}
       AG_CONTRACT: ${AG_CONTRACT:-}
+      HZURA_ENABLED: ${HZURA_ENABLED:-0}
+      HZURA_BASE_URL: ${HZURA_BASE_URL:-}
+      HZURA_API_KEY: ${HZURA_API_KEY:-}
+      HZURA_SIGNING_SECRET: ${HZURA_SIGNING_SECRET:-}
+      HZURA_GAME_HOSTS: ${HZURA_GAME_HOSTS:-}
+      HZURA_CALLBACK_IPS: ${HZURA_CALLBACK_IPS:-}
+      HZURA_LANGUAGE: ${HZURA_LANGUAGE:-en-US}
+      HZURA_RETURN_URL: ${HZURA_RETURN_URL:-}
       # SoftAggregator (preview + wallet, docs in server/softagg). Çelësat vetëm në .env; pa SOFTAGG_ENABLED=1 nuk ndodh asgjë.
       SOFTAGG_ENABLED: ${SOFTAGG_ENABLED:-0}
       SOFTAGG_WALLET: ${SOFTAGG_WALLET:-0}

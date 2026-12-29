@@ -6,7 +6,14 @@ import { stopMusic } from '../casinoMusic';
 import GameCover from './GameCover';
 import AgGameFrame from './AgGameFrame';
 
+// The functions that talk to a provider's section. AG GAME and HZURA GAME have the same shape, so one lobby draws both.
+export interface ProviderApi {
+  lobby: () => Promise<ag.AgLobbyData>; games: typeof ag.agGames; toggleFavorite: typeof ag.agToggleFavorite; launch: typeof ag.agLaunch; history: typeof ag.agHistory;
+}
+const AG_API: ProviderApi = { lobby: ag.agLobby, games: ag.agGames, toggleFavorite: ag.agToggleFavorite, launch: ag.agLaunch, history: ag.agHistory };
+
 interface Props {
+  api?: ProviderApi; title?: string;
   status: ag.AgStatus; balance: number; balanceEur: number; accountCurrency: 'ALL' | 'EUR' | 'BOTH';
   onSetBalance: (balance: number, balanceEur?: number) => void;
 }
@@ -14,7 +21,7 @@ type View = 'games' | 'favorites' | 'recent' | 'history';
 const money = (n: number) => Number(n || 0).toLocaleString(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sym = (c: 'ALL' | 'EUR') => (c === 'EUR' ? '€' : 'L');
 
-const AgCasino: React.FC<Props> = ({ status, balance, balanceEur, accountCurrency, onSetBalance }) => {
+const AgCasino: React.FC<Props> = ({ api = AG_API, title = 'AG GAME', status, balance, balanceEur, accountCurrency, onSetBalance }) => {
   const { t } = useI18n();
   const [lobby, setLobby] = useState<ag.AgLobbyData | null>(null);
   const [lobbyError, setLobbyError] = useState('');
@@ -36,29 +43,29 @@ const AgCasino: React.FC<Props> = ({ status, balance, balanceEur, accountCurrenc
   const shown = wallet ?? (accountCurrency === 'EUR' ? 'EUR' : 'ALL');
   const balanceText = `${money(shown === 'EUR' ? balanceEur : balance)} ${sym(shown)}`;
 
-  const loadLobby = useCallback(() => { setLobbyError(''); ag.agLobby().then(setLobby).catch((e) => setLobbyError(e?.message || '')); }, []);
+  const loadLobby = useCallback(() => { setLobbyError(''); api.lobby().then(setLobby).catch((e) => setLobbyError(e?.message || '')); }, [api]);
   useEffect(loadLobby, [loadLobby]);
   useEffect(() => { const id = window.setTimeout(() => setQ(typed.trim()), 250); return () => window.clearTimeout(id); }, [typed]);
 
   const seq = useRef(0); // an older, slower answer never replaces a newer one
   const loadGames = useCallback((p: number) => {
     const n = ++seq.current; setState('loading'); if (p === 1) setGames([]);
-    ag.agGames({ q, provider, category, page: p }).then((r) => {
+    api.games({ q, provider, category, page: p }).then((r) => {
       if (n !== seq.current) return;
       setGames((g) => (p === 1 ? r.games : [...g, ...r.games])); setTotal(r.total); setPage(p); setState('ready');
     }).catch((e) => { if (n === seq.current) { setError(e?.message || ''); setState('error'); } });
-  }, [q, provider, category]);
+  }, [api, q, provider, category]);
   useEffect(() => { loadGames(1); }, [loadGames]);
 
   const loadHistory = useCallback((before?: number) => {
-    ag.agHistory(before).then((r) => { setHistory((h) => (before ? [...(h || []), ...r.rows] : r.rows)); setMoreHistory(r.rows.length === 30); }).catch((e) => setNotice(e?.message || ''));
-  }, []);
+    api.history(before).then((r) => { setHistory((h) => (before ? [...(h || []), ...r.rows] : r.rows)); setMoreHistory(r.rows.length === 30); }).catch((e) => setNotice(e?.message || ''));
+  }, [api]);
   useEffect(() => { if (view === 'history') { setHistory(null); loadHistory(); } }, [view, loadHistory]);
 
   const favs = new Set(lobby?.favorites.map((g) => g.code));
   const toggleFav = async (g: ag.AgGame) => {
     try {
-      const { favorited } = await ag.agToggleFavorite(g.code);
+      const { favorited } = await api.toggleFavorite(g.code);
       setLobby((l) => l && ({ ...l, favorites: favorited ? [g, ...l.favorites.filter((x) => x.code !== g.code)] : l.favorites.filter((x) => x.code !== g.code) }));
     } catch (e: any) { setNotice(e?.message || ''); }
   };
@@ -69,7 +76,7 @@ const AgCasino: React.FC<Props> = ({ status, balance, balanceEur, accountCurrenc
     setOpening(g.code); setNotice('');
     try {
       const phone = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
-      const r = await ag.agLaunch(g.code, wallet, phone ? 'PHONE' : 'PC');
+      const r = await api.launch(g.code, wallet, phone ? 'PHONE' : 'PC');
       stopMusic(); setActive({ game: g, url: r.url, key: Date.now() });
     } catch (e: any) { setNotice(e?.message || t('Loja nuk u hap. Provo përsëri pas pak.')); } finally { setOpening(null); }
   };
@@ -90,7 +97,7 @@ const AgCasino: React.FC<Props> = ({ status, balance, balanceEur, accountCurrenc
   return (
     <section className="ag">
       <header className="ag-head">
-        <div><h2>{'AG GAME'}</h2><p>{t('Kredite virtuale, pa para reale')}{lobby ? ` · ${t('{n} lojëra', { n: lobby.total.toLocaleString(getLocale()) })}` : ''}</p></div>
+        <div><h2>{title}</h2><p>{t('Kredite virtuale, pa para reale')}{lobby ? ` · ${t('{n} lojëra', { n: lobby.total.toLocaleString(getLocale()) })}` : ''}</p></div>
         <div className="ag-wallet">
           <span className="tabular-nums">{balanceText}</span>
           {wallets.length > 1 && <span className="ag-cur" role="group" aria-label={t('Monedha')}>{wallets.map((c) => <button key={c} type="button" aria-pressed={wallet === c} onClick={() => setPicked(c)}>{sym(c)}</button>)}</span>}

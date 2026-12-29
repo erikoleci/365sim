@@ -3,6 +3,7 @@ import * as api from '../services/api';
 import CasinoHub from './CasinoHub';
 import CasinoProfilesPanel from './CasinoProfilesPanel';
 import AgAdminPanel from './casino/ag/AgAdminPanel';
+import HzuraAdminPanel from './casino/ag/HzuraAdminPanel';
 import DemoAdminPanel from './casino/demo/DemoAdminPanel';
 
 const MODES: { value: api.CasinoMode; label: string; hint: string }[] = [
@@ -109,6 +110,7 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
       </div>
 
       <AgAdminPanel />
+      <HzuraAdminPanel />
       <DemoAdminPanel />
 
       <CasinoProfilesPanel />
