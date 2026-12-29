@@ -50,6 +50,12 @@ describe('AG /wallet/win with numeric times', () => {
   it('still accepts times as text', async () => {
     expect((await (await post({ ...win, betTime: '1703498999000', settledTime: '1703499000000' })).json()).code).toBe('C10000');
   });
+  it('accepts isFree / isEnd missing, as text or as 0/1', async () => {
+    const { isFree, isEnd, ...rest } = win;
+    expect((await (await post({ ...rest, betTime: 1, settledTime: 2 })).json()).code).toBe('C10000');
+    expect((await (await post({ ...rest, isFree: 'false', isEnd: 1, betTime: 1, settledTime: 2 })).json()).code).toBe('C10000');
+    expect((await (await post({ ...rest, isFree: 'maybe', betTime: 1, settledTime: 2 })).json()).code).toBe('C10002');
+  });
   it('refuses a missing time', async () => {
     expect((await (await post({ ...win, betTime: 1703498999000 })).json()).code).toBe('C10002');
     expect(wallet.applySettle).not.toHaveBeenCalled();

@@ -32,7 +32,14 @@ const time = (b, k) => {
   if (!((typeof v === 'string' && v && v.length <= 64) || (typeof v === 'number' && Number.isSafeInteger(v) && v > 0))) throw new Refuse('C10002', `field ${k}`);
   return String(v);
 };
-const bool = (b, k) => { if (typeof b[k] !== 'boolean') throw new Refuse('C10002', `field ${k}`); return b[k]; };
+// isFree / isEnd: AG's real calls do not always send a JSON boolean. Accept true/false, "true"/"false", 1/0; a missing flag falls back to `def`.
+const flag = (b, k, def) => {
+  const v = b[k];
+  if (v === undefined || v === null || v === '') return def;
+  if (v === true || v === 1 || v === '1' || v === 'true') return true;
+  if (v === false || v === 0 || v === '0' || v === 'false') return false;
+  throw new Refuse('C10002', `field ${k}`);
+};
 
 async function checkRequest(req, endpoint, cfg, pool) {
   if (cfg.callbackIps.length && !cfg.callbackIps.includes(String(req.ip).replace(/^::ffff:/, ''))) throw new Refuse('C10003', 'ip not allowed', 403);
@@ -100,8 +107,8 @@ const HANDLERS = {
     const type = str(b, 'type', 16);
     if (type !== 'win' && type !== 'bet_win') throw new Refuse('C10002', 'field type');
     time(b, 'betTime'); time(b, 'settledTime');
-    const isFree = bool(b, 'isFree');
-    const op = { ...operation(b, p), type, betAmount: str(b, 'betAmount', 32), winAmount: str(b, 'winAmount', 32), isEnd: bool(b, 'isEnd') };
+    const isFree = flag(b, 'isFree', false);
+    const op = { ...operation(b, p), type, betAmount: str(b, 'betAmount', 32), winAmount: str(b, 'winAmount', 32), isEnd: flag(b, 'isEnd', true) };
     if (type === 'bet_win' && isFree && Number(op.betAmount) > 0) {
       if (!cfg.contract.freeStake) throw new Refuse('C10002', 'free game with a stake: AG_CONTRACT.freeStake is not set');
       op.debitStake = cfg.contract.freeStake === 'debit';
