@@ -128,7 +128,7 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
       {(ag || demo || soft) && (
         <div className="ag-switch" role="group" aria-label={t('Kazino')}>
           {ownShown && <button type="button" aria-pressed={section === 'own'} onClick={() => setSection('own')}>{t('Lojërat tona')}</button>}
-          {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => setSection('ag')}>{t('Slote nga ofruesit')}</button>}
+          {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => setSection('ag')}>{'AG GAME'}</button>}
           {demo && <button type="button" aria-pressed={section === 'demo'} onClick={() => setSection('demo')}>{t('Demo falas')}</button>}
           {soft && <button type="button" aria-pressed={section === 'soft'} onClick={() => setSection('soft')}>{t('Prototipe')}</button>}
         </div>
