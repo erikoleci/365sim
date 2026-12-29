@@ -26,6 +26,12 @@ const str = (b, k, max = 128) => {
   if (typeof v !== 'string' || !v || v.length > max) throw new Refuse(k === 'playerId' && !v ? 'G20001' : 'C10002', `field ${k}`);
   return v;
 };
+// AG's own example sends betTime / settledTime as numbers (1703498999000) although the table says string: both are accepted.
+const time = (b, k) => {
+  const v = b[k];
+  if (!((typeof v === 'string' && v && v.length <= 64) || (typeof v === 'number' && Number.isSafeInteger(v) && v > 0))) throw new Refuse('C10002', `field ${k}`);
+  return String(v);
+};
 const bool = (b, k) => { if (typeof b[k] !== 'boolean') throw new Refuse('C10002', `field ${k}`); return b[k]; };
 
 async function checkRequest(req, endpoint, cfg, pool) {
@@ -93,7 +99,7 @@ const HANDLERS = {
     const p = await playerOf(b, cfg, pool);
     const type = str(b, 'type', 16);
     if (type !== 'win' && type !== 'bet_win') throw new Refuse('C10002', 'field type');
-    str(b, 'betTime', 64); str(b, 'settledTime', 64);
+    time(b, 'betTime'); time(b, 'settledTime');
     const isFree = bool(b, 'isFree');
     const op = { ...operation(b, p), type, betAmount: str(b, 'betAmount', 32), winAmount: str(b, 'winAmount', 32), isEnd: bool(b, 'isEnd') };
     if (type === 'bet_win' && isFree && Number(op.betAmount) > 0) {
