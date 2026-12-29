@@ -130,3 +130,22 @@ describe('AG client over HTTP', () => {
     await expect(fetchCatalog({ cfg })).rejects.toMatchObject({ kind: 'BAD_RESPONSE' });
   });
 });
+
+describe('AG catalogue by category (V5)', () => {
+  it('reads the categories, then the games of each category page by page', async () => {
+    const contract = { timestampFormat: 'ms', callbacks: ['balance', 'player', 'win'], currencies: { EUR: 'DE_EUR' }, categoryPaging: true,
+      categories: { list: 'data.categoryDataList', code: 'categoryCode', name: 'categoryName' },
+      games: { list: 'data.gameItemList', code: 'gameCode', name: 'gameName', status: 'status' } };
+    const cfg = loadAgConfig(env({ AG_CONTRACT: JSON.stringify(contract) }));
+    expect(cfg.missingCatalog).toEqual([]);
+    const pages = { HOT_PG: [[{ gameCode: 'A', gameName: 'A', status: 1 }, { gameCode: 'B', gameName: 'B', status: 0 }], [{ gameCode: 'C', gameName: 'C', status: 1 }]], NEW_PG: [[{ gameCode: 'D', gameName: 'D', status: 1 }]] };
+    const sizes = { HOT_PG: 3, NEW_PG: 1 };
+    const post = async (url, b) => (url.endsWith('categories')
+      ? { json: { data: { categoryDataList: [{ categoryCode: 'HOT_PG', categoryName: 'Hot PG' }, { categoryCode: 'NEW_PG', categoryName: 'New PG' }] } } }
+      : { json: { data: { gameItemList: pages[b.categoryCode][b.pageIndex - 1] || [], totalSize: sizes[b.categoryCode] } } });
+    const out = await fetchCatalog({ cfg, post });
+    expect(out.games.map((g) => g.code)).toEqual(['A', 'C', 'D']);
+    expect(out.games[0]).toMatchObject({ vendor: 'HOT_PG', category: 'Hot PG' });
+    expect(out.vendors.map((v) => v.code)).toEqual(['HOT_PG', 'NEW_PG']);
+  });
+});

@@ -80,7 +80,7 @@ const HANDLERS = {
   },
   async player(b, cfg, pool) {
     const p = await playerOf(b, cfg, pool);
-    const have = { playerId: b.playerId, nickName: 'Player', currencyCode: p.code, balance: await readBalance(p.user.id, p.currency, pool) };
+    const have = { playerId: b.playerId, nickName: 'Player', avatarUrl: '', currencyCode: p.code, balance: await readBalance(p.user.id, p.currency, pool) };
     return Object.fromEntries(Object.entries(cfg.contract.playerResponse || {}).filter(([, from]) => from in have).map(([to, from]) => [to, have[from]]));
   },
   async bet(b, cfg, pool) {

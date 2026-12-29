@@ -27,6 +27,7 @@ const DEFAULT_CONTRACT = {
   categories: null, // { list, code, name }
   games: null, // { list, code, name, provider, category?, image? }
   gamesPageSize: 100,
+  categoryPaging: false, // true = AG's V5 way: /categories first, then /games once per category with pageIndex (the category is the vendor)
 };
 
 export function parseContract(raw) {
@@ -83,7 +84,7 @@ export function loadAgConfig(env = process.env) {
   cfg.missing = missing; // needed to talk to AG at all
   cfg.ready = missing.length === 0;
 
-  const catalog = ['providers', 'games'].filter((k) => !contract[k]).map((k) => `AG_CONTRACT.${k}`);
+  const catalog = (contract.categoryPaging ? ['categories', 'games'] : ['providers', 'games']).filter((k) => !contract[k]).map((k) => `AG_CONTRACT.${k}`);
   const launch = [];
   if (!Object.keys(contract.currencies).length) launch.push('AG_CONTRACT.currencies');
   if (!contract.callbacks.includes('balance')) launch.push('AG_CONTRACT.callbacks: balance');

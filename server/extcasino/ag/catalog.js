@@ -15,10 +15,43 @@ function readList(json, map, label) {
   return items;
 }
 
+// AG V5: the games are listed per category (pageIndex, a page has no size parameter); a category such as HOT_PG is the vendor.
+async function fetchByCategory({ cfg, post }) {
+  const { contract: c } = cfg;
+  const extra = (k) => c.requests?.[k] || {};
+  const { json: cj } = await post(PATHS.categories, extra('categories'), { cfg });
+  const cats = readList(cj, c.categories, 'categories').map((x) => ({ code: text(at(x, c.categories.code)), name: text(at(x, c.categories.name)) })).filter((x) => x.code);
+  const games = new Map();
+  for (const cat of cats) {
+    let total = Infinity; let seen = 0;
+    for (let page = 1; seen < total; page += 1) {
+      if (page > 1000) throw new AgError('BAD_RESPONSE', 'games: more than 1000 pages');
+      const { json } = await post(PATHS.games, { categoryCode: cat.code, pageIndex: page, ...extra('games') }, { cfg });
+      const items = readList(json, c.games, 'games');
+      const t = Number(at(json, 'data.totalSize'));
+      if (Number.isFinite(t)) total = t;
+      if (!items.length) break;
+      const before = games.size;
+      for (const g of items) {
+        const code = text(at(g, c.games.code)); const name = text(at(g, c.games.name));
+        if (!code || !name) throw new AgError('BAD_RESPONSE', 'games: an item has no code or name (check AG_CONTRACT.games)');
+        if (c.games.status && Number(at(g, c.games.status)) !== 1) continue; // 0 offline, 2 maintenance
+        games.set(code, { code, name, vendor: cat.code, category: cat.name || cat.code, image: c.games.image ? httpsUrl(at(g, c.games.image)) : null });
+      }
+      seen += items.length;
+      if (games.size === before && page > 1) break; // the page added nothing new: do not loop
+    }
+  }
+  if (!games.size) throw new AgError('BAD_RESPONSE', 'games: AG returned no games');
+  const used = new Set([...games.values()].map((g) => g.vendor));
+  return { vendors: cats.filter((x) => used.has(x.code)).map((x) => ({ code: x.code, name: x.name || x.code, logo: null })), games: [...games.values()] };
+}
+
 export async function fetchCatalog({ cfg = agConfig(), post = agPost } = {}) {
   if (!cfg.canSync) throw new AgError('CONFIG', `Missing: ${[...cfg.missing, ...cfg.missingCatalog].join('; ')}`);
   const { contract: c } = cfg;
   const extra = (k) => c.requests?.[k] || {};
+  if (c.categoryPaging) return fetchByCategory({ cfg, post });
   const { json: pj } = await post(PATHS.providers, extra('providers'), { cfg });
   const vendors = readList(pj, c.providers, 'providers').map((v) => ({ code: text(at(v, c.providers.code)), name: text(at(v, c.providers.name)), logo: c.providers.logo ? httpsUrl(at(v, c.providers.logo)) : null })).filter((v) => v.code && v.name);
 
