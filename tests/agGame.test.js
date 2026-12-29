@@ -149,3 +149,12 @@ describe('AG catalogue by category (V5)', () => {
     expect(out.vendors.map((v) => v.code)).toEqual(['HOT_PG', 'NEW_PG']);
   });
 });
+
+describe('AG game covers', () => {
+  it('gives a cover only to games that AG supplied one for', async () => {
+    const { imageFor } = await import('../server/extcasino/ag/catalog.js');
+    expect(imageFor('AG_HOT_PG', '126')).toBe('/ag-img/AG_HOT_PG/126.webp');
+    expect(imageFor('AG_HOT_PG', 'no-such-game')).toBeNull();
+    expect(imageFor('NOPE', '126')).toBeNull();
+  });
+});

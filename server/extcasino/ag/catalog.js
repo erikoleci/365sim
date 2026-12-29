@@ -1,6 +1,12 @@
 import defaultPool from '../../db.js';
 import { agConfig, PATHS, PROVIDER } from './config.js';
 import { agPost, AgError } from './client.js';
+import { readFileSync } from 'node:fs';
+
+// Game covers supplied by AG (public/ag-img/<category>/<gameCode>.webp). Only games that have a file get one.
+const MANIFEST = JSON.parse(readFileSync(new URL('./imageManifest.json', import.meta.url), 'utf8'));
+const HAS_IMAGE = Object.fromEntries(Object.entries(MANIFEST).map(([k, v]) => [k, new Set(v)]));
+export const imageFor = (category, code) => (HAS_IMAGE[category]?.has(code) ? `/ag-img/${encodeURIComponent(category)}/${encodeURIComponent(code)}.webp` : null);
 
 export function at(obj, path) {
   if (path === '.') return obj;
@@ -36,7 +42,7 @@ async function fetchByCategory({ cfg, post }) {
         const code = text(at(g, c.games.code)); const name = text(at(g, c.games.name));
         if (!code || !name) throw new AgError('BAD_RESPONSE', 'games: an item has no code or name (check AG_CONTRACT.games)');
         if (c.games.status && Number(at(g, c.games.status)) !== 1) continue; // 0 offline, 2 maintenance
-        games.set(code, { code, name, vendor: cat.code, category: cat.name || cat.code, image: c.games.image ? httpsUrl(at(g, c.games.image)) : null });
+        games.set(code, { code, name, vendor: cat.code, category: cat.name || cat.code, image: (c.games.image ? httpsUrl(at(g, c.games.image)) : null) || imageFor(cat.code, code) });
       }
       seen += items.length;
       if (games.size === before && page > 1) break; // the page added nothing new: do not loop
