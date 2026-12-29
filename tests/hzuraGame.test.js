@@ -37,6 +37,7 @@ describe('HZURA configuration', () => {
     expect(gameHostAllowed(c, 'a.cdn.example.net')).toBe(true);
     expect(gameHostAllowed(c, 'evil.example.org')).toBe(false);
     expect(frameSources(c)).toEqual(['https://play.example.net', 'https://*.cdn.example.net']);
+    expect(frameSources(loadHzuraConfig(env({ HZURA_FRAME_ANY: '1' })))).toEqual(['https:']);
   });
 });
 
