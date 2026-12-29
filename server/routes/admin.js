@@ -31,7 +31,8 @@ import { scopeOf, ownsRow } from '../adminScope.js';
 import { importLondon365, getLondon365Status, getLondon365CountryDebug } from '../london365.js';
 import { monthRange } from './agent.js';
 import { userMetrics, buildCommissionReport, reportRange } from '../commission.js';
-import { resultsReport } from '../casinoStats.js';
+import { resultsReport, providerParam } from '../casinoStats.js';
+import { canSeeResults } from '../casinoResultsAccess.js';
 import { buildCreditLedger, feeRateFromEnv } from '../creditLedger.js';
 import { buildAgentLedger, buildUserCredit } from '../agentCreditLedger.js';
 import { planManualResolve } from '../manualResolve.js';
@@ -994,8 +995,9 @@ router.get('/reports/results', async (req, res) => {
             ag.name AS agent_name, ag.username AS agent_username
      FROM users u LEFT JOIN users ag ON ag.id = COALESCE(u.agent_id, CASE WHEN u.role = 'AGENT' THEN u.id END)
      WHERE u.role IN ('USER', 'AGENT') AND ($1::text IS NULL OR COALESCE(u.admin_id, ag.admin_id) = $1) ORDER BY u.name`, [scope]); // agents play too: they are rows of their own group
-  const showCasino = canOpenCasino(await getCasinoAccess(), req.user.role);
-  const { rows, totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, adminId: scope, people, showCasino });
+  const provider = providerParam(req.query.provider);
+  const showCasino = await canSeeResults(req.user.role, provider);
+  const { rows, totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, adminId: scope, people, showCasino, provider });
   const agents = new Map(people.map((p) => [p.agent_id, p.agent_name ? p.agent_name + ' (' + p.agent_username + ')' : null]));
   res.json({ month: label, from, to, casinoVisible, rows: rows.map((r) => ({ ...r, agentName: agents.get(r.agentId) ?? null })), totals });
 });

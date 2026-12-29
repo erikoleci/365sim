@@ -3,7 +3,33 @@
 //   stake = what he played, payout = what he got back, net = payout - stake (positive = the player won, the house lost).
 import { userMetrics } from './commission.js';
 
-export async function casinoMetrics(pool, { rangeStart, rangeEnd, adminId = null, agentId = null }) {
+export const RESULT_PROVIDERS = ['own', 'ag', 'hzura'];
+// '' = every casino (ours + the providers), otherwise one of RESULT_PROVIDERS; anything else counts as all.
+export const providerParam = (v) => (RESULT_PROVIDERS.includes(String(v)) ? String(v) : '');
+
+// The external providers (AG, HZURA): settled bets of ext_casino_bets, the same figures from the player's side.
+async function extMetrics(pool, provider, { rangeStart, rangeEnd, adminId, agentId }) {
+  const { rows } = await pool.query(
+    `SELECT b.user_id, b.currency, COUNT(*)::int AS rounds, COALESCE(SUM(b.staked), 0) AS stake, COALESCE(SUM(b.paid), 0) AS payout
+     FROM ext_casino_bets b JOIN users u ON u.id = b.user_id
+     WHERE b.provider = $5 AND b.status = 'SETTLED' AND b.created_at >= $1 AND b.created_at < $2
+       AND ($3::text IS NULL OR COALESCE(u.admin_id, (SELECT x.admin_id FROM users x WHERE x.id = u.agent_id)) = $3)
+       AND ($4::text IS NULL OR u.agent_id = $4 OR u.id = $4)
+     GROUP BY b.user_id, b.currency`,
+    [rangeStart, rangeEnd, adminId, agentId, provider]
+  );
+  return rows.map((r) => ({ userId: r.user_id, currency: r.currency === 'EUR' ? 'EUR' : 'ALL', rounds: r.rounds, stake: Number(r.stake), payout: Number(r.payout) }));
+}
+
+export async function casinoMetrics(pool, { rangeStart, rangeEnd, adminId = null, agentId = null, provider = '' }) {
+  if (provider === 'ag' || provider === 'hzura') return extMetrics(pool, provider, { rangeStart, rangeEnd, adminId, agentId });
+  if (provider === '') {
+    const [own, ag, hz] = await Promise.all([
+      casinoMetrics(pool, { rangeStart, rangeEnd, adminId, agentId, provider: 'own' }),
+      extMetrics(pool, 'ag', { rangeStart, rangeEnd, adminId, agentId }), extMetrics(pool, 'hzura', { rangeStart, rangeEnd, adminId, agentId }),
+    ]);
+    return [...own, ...ag, ...hz];
+  }
   const { rows } = await pool.query(
     `SELECT r.user_id, r.currency, COUNT(*)::int AS rounds,
             COALESCE(SUM(r.stake), 0) AS stake, COALESCE(SUM(r.payout), 0) AS payout
@@ -52,10 +78,10 @@ export function sumResultRows(rows) {
 // Everything for one scope in one call. `people` = the players (role USER) in scope.
 // `showCasino` false (the super admin has not opened the casino for everyone): the casino figures are not even read, the
 // response says casinoVisible:false and nobody sees a casino column, block or tab.
-export async function resultsReport(pool, { rangeStart, rangeEnd, adminId = null, agentId = null, people, showCasino = true }) {
+export async function resultsReport(pool, { rangeStart, rangeEnd, adminId = null, agentId = null, people, showCasino = true, provider = '' }) {
   const [betRows, casinoRows] = await Promise.all([
     userMetrics(pool, { rangeStart, rangeEnd, adminId, agentId }),
-    showCasino ? casinoMetrics(pool, { rangeStart, rangeEnd, adminId, agentId }) : Promise.resolve([]),
+    showCasino ? casinoMetrics(pool, { rangeStart, rangeEnd, adminId, agentId, provider }) : Promise.resolve([]),
   ]);
   const rows = buildResultRows(people, betRows, casinoRows);
   return { rows, totals: sumResultRows(rows), casinoVisible: Boolean(showCasino) };

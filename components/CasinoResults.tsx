@@ -54,16 +54,17 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
   const [from, setFrom] = useState(ymd(new Date(n.getFullYear(), n.getMonth(), 1)));
   const [to, setTo] = useState(ymd(new Date(n.getFullYear(), n.getMonth() + 1, 0)));
   const [cur, setCur] = useState<Cur>('ALL');
+  const [provider, setProvider] = useState<api.ResultsProvider>('');
   const [search, setSearch] = useState('');
   const [data, setData] = useState<api.ResultsReportData | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     try {
       const p = { from, to };
-      setData(scope === 'agent' ? await api.agentFetchResults(p) : await api.adminFetchResults(p));
+      setData(scope === 'agent' ? await api.agentFetchResults(p, provider) : await api.adminFetchResults(p, provider));
       setError('');
     } catch (e: any) { setError(e?.message || t('Veprimi deshtoi')); }
-  }, [from, to, scope, t]);
+  }, [from, to, scope, provider, t]);
   useEffect(() => { load(); }, [load]);
 
   const q = search.trim().toLowerCase();
@@ -90,6 +91,11 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap gap-1 text-xs">
+        {([['', 'Të gjitha'], ['ag', 'AG GAME'], ['hzura', 'HZURA GAME'], ['own', 'Lojërat tona']] as [api.ResultsProvider, string][]).map(([k, label]) => (
+          <button key={k || 'all'} type="button" onClick={() => setProvider(k)} className={'px-3 py-1.5 rounded font-bold border ' + (provider === k ? 'bg-brand-yellow text-black border-brand-yellow' : 'bg-brand-panel text-white border-brand-divider')}>{t(label)}</button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="bg-brand-panel border border-brand-divider rounded px-2 py-1 text-white" />
         <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="bg-brand-panel border border-brand-divider rounded px-2 py-1 text-white" />

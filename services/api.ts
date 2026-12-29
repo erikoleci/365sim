@@ -1243,11 +1243,13 @@ export interface ResultsReportData { casinoVisible?: boolean; month: string; fro
 export async function fetchMyResults(period?: string | ReportPeriod) {
   return request<ResultsByCur & { month: string; casinoVisible?: boolean }>(`/bets/my-results${periodQuery(period)}`);
 }
-export async function adminFetchResults(period?: string | ReportPeriod) {
-  return request<ResultsReportData>(`/admin/reports/results${periodQuery(period)}`);
+export type ResultsProvider = '' | 'own' | 'ag' | 'hzura';
+const providerQuery = (base: string, provider?: ResultsProvider) => (provider ? `${base}${base.includes('?') ? '&' : '?'}provider=${provider}` : base);
+export async function adminFetchResults(period?: string | ReportPeriod, provider?: ResultsProvider) {
+  return request<ResultsReportData>(providerQuery(`/admin/reports/results${periodQuery(period)}`, provider));
 }
-export async function agentFetchResults(period?: string | ReportPeriod) {
-  return request<ResultsReportData>(`/agent/reports/results${periodQuery(period)}`);
+export async function agentFetchResults(period?: string | ReportPeriod, provider?: ResultsProvider) {
+  return request<ResultsReportData>(providerQuery(`/agent/reports/results${periodQuery(period)}`, provider));
 }
 
 // ---------------- odds trim: owner opens the two buttons per admin, the admin sets -0.03 / -0.06 for his players ----------------
