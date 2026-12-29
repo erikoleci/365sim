@@ -20,11 +20,12 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
   const [error, setError] = useState('');
   const [disabledGames, setDisabledGames] = useState<string[]>([]);
   const [gameKeys, setGameKeys] = useState<string[]>([]);
+  const [ownOpen, setOwnOpen] = useState(true);
 
   const load = useCallback(async () => {
     try {
       const st = await api.adminFetchSettings();
-      setMode(st.casinoAccess ?? 'super'); setDisabledGames(st.casinoDisabledGames ?? []); setGameKeys(st.casinoGameKeys ?? []);
+      setMode(st.casinoAccess ?? 'super'); setDisabledGames(st.casinoDisabledGames ?? []); setGameKeys(st.casinoGameKeys ?? []); setOwnOpen(st.casinoOwnOpen !== false);
       setReport((await api.adminCasinoReport()).rows);
     } catch (e: any) { setError(e?.message || 'Error'); }
   }, []);
@@ -34,6 +35,11 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
     if (m === mode) return;
     if (m === 'all' && !window.confirm('The casino will open to ALL players, who play with their own money. Continue?')) return;
     try { setMode((await api.adminSetCasinoAccess(m)).casinoAccess); } catch (e: any) { alert(e?.message || 'Error'); }
+  };
+
+  const changeOwn = async (open: boolean) => {
+    if (open === ownOpen) return;
+    try { setOwnOpen((await api.adminSetCasinoOwn(open)).casinoOwnOpen); } catch (e: any) { alert(e?.message || 'Error'); }
   };
 
   const toggleGame = async (key: string) => {
@@ -90,6 +96,15 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
               {g} · {disabledGames.includes(g) ? 'CLOSED' : 'OPEN'}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="bg-brand-panel border border-[#444] rounded p-4">
+        <div className="text-sm font-bold mb-1">Lojërat tona (seksioni)</div>
+        <div className="text-[11px] text-brand-textMuted mb-2">Hap ose mbyll të gjitha lojërat tona për lojtarët me një klikim. Slotet nga ofruesit (AG) kanë çelësin e vet më poshtë. Ti mund t'i hapësh gjithmonë për prova.</div>
+        <div className="flex gap-2">
+          <button onClick={() => changeOwn(true)} className={`px-3 py-2 rounded text-xs border ${ownOpen ? 'bg-green-900/30 text-green-300 border-green-700 font-bold' : 'bg-black/30 text-gray-200 border-[#444]'}`}>HAPUR</button>
+          <button onClick={() => changeOwn(false)} className={`px-3 py-2 rounded text-xs border ${!ownOpen ? 'bg-red-900/40 text-red-300 border-red-700 font-bold' : 'bg-black/30 text-gray-200 border-[#444]'}`}>MBYLLUR</button>
         </div>
       </div>
 

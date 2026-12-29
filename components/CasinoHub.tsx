@@ -63,7 +63,8 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   const euroOnly = accountCurrency === 'EUR';
   const [activeGame, setActiveGame] = useState<'slots' | 'blackjack' | 'roulette' | 'poker' | 'baccarat' | 'dice' | 'plinko' | 'mines' | 'dragontiger' | 'wheel' | 'keno' | 'scratch' | 'tumble' | 'crash' | 'hilo' | 'holdwin' | 'penalty' | 'tower' | 'horses' | 'cups' | 'liveroulette' | 'livehorses' | 'dogs' | 'livedogs' | 'livecrash' | 'livekeno' | null>(null);
   const [disabled, setDisabled] = useState<string[]>([]);
-  useEffect(() => { casinoAccess().then((a) => setDisabled(a.disabledGames || [])).catch(() => {}); }, []);
+  const [ownOpen, setOwnOpen] = useState(true);
+  useEffect(() => { casinoAccess().then((a) => { setDisabled(a.disabledGames || []); setOwnOpen(a.ownOpen !== false); }).catch(() => {}); }, []);
   // Games of the external providers (AG GAME): a second section, drawn only when the server says this account may see it.
   const { t } = useI18n();
   const [ag, setAg] = useState<AgStatus | null>(null);
@@ -74,6 +75,9 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   useEffect(() => { demoSlots().then((d) => setDemo(d.visible ? d : null)).catch(() => setDemo(null)); }, []);
   useEffect(() => { agStatus().then((s) => setAg(s.visible ? s : null)).catch(() => setAg(null)); }, []);
   // The table games are played in lek: a euro-only account gets the slots only.
+  // The section of our own games can be closed by the super admin; the admin preview (showAllGames) always shows it.
+  const ownShown = ownOpen || showAllGames;
+  useEffect(() => { if (!ownShown && section === 'own') setSection(ag ? 'ag' : demo ? 'demo' : soft ? 'soft' : 'own'); }, [ownShown, section, ag, demo, soft]);
   const open = (key: string) => (showAllGames || !disabled.includes(key)) && (!euroOnly || key === 'slots');
 
   const [loadingTile, setLoadingTile] = useState<{ game: NonNullable<typeof activeGame>; name: string; img?: string; art?: React.ReactNode } | null>(null);
@@ -123,14 +127,14 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
       {loadingTile && <GameLoader name={loadingTile.name} img={loadingTile.img} art={loadingTile.art} onDone={() => { setActiveGame(loadingTile.game); setLoadingTile(null); }} />}
       {(ag || demo || soft) && (
         <div className="ag-switch" role="group" aria-label={t('Kazino')}>
-          <button type="button" aria-pressed={section === 'own'} onClick={() => setSection('own')}>{t('Lojërat tona')}</button>
+          {ownShown && <button type="button" aria-pressed={section === 'own'} onClick={() => setSection('own')}>{t('Lojërat tona')}</button>}
           {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => setSection('ag')}>{t('Slote nga ofruesit')}</button>}
           {demo && <button type="button" aria-pressed={section === 'demo'} onClick={() => setSection('demo')}>{t('Demo falas')}</button>}
           {soft && <button type="button" aria-pressed={section === 'soft'} onClick={() => setSection('soft')}>{t('Prototipe')}</button>}
         </div>
       )}
-      {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
-        slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} />}
+      {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ownShown ? <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
+        slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} /> : <div className="text-center text-gray-400 py-16 text-sm">{t('Kazinoja nuk është e hapur tani.')}</div>}
     </div>
   );
 };

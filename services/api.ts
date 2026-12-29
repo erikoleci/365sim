@@ -438,7 +438,7 @@ export interface AdminExposureRow {
   ticket_count: number; total_exposure: number;
 }
 export async function adminFetchSettings() {
-  return request<{ ticketDeletionAllowed: boolean; casinoAccess?: CasinoMode; casinoDisabledGames?: string[]; casinoGameKeys?: string[] }>('/admin/settings');
+  return request<{ ticketDeletionAllowed: boolean; casinoAccess?: CasinoMode; casinoDisabledGames?: string[]; casinoGameKeys?: string[]; casinoOwnOpen?: boolean }>('/admin/settings');
 }
 /** Super admin: allow or forbid normal admins to delete tickets. */
 export async function adminSetTicketDeletion(allowed: boolean) {
@@ -907,7 +907,11 @@ export async function toggleFavorite(type: FavoriteType, value: string) {
 
 // ---- Casino: who may open it, and the slot games ----
 export type CasinoMode = 'off' | 'super' | 'all';
-export async function casinoAccess() { return request<{ mode: CasinoMode; allowed: boolean; disabledGames?: string[] }>('/casino/access'); }
+export async function casinoAccess() { return request<{ mode: CasinoMode; allowed: boolean; disabledGames?: string[]; ownOpen?: boolean }>('/casino/access'); }
+/** Super admin: open or close the section of our own games (the AG and demo sections have their own switches). */
+export async function adminSetCasinoOwn(open: boolean) {
+  return request<{ casinoOwnOpen: boolean }>('/admin/settings/casino-own', { method: 'PUT', body: JSON.stringify({ open }) });
+}
 /** Super admin: off / only the super admin / everybody. */
 export async function adminSetCasinoAccess(mode: CasinoMode) {
   return request<{ casinoAccess: CasinoMode }>('/admin/settings/casino-access', { method: 'PUT', body: JSON.stringify({ mode }) });

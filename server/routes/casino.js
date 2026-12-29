@@ -22,7 +22,7 @@ const settleSpins = (spins, payout) => { if (spins.length) { const diff = round2
 const scaleNumbers = (v, k) => (typeof v === 'number' ? Number((v * k).toFixed(4)) : Array.isArray(v) ? v.map((x) => scaleNumbers(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, scaleNumbers(b, k)])) : v);
 const scaleOf = async (key) => { const profile = await getProfile(key); return { profile, k: outcomeScale(profile, getCalibration(key)) }; };
 import { makeRaceToken, readRaceToken } from '../raceOdds.js';
-import { getCasinoAccess, canOpenCasino, getDisabledGames, gameKeyForPath } from '../casinoAccess.js';
+import { getCasinoAccess, canOpenCasino, getDisabledGames, gameKeyForPath, getOwnGamesOpen } from '../casinoAccess.js';
 import { PLINKO_ROWS, PLINKO_RISKS, plinkoMultipliers, minesMultiplier, MINES_TILES, dragonTigerPayout, DT_PAYOUT } from '../casinoMath.js';
 import { isSuperAdmin } from '../roles.js';
 import { WHEEL_SEGMENTS, wheelSpin } from '../wheel.js';
@@ -55,12 +55,17 @@ router.use(requireAuth);
 // Who may open the casino is a switch of the super admin (casino_access): off / only the super admin / everybody.
 router.get('/access', async (req, res) => {
   const mode = await getCasinoAccess();
-  res.json({ mode, allowed: canOpenCasino(mode, req.user.role), disabledGames: await getDisabledGames() });
+  res.json({ mode, allowed: canOpenCasino(mode, req.user.role), disabledGames: await getDisabledGames(), ownOpen: await getOwnGamesOpen() });
 });
 router.use(async (req, res, next) => {
   const mode = await getCasinoAccess();
   if (canOpenCasino(mode, req.user.role)) return next();
   return res.status(403).json({ error: 'Casino is not available' });
+});
+// The whole section of our own games can be closed by the super admin (the AG and demo sections are separate routers); he can still open it.
+router.use(async (req, res, next) => {
+  if (isSuperAdmin(req.user.role) || (await getOwnGamesOpen())) return next();
+  return res.status(403).json({ error: 'This section is not available right now', code: 'OWN_CLOSED' });
 });
 // A single game can be closed by the super admin; the super admin himself can still open it.
 router.use(async (req, res, next) => {

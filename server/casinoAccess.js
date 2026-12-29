@@ -23,6 +23,22 @@ export async function setCasinoAccess(mode) {
 
 export const canOpenCasino = (mode, role) => mode === 'all' || (mode === 'super' && isSuperAdmin(role));
 
+// The section "our own games" can be closed on its own (the other sections - AG, demo - have their own switches).
+// Closed means: players get 403 on the own games; the super admin can still open them. Unreadable -> open, so the casino never changes by accident.
+const OWN_KEY = 'casino_own_open';
+export async function getOwnGamesOpen() {
+  try {
+    const { rows } = await pool.query('SELECT value FROM kv_store WHERE key = $1', [OWN_KEY]);
+    return rows[0]?.value !== '0';
+  } catch {
+    return true;
+  }
+}
+export async function setOwnGamesOpen(open) {
+  await pool.query('INSERT INTO kv_store (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [OWN_KEY, open ? '1' : '0']);
+  return !!open;
+}
+
 // Per-game switches: the super admin can close single games (e.g. 'plinko') to players, whatever the casino mode is.
 // The super admin can still open a closed game, to test it.
 export const CASINO_GAME_KEYS = ['slots', 'roulette', 'baccarat', 'blackjack', 'videopoker', 'dice', 'plinko', 'mines', 'dragontiger', 'wheel', 'keno', 'scratch', 'tumble', 'crash', 'hilo', 'holdwin', 'penalty', 'tower', 'horses', 'cups', 'liveroulette', 'livehorses', 'dogs', 'livedogs', 'livecrash', 'livekeno'];

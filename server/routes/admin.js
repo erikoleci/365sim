@@ -25,7 +25,7 @@ import { mapEventToMatch } from '../oddsUtils.js';
 
 import { transferBalance, transferBalances, amountParts, readWallet, walletColumn, normalizeAccountCurrency, disallowedPart, accountCurrencyError } from '../ledger.js';
 import { getTicketDeletionAllowed, setTicketDeletionAllowed } from '../appSettings.js';
-import { getCasinoAccess, canOpenCasino, setCasinoAccess, CASINO_MODES, getDisabledGames, setDisabledGames, CASINO_GAME_KEYS } from '../casinoAccess.js';
+import { getCasinoAccess, canOpenCasino, setCasinoAccess, CASINO_MODES, getDisabledGames, setDisabledGames, CASINO_GAME_KEYS, getOwnGamesOpen, setOwnGamesOpen } from '../casinoAccess.js';
 import { isAdminRole, isSuperAdmin, ROLE_ADMIN } from '../roles.js';
 import { scopeOf, ownsRow } from '../adminScope.js';
 import { importLondon365, getLondon365Status, getLondon365CountryDebug } from '../london365.js';
@@ -1759,7 +1759,7 @@ router.get('/dashboard/kpi', async (req, res) => {
 // Switch: may normal admins delete tickets? Everybody reads it (the panel hides the button), only the super
 // admin changes it.
 router.get('/settings', async (req, res) => {
-  res.json({ ticketDeletionAllowed: await getTicketDeletionAllowed(), casinoAccess: await getCasinoAccess(), casinoDisabledGames: await getDisabledGames(), casinoGameKeys: CASINO_GAME_KEYS });
+  res.json({ ticketDeletionAllowed: await getTicketDeletionAllowed(), casinoAccess: await getCasinoAccess(), casinoDisabledGames: await getDisabledGames(), casinoGameKeys: CASINO_GAME_KEYS, casinoOwnOpen: await getOwnGamesOpen() });
 });
 // Super admin: who may open the casino (off / only the super admin / everybody) + what was played.
 router.put('/settings/casino-access', requireSuperAdmin, async (req, res) => {
@@ -1769,7 +1769,15 @@ router.put('/settings/casino-access', requireSuperAdmin, async (req, res) => {
   await logAudit(req.user, 'SETTING_CASINO_ACCESS', null, { mode });
   res.json({ casinoAccess: mode });
 });
-// Super admin: close single games to players (the super admin can still open them).
+// Super admin: open or close the whole section of our own casino games (AG and demo have their own switches).
+router.put('/settings/casino-own', requireSuperAdmin, async (req, res) => {
+  const { open } = req.body || {};
+  if (typeof open !== 'boolean') return res.status(400).json({ error: 'open must be true or false' });
+  await setOwnGamesOpen(open);
+  await logAudit(req.user, 'SETTING_CASINO_OWN', null, { open });
+  res.json({ casinoOwnOpen: open });
+});
+// Super admin: close single games (the super admin can still open them).
 router.put('/settings/casino-games', requireSuperAdmin, async (req, res) => {
   const { disabled } = req.body || {};
   if (!Array.isArray(disabled) || disabled.some((g) => !CASINO_GAME_KEYS.includes(g))) return res.status(400).json({ error: 'disabled must be a list of game keys' });
