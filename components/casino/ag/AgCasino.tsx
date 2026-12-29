@@ -78,7 +78,7 @@ const AgCasino: React.FC<Props> = ({ status, balance, balanceEur, accountCurrenc
     <article key={g.code} className="ag-card">
       <button type="button" className="ag-card-main" onClick={() => play(g)} disabled={opening === g.code} aria-label={`${g.name}, ${g.vendorName || g.vendor}`}>
         <span className="ag-media"><GameCover name={g.name} image={g.image} vendor={g.vendor} />{opening === g.code ? <span className="ag-over ag-over-on"><span className="ag-spin" /></span> : <span className="ag-over"><span className="ag-play">{status.canLaunch ? t('Luaj') : t('Së shpejti')}</span></span>}</span>
-        <span className="ag-meta"><b>{g.name}</b><i>{g.vendorName || g.vendor}</i></span>
+        <span className="ag-meta"><b>{g.name}</b><i>{nice(g.vendorName || g.vendor)}</i></span>
       </button>
       {!status.preview && <button type="button" className="ag-fav" data-on={favs.has(g.code) ? 1 : 0} aria-pressed={favs.has(g.code)} aria-label={favs.has(g.code) ? t('Hiq nga të preferuarat') : t('Shto te të preferuarat')} onClick={() => toggleFav(g)}>{favs.has(g.code) ? '★' : '☆'}</button>}
     </article>
@@ -110,11 +110,11 @@ const AgCasino: React.FC<Props> = ({ status, balance, balanceEur, accountCurrenc
           <button type="button" aria-pressed={!provider} onClick={() => setProvider(null)}><b>{t('Të gjithë')}</b><i>{lobby ? lobby.total.toLocaleString(getLocale()) : '…'}</i></button>
           {lobby?.providers.map((p) => (
             <button key={p.code} type="button" aria-pressed={provider === p.code} onClick={() => setProvider(provider === p.code ? null : p.code)}>
-              {p.logo ? <img src={p.logo} alt={p.name} loading="lazy" referrerPolicy="no-referrer" /> : <b>{p.name}</b>}<i>{p.games}</i>
+              {p.logo ? <img src={p.logo} alt={p.name} loading="lazy" referrerPolicy="no-referrer" /> : <b>{nice(p.name)}</b>}<i>{p.games}</i>
             </button>))}
         </div>
         <div className="ag-filter">
-          {!!lobby?.categories.length && <div className="ag-cats" role="group" aria-label={t('Kategoritë')}><button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>{t('Të gjitha')}</button>{lobby.categories.map((c) => <button key={c.name} type="button" aria-pressed={category === c.name} onClick={() => setCategory(category === c.name ? null : c.name)}>{c.name}</button>)}</div>}
+          {!!lobby?.categories.length && <div className="ag-cats" role="group" aria-label={t('Kategoritë')}><button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>{t('Të gjitha')}</button>{lobby.categories.map((c) => <button key={c.name} type="button" aria-pressed={category === c.name} onClick={() => setCategory(category === c.name ? null : c.name)}>{nice(c.name)}</button>)}</div>}
           <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('Kërko lojë')} aria-label={t('Kërko lojë')} />
         </div>
         <div className="ag-grid" aria-busy={state === 'loading'}>
@@ -141,4 +141,7 @@ const AgCasino: React.FC<Props> = ({ status, balance, balanceEur, accountCurrenc
     </section>
   );
 };
+// AG's category codes look like AG_HOT_PG: show HOT PG.
+const nice = (v: string) => v.replace(/^AG_/, '').replace(/_/g, ' ');
+
 export default AgCasino;
