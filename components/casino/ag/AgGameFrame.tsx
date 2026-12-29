@@ -10,6 +10,20 @@ const AgGameFrame: React.FC<Props> = ({ url, name, balance, onSetBalance, onClos
   const { t } = useI18n();
   const [loaded, setLoaded] = useState(false);
   const [slow, setSlow] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  // Full screen, and on a phone turn it sideways (works on Android Chrome; an iPhone has no full-screen for a page, so no button there).
+  const canFull = typeof document !== 'undefined' && !!document.documentElement.requestFullscreen;
+  const toggleFull = () => {
+    const orient = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+    if (document.fullscreenElement) { try { orient?.unlock?.(); } catch { /* ignore */ } void document.exitFullscreen().catch(() => {}); return; }
+    void rootRef.current?.requestFullscreen().then(() => { try { void orient?.lock?.('landscape')?.catch(() => {}); } catch { /* ignore */ } }).catch(() => {});
+  };
+  useEffect(() => {
+    const on = () => { const f = !!document.fullscreenElement; setFull(f); if (!f) { try { screen.orientation?.unlock?.(); } catch { /* ignore */ } } };
+    document.addEventListener('fullscreenchange', on);
+    return () => { document.removeEventListener('fullscreenchange', on); try { screen.orientation?.unlock?.(); } catch { /* ignore */ } if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+  }, []);
   const closeRef = useRef(onClose); closeRef.current = onClose;
   const setRef = useRef(onSetBalance); setRef.current = onSetBalance;
   const refresh = useCallback(() => (setRef.current ? agBalance().then((b) => setRef.current?.(b.balance, b.balanceEur)).catch(() => {}) : Promise.resolve()), []);
@@ -26,11 +40,12 @@ const AgGameFrame: React.FC<Props> = ({ url, name, balance, onSetBalance, onClos
   useEffect(() => { if (loaded) return undefined; const id = window.setTimeout(() => setSlow(true), 20000); return () => window.clearTimeout(id); }, [loaded]);
 
   return createPortal(
-    <div className="ag-frame" role="dialog" aria-label={name}>
+    <div className="ag-frame" role="dialog" aria-label={name} ref={rootRef}>
       <header>
         <button type="button" onClick={onClose} aria-label={t('Kthehu te kazinoja')}><span aria-hidden>‹</span> {t('Kazino')}</button>
         <b>{name}</b>
-        <span className="tabular-nums">{balance}</span>
+        <span className="ag-frame-end"><span className="tabular-nums">{balance}</span>
+        {canFull && <button type="button" onClick={toggleFull} aria-label={full ? t('Dil nga ekrani i plotë') : t('Ekran i plotë')} title={full ? t('Dil nga ekrani i plotë') : t('Ekran i plotë')}><span aria-hidden>{full ? '⤡' : '⤢'}</span></button>}</span>
       </header>
       <div className="ag-frame-body">
         {!loaded && <div className="ag-frame-wait"><div className="ag-spin" /><p>{slow ? t('Loja po vonon të hapet.') : t('Po hapet loja…')}</p>{slow && <button type="button" className="ag-btn" onClick={onRetry}>{t('Provo përsëri')}</button>}</div>}
