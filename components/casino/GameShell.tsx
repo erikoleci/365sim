@@ -13,10 +13,12 @@ interface Props {
   accent?: string;
   /** Floating things (music button...) that must sit above the game. */
   extra?: React.ReactNode;
+  /** The game fills the whole page under the bar (no centred column, no padding, no page scroll). */
+  bleed?: boolean;
   children: React.ReactNode;
 }
 
-const GameShell: React.FC<Props> = ({ title, onBack, balance, accent, extra, children }) => {
+const GameShell: React.FC<Props> = ({ title, onBack, balance, accent, extra, bleed, children }) => {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -44,10 +46,10 @@ const GameShell: React.FC<Props> = ({ title, onBack, balance, accent, extra, chi
       <header className="gs-bar shrink-0 flex items-center gap-2 px-2 sm:px-4">
         <button type="button" onClick={back} className="gs-back" aria-label="Back to casino"><span aria-hidden>‹</span><span className="hidden xs:inline sm:inline"> Casino</span></button>
         <div className="flex-1 min-w-0 text-center truncate font-extrabold tracking-wide gs-title">{title}</div>
-        <div className="gs-bal tabular-nums">{balance ?? ''}</div>
+        <div className="gs-bal tabular-nums" style={balance ? undefined : { visibility: 'hidden' }}>{balance ?? ''}</div>
       </header>
-      <main className="flex-1 overflow-y-auto overscroll-contain">
-        <div ref={mainRef} className="gs-main max-w-5xl mx-auto p-2 sm:p-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 5rem)' }}>{children}</div>
+      <main className={bleed ? 'flex-1 min-h-0 relative overflow-hidden' : 'flex-1 overflow-y-auto overscroll-contain'}>
+        {bleed ? children : <div ref={mainRef} className="gs-main max-w-5xl mx-auto p-2 sm:p-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 5rem)' }}>{children}</div>}
       </main>
       {extra}
     </div>,

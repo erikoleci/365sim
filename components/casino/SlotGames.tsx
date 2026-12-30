@@ -13,6 +13,7 @@ import CoinBurst from './CoinBurst';
 import SymbolIcon from './SymbolIcon';
 import GameLoader from './GameLoader';
 import GameShell from './GameShell';
+import FruitSlot from './fruit/FruitSlot';
 import { sfx, setSound, soundOn } from './slotSound';
 
 // The 3D reels (Three.js) are a separate chunk, fetched only when a slot is opened; without WebGL the CSS reels stay.
@@ -60,6 +61,8 @@ const SlotGames: React.FC<Props> = ({ balance = 0, balanceEur = 0, accountCurren
   if (error) return <div className="text-red-400 text-sm p-4">{error}</div>;
   if (!data) return <div className="text-brand-textMuted text-sm p-4">Loading...</div>;
 
+  // Hot Fruits is a 2D slot with its own full-page screen; the other slots share the cabinet below.
+  if (game?.id === 'hot-fruits') return <GameShell title={game.name} accent="#ffb52e" bleed onBack={() => setGame(null)}><FruitSlot game={game} stakes={data.stakes} balance={balance} balanceEur={balanceEur} accountCurrency={accountCurrency} onBalances={onBalances} /></GameShell>;
   if (game) return <GameShell title={game.name} onBack={() => setGame(null)}><SlotGame game={game} stakes={data.stakes} demo={data.demo} balance={balance} balanceEur={balanceEur} accountCurrency={accountCurrency} onBalances={onBalances} onBack={() => setGame(null)} /></GameShell>;
 
   return (

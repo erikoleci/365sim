@@ -5,7 +5,7 @@ let on = (() => { try { return localStorage.getItem('slotSound') === '1'; } catc
 const ac = () => { if (!ctx) { const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (C) ctx = new C(); } if (ctx && ctx.state === 'suspended') void ctx.resume(); return ctx; };
 export const soundOn = () => on;
 export const setSound = (v: boolean) => { on = v; try { localStorage.setItem('slotSound', v ? '1' : '0'); } catch { /* ignore */ } if (v) tone(660, 0.08, 'square', 0.05); };
-function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.08, when = 0, slideTo?: number) {
+export function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.08, when = 0, slideTo?: number) {
   if (!on) return; const c = ac(); if (!c) return;
   const t = c.currentTime + when; const o = c.createOscillator(); const g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);

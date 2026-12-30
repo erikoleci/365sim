@@ -1,0 +1,245 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as api from '../../../services/api';
+import { winTier } from '../BigWin';
+import CountUp from '../CountUp';
+import StakeInput from '../StakeInput';
+import { soundOn, setSound, sfx, tone } from '../slotSound';
+import { useLiteMode } from '../../../utils/liteMode';
+import { FruitReels } from './reelEngine';
+import Sparks from './Sparks';
+import './fruit.css';
+
+// Hot Fruits: the 2D slot (its pictures: public/slots/sym/hot-fruits). As in every other slot the result,
+// the stake and the prize are the server's (POST /casino/slot-games/hot-fruits/spin); this screen only plays the round it gets back.
+const ART = '/slots/sym/hot-fruits/';
+type Cur = 'ALL' | 'EUR';
+const fmt = (n: number, cur: Cur) => `${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur === 'EUR' ? '€' : 'L'}`;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const IDLE = [['CHERRY', 'SEVEN', 'LEMON'], ['ORANGE', 'SEVEN', 'BELL'], ['GRAPE', 'SEVEN', 'WATERMELON']];
+const PAY_ORDER = ['WILD', 'SEVEN', 'BELL', 'WATERMELON', 'GRAPE', 'ORANGE', 'LEMON', 'CHERRY'];
+const AUTO = [10, 25, 50, 100];
+
+const loadImages = (names: string[]) => Promise.all(names.map((n) => new Promise<[string, HTMLImageElement]>((ok, bad) => { const i = new Image(); i.onload = () => ok([n, i]); i.onerror = () => bad(new Error(`Picture missing: ${n}`)); i.src = `${ART}${n}.webp`; }))).then((l) => Object.fromEntries(l));
+
+const Icon: React.FC<{ d: string; fill?: boolean }> = ({ d, fill }) => <svg viewBox="0 0 24 24" aria-hidden fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+const I = {
+  spin: 'M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18.5 2.5v4.6h-4.6M5.5 21.500v-4.6h4.6', stop: 'M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+  bolt: 'M13.500 2 5 13.500h5.500L9.500 22 19 9.500h-5.700z', auto: 'M8 5.500v13l11-6.500z', info: 'M12 11v7M12 6.500v.01', minus: 'M5 12h14', plus: 'M5 12h14M12 5v14', on: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18.500 6.500a8.500 8.500 0 0 1 0 11', off: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
+};
+
+interface Props {
+  game: api.VideoSlotInfo; stakes: { ALL: number[]; EUR: number[] }; balance: number; balanceEur: number;
+  accountCurrency?: 'ALL' | 'EUR' | 'BOTH'; onBalances?: (lek: number, eur: number) => void;
+}
+
+const FruitSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCurrency = 'BOTH', onBalances }) => {
+  const [currency, setCurrency] = useState<Cur>(accountCurrency === 'EUR' ? 'EUR' : 'ALL');
+  const [stake, setStake] = useState(stakes[currency][3] ?? stakes[currency][0]);
+  const [started, setStarted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState<number | null>(null); // the balance on screen while a round plays (stake already off, prize not on yet)
+  const [win, setWin] = useState(0);
+  const [msg, setMsg] = useState('');
+  const [free, setFree] = useState<{ n: number; of: number } | null>(null);
+  const [banner, setBanner] = useState<{ kind: 'free' | 'total' | 'big'; tier?: number; value: number } | null>(null);
+  const [turbo, setTurbo] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [auto, setAuto] = useState(0);
+  const [panel, setPanel] = useState<'' | 'pay' | 'bet' | 'auto'>('');
+  const [snd, setSnd] = useState(soundOn());
+  const [burst, setBurst] = useState({ id: 0, power: 0 });
+  const lite = useLiteMode();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const engine = useRef<FruitReels | null>(null);
+  const shown = useRef<string[][]>(IDLE);
+  const alive = useRef(true);
+  const running = useRef(false); // guards against two spins from two quick taps, before React has drawn `busy`
+  const skipBanner = useRef<(() => void) | null>(null);
+  const holdTimer = useRef(0);
+  const heldSpin = useRef(false);
+
+  const lines = game.paylines!;
+  useEffect(() => {
+    alive.current = true; let off = false; let ro: ResizeObserver | undefined;
+    loadImages(Object.keys(game.symbols)).then((img) => {
+      if (off || !canvas.current) return;
+      const e = new FruitReels(canvas.current, img, shown.current, lines, lite, {
+        onReelStop: (_, col) => { if (col.includes('SCATTER')) { tone(880, 0.25, 'triangle', 0.09); tone(1320, 0.3, 'triangle', 0.07, 0.08); } else sfx.stop(); },
+        onTease: () => { for (let i = 0; i < 14; i += 1) tone(240 + i * 34, 0.1, 'sawtooth', 0.025, i * 0.12); },
+      });
+      engine.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); setReady(true);
+    }).catch((e) => setMsg(e.message));
+    return () => { off = true; alive.current = false; ro?.disconnect(); engine.current?.destroy(); engine.current = null; skipBanner.current?.(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, lite]);
+
+  const wallet = currency === 'EUR' ? balanceEur : balance;
+  const bal = held ?? wallet;
+
+  // A message over the reels; a tap closes it early.
+  const announce = useCallback(async (b: NonNullable<typeof banner>, ms: number) => {
+    setBanner(b);
+    await new Promise<void>((done) => { const t = window.setTimeout(done, ms); skipBanner.current = () => { window.clearTimeout(t); done(); }; });
+    skipBanner.current = null; if (alive.current) setBanner(null);
+  }, []);
+
+  const spin = async (quick = false) => {
+    const e = engine.current;
+    if (running.current || !e || !started) return;
+    if (wallet < stake) { setMsg('Insufficient balance'); setAuto(0); return; }
+    running.current = true;
+    const fast = quick || turbo;
+    setBusy(true); setMsg(''); setWin(0); setPanel(''); setHeld(Math.round((wallet - stake) * 100) / 100);
+    e.setFast(fast); e.start(); sfx.spin();
+    const before = shown.current;
+    let res: api.SlotRound;
+    try {
+      [res] = await Promise.all([api.casinoSlotSpin(game.id, stake, currency), sleep(fast ? 180 : 520)]);
+    } catch (err: any) {
+      if (alive.current) { e.reset(before); setMsg(err?.message || 'Connection problem. Please try again.'); setAuto(0); setHeld(null); setBusy(false); }
+      running.current = false; return;
+    }
+    // The round is settled on the server whatever happens to this screen, so the wallet is always passed on.
+    const settle = () => { if (res.balance !== undefined) onBalances?.(res.balance, res.balanceEur ?? balanceEur); };
+    let sum = 0;
+    for (let i = 0; i < res.spins.length; i += 1) {
+      const sp = res.spins[i];
+      if (i > 0) { setFree({ n: i, of: res.spins.length - 1 }); e.setFast(fast); e.start(); sfx.spin(); await sleep(fast ? 160 : 420); }
+      await e.stop(sp.grid);
+      if (!alive.current) { settle(); return; }
+      shown.current = sp.grid;
+      const trigger = !sp.free && sp.scatters >= 3;
+      if (sp.wins.length || trigger) e.showWins(sp.wins, sp.grid, trigger);
+      if (sp.win > 0) {
+        sum += sp.win; setWin(Math.round(sum * 100) / 100); sfx.win(sp.win >= stake * 3);
+        if (sp.win >= stake * 2) setBurst((b) => ({ id: b.id + 1, power: Math.min(3, sp.win / stake / 6 + 0.5) }));
+      }
+      if (trigger && res.freeSpins > 0) {
+        await sleep(fast ? 500 : 1300); sfx.win(true);
+        await announce({ kind: 'free', value: res.freeSpins }, 2600);
+        if (!alive.current) { settle(); return; }
+        e.setNight(true);
+      } else if (res.spins.length > 1) await sleep(sp.win > 0 ? (fast ? 450 : 1100) : 250);
+      if (!alive.current) { settle(); return; }
+    }
+    setWin(res.payout); settle(); setHeld(null);
+    const tier = winTier(res.payout, stake);
+    if (res.freeSpins > 0) { await sleep(400); setBurst((b) => ({ id: b.id + 1, power: 2 })); await announce({ kind: 'total', value: res.payout }, 3000); e.setNight(false); setFree(null); }
+    else if (tier > 0) { await sleep(fast ? 300 : 700); setBurst((b) => ({ id: b.id + 1, power: 1 + tier })); await announce({ kind: 'big', tier, value: res.payout }, 3400); }
+    running.current = false;
+    if (!alive.current) return;
+    setBusy(false);
+    if (tier > 0 || res.freeSpins > 0) setAuto(0); // autoplay ends on a big moment, so the player sees it
+  };
+  const spinRef = useRef(spin); spinRef.current = spin;
+
+  // The next spin of autoplay, or of a spin button that is kept pressed.
+  useEffect(() => {
+    if (busy || (auto <= 0 && !holding)) return undefined;
+    if (wallet < stake) { setAuto(0); setHolding(false); setMsg('Insufficient balance'); return undefined; }
+    const t = window.setTimeout(() => { if (!holding) setAuto((a) => a - 1); void spinRef.current(holding); }, win > 0 ? (turbo || holding ? 450 : 1200) : turbo || holding ? 80 : 350);
+    return () => window.clearTimeout(t);
+  }, [auto, holding, busy, wallet, stake, turbo, win]);
+
+  const press = () => { if (skipBanner.current) skipBanner.current(); else if (busy) engine.current?.hurry(); else void spin(); };
+  const pressRef = useRef(press); pressRef.current = press;
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      if (ev.code !== 'Space' || ev.repeat || (ev.target as HTMLElement)?.closest?.('input, button, textarea, select')) return;
+      ev.preventDefault(); if (started) pressRef.current(); else setStarted(true);
+    };
+    const release = () => { window.clearTimeout(holdTimer.current); setHolding(false); };
+    window.addEventListener('keydown', key); window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release); window.addEventListener('blur', release);
+    return () => { release(); window.removeEventListener('keydown', key); window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); window.removeEventListener('blur', release); };
+  }, [started]);
+
+  const list = stakes[currency];
+  const step = (dir: 1 | -1) => { sfx.click(); setStake(dir > 0 ? list.find((v) => v > stake) ?? list[list.length - 1] : [...list].reverse().find((v) => v < stake) ?? list[0]); };
+  const locked = busy || auto > 0;
+  const toggle = (p: typeof panel) => { sfx.click(); setPanel((x) => (x === p ? '' : p)); };
+  const lineBet = stake / game.lines;
+
+  const stops = <Icon d={I.stop} fill />;
+  return (
+    <div className={`hf${free ? ' hf-night' : ''}${lite ? ' hf-lite' : ''}${banner ? ' hf-celebrate' : ''}`}>
+      <div className="hf-bg" style={{ backgroundImage: `url(${ART}bg.webp)` }} /><div className="hf-shade" />
+
+      <img src={`${ART}logo.webp`} alt={game.name} draggable={false} className="hf-logo" />
+      <div className="hf-stage"><div className="hf-window" onClick={() => { if (busy) press(); }}>
+        <canvas ref={canvas} role="img" aria-label="Reels" />
+        {free && !banner && <div className="hf-counter">Free spin {free.n} / {free.of} · ×{game.freeSpinMultiplier}</div>}
+      </div></div>
+
+      <div className="hf-controls">
+        <button type="button" className={`hf-round${turbo ? ' on' : ''}`} aria-pressed={turbo} aria-label="Turbo" onClick={() => { sfx.click(); setTurbo(!turbo); }}><Icon d={I.bolt} fill /></button>
+        <button type="button" className={`hf-spin${busy ? ' busy' : ''}`} aria-label={busy ? 'Stop the reels' : 'Spin'} title={busy ? 'Stop' : 'Spin (hold for turbo)'} disabled={!ready || (!busy && wallet < stake)}
+          onPointerDown={() => { heldSpin.current = false; holdTimer.current = window.setTimeout(() => { heldSpin.current = true; setAuto(0); setHolding(true); }, 480); }}
+          onContextMenu={(e) => e.preventDefault()} onClick={() => { if (heldSpin.current) { heldSpin.current = false; return; } press(); }}>
+          {busy ? stops : <Icon d={I.spin} />}
+        </button>
+        <button type="button" className={`hf-round${auto > 0 ? ' on' : ''}`} aria-label={auto > 0 ? 'Stop autoplay' : 'Autoplay'} disabled={busy && auto <= 0} onClick={() => { if (auto > 0) { sfx.click(); setAuto(0); } else toggle('auto'); }}>{auto > 0 ? <b>{auto}</b> : <Icon d={I.auto} fill />}</button>
+      </div>
+
+      <div className="hf-bar">
+        <div className="hf-tools">
+          <button type="button" className="hf-sq" aria-label="Paytable" onClick={() => toggle('pay')}><Icon d={I.info} /></button>
+          <button type="button" className="hf-sq" aria-label={snd ? 'Sound off' : 'Sound on'} onClick={() => { setSound(!snd); setSnd(!snd); }}><Icon d={snd ? I.on : I.off} /></button>
+          {accountCurrency === 'BOTH' && <button type="button" className="hf-sq hf-cur" aria-label="Change currency" disabled={locked} onClick={() => { const c: Cur = currency === 'ALL' ? 'EUR' : 'ALL'; sfx.click(); setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); }}>{currency === 'ALL' ? 'L' : '€'}</button>}
+        </div>
+        <div className="hf-box hf-balance"><label>Balance</label><b>{fmt(bal, currency)}</b></div>
+        <div className={`hf-box hf-win${win > 0 ? ' on' : ''}`} aria-live="polite"><label>{msg ? 'Notice' : 'Win'}</label><b>{msg ? <em>{msg}</em> : win > 0 ? <CountUp value={win} format={(n) => fmt(n, currency)} ms={700} /> : busy ? 'Good luck!' : fmt(0, currency)}</b></div>
+        <div className="hf-bet">
+          <button type="button" className="hf-sq" aria-label="Lower bet" disabled={locked || stake <= list[0]} onClick={() => step(-1)}><Icon d={I.minus} /></button>
+          <button type="button" className="hf-box" aria-label="Choose bet" disabled={locked} onClick={() => toggle('bet')}><label>Bet</label><b>{fmt(stake, currency)}</b></button>
+          <button type="button" className="hf-sq" aria-label="Raise bet" disabled={locked || stake >= list[list.length - 1]} onClick={() => step(1)}><Icon d={I.plus} /></button>
+        </div>
+      </div>
+
+      <Sparks burst={burst} lite={lite} />
+
+      {(panel === 'bet' || panel === 'auto') && (
+        <div className="hf-pop" onClick={() => setPanel('')}><div className="hf-card" role="dialog" aria-label={panel === 'bet' ? 'Bet' : 'Autoplay'} onClick={(e) => e.stopPropagation()}>
+          <h3>{panel === 'bet' ? 'Your bet' : 'Autoplay'}</h3>
+          {panel === 'bet'
+            ? <><StakeInput value={stake} onChange={setStake} min={list[0]} max={currency === 'EUR' ? 10000000 : 100000000} presets={list} unit={currency === 'EUR' ? '€' : 'L'} balance={wallet} /><button type="button" className="hf-ok" onClick={() => setPanel('')}>Done</button></>
+            : <div className="hf-auto">{AUTO.map((n) => <button type="button" key={n} onClick={() => { setPanel(''); setMsg(''); setAuto(n); }}>{n}<small>spins</small></button>)}</div>}
+        </div></div>
+      )}
+
+      {panel === 'pay' && (
+        <div className="hf-pop" onClick={() => setPanel('')}><div className="hf-card hf-pay" role="dialog" aria-label="Paytable" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="hf-x" aria-label="Close" onClick={() => setPanel('')}>✕</button>
+          <h3>Paytable</h3><p>Prizes for three in a line at a bet of {fmt(stake, currency)}</p>
+          <div className="hf-grid">
+            {PAY_ORDER.map((k) => <div key={k}><img src={`${ART}${k}.webp`} alt={k === 'WILD' ? game.wildName : k.toLowerCase()} /><b>{fmt(Math.round(game.paytable[k][3] * lineBet * 100) / 100, currency)}</b></div>)}
+          </div>
+          <div className="hf-rule"><img src={`${ART}WILD.webp`} alt="" /><p>{game.wildName} stands in for every symbol except the {game.scatterName}.</p></div>
+          <div className="hf-rule"><img src={`${ART}SCATTER.webp`} alt="" /><p>3 × {game.scatterName} anywhere pay {fmt(Math.round(game.scatterPay[3] * stake * 100) / 100, currency)} and start {game.freeSpins[3]} free spins. Line prizes are ×{game.freeSpinMultiplier} during free spins.</p></div>
+          <h3>{game.lines} pay lines</h3>
+          <div className="hf-lines">{lines.map((l, i) => <svg key={i} viewBox="0 0 66 66" role="img" aria-label={`Line ${i + 1}`}>{[0, 1, 2].flatMap((r) => [0, 1, 2].map((row) => <rect key={`${r}${row}`} x={r * 22 + 2} y={row * 22 + 2} width="18" height="18" rx="5" fill={l[r] === row ? '#ffc928' : 'rgba(255,255,255,.16)'} />))}</svg>)}</div>
+          <p>Lines pay from left to right.</p>
+        </div></div>
+      )}
+
+      {banner && (
+        <div className={`hf-banner hf-${banner.kind}`} role="status" onClick={() => skipBanner.current?.()}>
+          <div className="hf-rays" aria-hidden />
+          <h2>{banner.kind === 'big' ? ['', 'Big win', 'Mega win', 'Epic win'][banner.tier!] : 'Free spins'}</h2>
+          <strong>{banner.kind === 'free' ? banner.value : <CountUp value={banner.value} format={(n) => fmt(n, currency)} ms={1700} />}</strong>
+          <span>{banner.kind === 'free' ? `Line prizes ×${game.freeSpinMultiplier}` : banner.kind === 'total' ? 'Total win' : ''}</span>
+        </div>
+      )}
+
+      {!started && (
+        <button type="button" className="hf-intro" disabled={!ready} onClick={() => { sfx.click(); setStarted(true); }}>
+          <img src={`${ART}logo.webp`} alt={game.name} draggable={false} className="hf-intro-logo" />
+          <span className="hf-intro-row" aria-hidden>{['CHERRY', 'WILD', 'SEVEN', 'SCATTER', 'GRAPE'].map((s) => <img key={s} src={`${ART}${s}.webp`} alt="" draggable={false} />)}</span>
+          <span className="hf-intro-go">{msg || (ready ? 'Tap to start' : 'Loading…')}</span>
+        </button>
+      )}
+    </div>
+  );
+};
+
+export default FruitSlot;
