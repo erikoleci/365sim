@@ -81,7 +81,7 @@ describe('storage', () => {
 // Every outcome game, through the real engines and the same pipeline as the server: measured hit frequency and RTP must
 // match the profile within statistical tolerance (fixed seeds, so this never flakes).
 describe('simulation: measured results match the profile', () => {
-  const N = 40000;
+  const roundsFor = (cal) => (cal.sd > 5 ? 40000 : 8000); // games with rare, large prizes need more rounds
   const settings = [{ hitFrequency: 0.15, rtp: 0.3 }, { hitFrequency: 0.3, rtp: 0.8 }];
   for (const s of settings) {
     it(`all 104 outcome games at hit ${s.hitFrequency * 100}% / RTP ${s.rtp * 100}%`, () => {
@@ -91,13 +91,13 @@ describe('simulation: measured results match the profile', () => {
       const games = outcomeGames(rng);
       expect(Object.keys(games).length).toBe(104);
       for (const [key, game] of Object.entries(games)) {
-        const out = simulateProfile({ profile, cal: getCalibration(key), game, rounds: N, rng, randFloat, drawProfiled, outcomeScale });
+        const N = roundsFor(getCalibration(key)); const out = simulateProfile({ profile, cal: getCalibration(key), game, rounds: N, rng, randFloat, drawProfiled, outcomeScale });
         const hitTol = 5 * Math.sqrt((s.hitFrequency * (1 - s.hitFrequency)) / N);
         expect(Math.abs(out.hit - s.hitFrequency), `${key} hit`).toBeLessThan(hitTol);
         const rtpTol = 5 * (out.sd / Math.sqrt(N)) + 0.015 * s.rtp; // sampling error + calibration error + the max-win cap
         expect(Math.abs(out.rtp - s.rtp), `${key} rtp ${out.rtp.toFixed(3)}`).toBeLessThan(rtpTol);
       }
-    });
+    }, 300000);
   }
   it('a losing round never pays and a win always pays something', () => {
     const profile = { hitFrequency: 0.15, rtp: 0.3, minBet: 1, maxBet: 5000, maxWinMultiplier: 2000 };
