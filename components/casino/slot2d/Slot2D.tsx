@@ -26,7 +26,17 @@ const loadImages = (names: string[], url: (n: string) => string) => Promise.all(
 const Icon: React.FC<{ d: string; fill?: boolean }> = ({ d, fill }) => <svg viewBox="0 0 24 24" aria-hidden fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 const I = {
   spin: 'M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18.5 2.5v4.6h-4.6M5.5 21.500v-4.6h4.6', stop: 'M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
-  bolt: 'M13.500 2 5 13.500h5.500L9.500 22 19 9.500h-5.700z', auto: 'M8 5.500v13l11-6.500z', info: 'M12 11v7M12 6.500v.01', minus: 'M5 12h14', plus: 'M5 12h14M12 5v14', on: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18.500 6.500a8.500 8.500 0 0 1 0 11', off: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
+  bolt: 'M13.500 2 5 13.500h5.500L9.500 22 19 9.500h-5.700z', auto: 'M8 5.500v13l11-6.500z', menu: 'M4 6.500h16M4 12h16M4 17.500h16', minus: 'M5 12h14', plus: 'M5 12h14M12 5v14', on: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18.500 6.500a8.500 8.500 0 0 1 0 11', off: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
+};
+
+/** A phone held upright: full screen + landscape where the browser can (Android). Elsewhere (iPhone) the page itself is drawn turned, see .gs-land. */
+const goLandscape = async () => {
+  try {
+    if (!window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches || document.fullscreenElement) return false;
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await (window.screen.orientation as unknown as { lock: (o: string) => Promise<void> }).lock('landscape');
+  } catch { /* not supported: the turned page stays */ }
+  return !!document.fullscreenElement;
 };
 
 interface Props {
@@ -60,6 +70,10 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
   const skipBanner = useRef<(() => void) | null>(null);
   const holdTimer = useRef(0);
   const heldSpin = useRef(false);
+
+  const wentFull = useRef(false);
+  const begin = () => { sfx.click(); setStarted(true); void goLandscape().then((on) => { wentFull.current = on; if (on && !alive.current) void document.exitFullscreen().catch(() => {}); }); };
+  useEffect(() => () => { if (wentFull.current && document.fullscreenElement) { try { window.screen.orientation.unlock(); } catch { /* ignore */ } void document.exitFullscreen().catch(() => {}); } }, []);
 
   const lines = game.paylines ?? PAYLINES;
   const reels = game.reels ?? 5;
@@ -175,7 +189,7 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
   const cash = (n: number) => fmt(Math.round(n * 100) / 100, currency);
   const stops = <Icon d={I.stop} fill />;
   return (
-    <div style={{ ['--ar' as string]: (viewWidth(reels) / VIEW_H).toFixed(4), ['--btn' as string]: look.button, background: game.color[1] }} className={`s2${reels > 4 ? ' s2-wide' : ''}${free ? ' s2-night' : ''}${lite ? ' s2-lite' : ''}${banner ? ' s2-celebrate' : ''}`}>
+    <div className="s2-frame"><div style={{ ['--ar' as string]: (viewWidth(reels) / VIEW_H).toFixed(4), ['--btn' as string]: look.button, background: game.color[1] }} className={`s2${reels > 4 ? ' s2-wide' : ''}${free ? ' s2-night' : ''}${lite ? ' s2-lite' : ''}${banner ? ' s2-celebrate' : ''}`}>
       <div className={`s2-bg${art?.bg ? '' : ' s2-soft'}`} style={{ backgroundImage: `url(${art?.bg ? url('bg') : `/slots/${game.id}.jpg`})` }} /><div className="s2-shade" />
 
       {logo('s2-logo')}
@@ -189,23 +203,25 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
         <button type="button" className={`s2-spin${busy ? ' busy' : ''}`} aria-label={busy ? 'Stop the reels' : 'Spin'} title={busy ? 'Stop' : 'Spin (hold for turbo)'} disabled={!ready || (!busy && wallet < stake)}
           onPointerDown={() => { heldSpin.current = false; holdTimer.current = window.setTimeout(() => { heldSpin.current = true; setAuto(0); setHolding(true); }, 480); }}
           onContextMenu={(e) => e.preventDefault()} onClick={() => { if (heldSpin.current) { heldSpin.current = false; return; } press(); }}>
-          {busy ? stops : <Icon d={I.spin} />}
+          {busy ? stops : <Icon d={I.spin} />}<small>{busy ? 'Stop' : 'Hold for turbo'}</small>
         </button>
         <button type="button" className={`s2-round${auto > 0 ? ' on' : ''}`} aria-label={auto > 0 ? 'Stop autoplay' : 'Autoplay'} disabled={busy && auto <= 0} onClick={() => { if (auto > 0) { sfx.click(); setAuto(0); } else toggle('auto'); }}>{auto > 0 ? <b>{auto}</b> : <Icon d={I.auto} fill />}</button>
       </div>
 
       <div className="s2-bar">
-        <div className="s2-tools">
-          <button type="button" className="s2-sq" aria-label="Paytable" onClick={() => toggle('pay')}><Icon d={I.info} /></button>
-          <button type="button" className="s2-sq" aria-label={snd ? 'Sound off' : 'Sound on'} onClick={() => { setSound(!snd); setSnd(!snd); }}><Icon d={snd ? I.on : I.off} /></button>
+        <div className="s2-left">
           {accountCurrency === 'BOTH' && <button type="button" className="s2-sq s2-cur" aria-label="Change currency" disabled={locked} onClick={() => { const c: Cur = currency === 'ALL' ? 'EUR' : 'ALL'; sfx.click(); setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); }}>{currency === 'ALL' ? 'L' : '€'}</button>}
+          <div className="s2-box s2-balance"><label>Balance</label><b>{fmt(bal, currency)}</b></div>
         </div>
-        <div className="s2-box s2-balance"><label>Balance</label><b>{fmt(bal, currency)}</b></div>
         <div className={`s2-box s2-win${win > 0 ? ' on' : ''}`} aria-live="polite"><label>{msg ? 'Notice' : 'Win'}</label><b>{msg ? <em>{msg}</em> : win > 0 ? <CountUp value={win} format={(n) => fmt(n, currency)} ms={700} /> : busy ? 'Good luck!' : fmt(0, currency)}</b></div>
         <div className="s2-bet">
           <button type="button" className="s2-sq" aria-label="Lower bet" disabled={locked || stake <= list[0]} onClick={() => step(-1)}><Icon d={I.minus} /></button>
           <button type="button" className="s2-box" aria-label="Choose bet" disabled={locked} onClick={() => toggle('bet')}><label>Bet</label><b>{fmt(stake, currency)}</b></button>
           <button type="button" className="s2-sq" aria-label="Raise bet" disabled={locked || stake >= list[list.length - 1]} onClick={() => step(1)}><Icon d={I.plus} /></button>
+        </div>
+        <div className="s2-tools">
+          <button type="button" className="s2-sq" aria-label={snd ? 'Sound off' : 'Sound on'} onClick={() => { setSound(!snd); setSnd(!snd); }}><Icon d={snd ? I.on : I.off} /></button>
+          <button type="button" className="s2-sq" aria-label="Paytable and rules" onClick={() => toggle('pay')}><Icon d={I.menu} /></button>
         </div>
       </div>
 
@@ -244,13 +260,13 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
       )}
 
       {!started && (
-        <button type="button" className="s2-intro" disabled={!ready} onClick={() => { sfx.click(); setStarted(true); }}>
+        <button type="button" className="s2-intro" disabled={!ready} onClick={begin}>
           {logo('s2-intro-logo')}
           <span className="s2-intro-row" aria-hidden>{[kinds[2], 'WILD', kinds.find((k) => k !== 'WILD')!, 'SCATTER', kinds[3]].map((s) => <img key={s} src={url(s)} alt="" draggable={false} />)}</span>
           <span className="s2-intro-go">{msg || (ready ? 'Tap to start' : 'Loading…')}</span>
         </button>
       )}
-    </div>
+    </div></div>
   );
 };
 

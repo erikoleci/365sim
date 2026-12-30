@@ -2,11 +2,12 @@
 // to it (stop(grid)), they come from the server. Symbols that fly by while a reel turns are decoration.
 export const VIEW_H = 808;
 const ROWS = 3;
-const CELL_W = 240; const CELL_H = 240; const GAP = 8; const X0 = 50; const Y0 = 44; const SYM = 232;
+const CELL_H = 240; const GAP = 8; const X0 = 50; const Y0 = 44; const SYM = 232;
 const LINE_COLORS = ['#ffd34d', '#4dd8ff', '#7dff6b', '#d59bff', '#ff9a4d', '#ff6b8f', '#5fffd0', '#fff', '#8fa6ff', '#e0b080'];
+/** Games with few reels get wide tiles, so that every slot fills a landscape screen. */
+const cellWidth = (reels: number) => (reels <= 3 ? 356 : reels === 4 ? 312 : 240);
 /** Width of the drawing for a number of reels (its height is always VIEW_H). */
-export const viewWidth = (reels: number) => 2 * X0 + reels * CELL_W + (reels - 1) * GAP;
-const cx = (r: number) => X0 + r * (CELL_W + GAP) + CELL_W / 2;
+export const viewWidth = (reels: number) => 2 * X0 + reels * cellWidth(reels) + (reels - 1) * GAP;
 const cy = (row: number) => Y0 + row * CELL_H + CELL_H / 2;
 
 type Phase = 'idle' | 'spin' | 'bounce';
@@ -26,9 +27,12 @@ export class SlotReels {
   private fast = false;
   private night = false;
   private W: number;
+  private cw: number; // width of a reel
+  private sw: number; // width of a tile
+  private cx(r: number) { return X0 + r * (this.cw + GAP) + this.cw / 2; }
 
   constructor(private canvas: HTMLCanvasElement, images: Record<string, HTMLImageElement>, grid: string[][], private lines: number[][], private lite: boolean, private look: Look, private cb: Callbacks = {}) {
-    this.W = viewWidth(grid.length);
+    this.W = viewWidth(grid.length); this.cw = cellWidth(grid.length); this.sw = this.cw - 8;
     this.g = canvas.getContext('2d')!;
     this.names = Object.keys(images);
     for (const [k, img] of Object.entries(images)) this.bake(k, img);
@@ -40,22 +44,41 @@ export class SlotReels {
 
   /** Tile -> bitmap once: its black corners are cut off, the star and the clover get their caption; plus a smeared copy for fast reels. */
   private bake(name: string, img: HTMLImageElement) {
-    const px = 464;
-    const c = document.createElement('canvas'); c.width = px; c.height = px; const k = c.getContext('2d')!;
-    k.imageSmoothingQuality = 'high'; k.beginPath(); k.roundRect(2, 2, px - 4, px - 4, 84); k.clip();
-    const cut = img.naturalWidth * Math.max(0.028, (1 - (this.look.zoom ?? 1)) / 2); k.drawImage(img, cut, cut, img.naturalWidth - 2 * cut, img.naturalHeight - 2 * cut, 0, 0, px, px);
-    if (this.look.zoom) { k.strokeStyle = '#e2a83a'; k.lineWidth = 14; k.beginPath(); k.roundRect(7, 7, px - 14, px - 14, 78); k.stroke(); }
+    const px = 464; const pw = Math.round((px * this.sw) / SYM);
+    const c = document.createElement('canvas'); c.width = pw; c.height = px; const k = c.getContext('2d')!;
+    const cut = img.naturalWidth * Math.max(0.028, (1 - (this.look.zoom ?? 1)) / 2); const src = img.naturalWidth - 2 * cut;
+    k.imageSmoothingQuality = 'high'; k.beginPath(); k.roundRect(2, 2, pw - 4, px - 4, pw > px ? 60 : 84); k.clip();
+    if (pw > px) {
+      // wide tile: the picture's own edge colour runs on to both sides, the picture stands in the middle and melts into it
+      const e = img.naturalWidth * 0.12; const h = img.naturalHeight;
+const side = document.createElement('canvas'); side.width = 2; side.height = 3; const d = side.getContext('2d')!; d.imageSmoothingQuality = 'high'; // three averaged colours per side: soft, without streaks of leaves
+      const col = document.createElement('canvas'); col.width = 2; col.height = 24; const cg = col.getContext('2d')!; cg.imageSmoothingQuality = 'high';
+      cg.drawImage(img, e, h * 0.12, 6, h * 0.76, 0, 0, 1, 24); cg.drawImage(img, img.naturalWidth - e - 6, h * 0.12, 6, h * 0.76, 1, 0, 1, 24);
+      const px4 = cg.getImageData(0, 0, 2, 24).data;
+      for (let x = 0; x < 2; x += 1) for (let y = 0; y < 3; y += 1) {
+        // the median of 8 samples, so that a leaf or a drop near the edge does not colour it
+        const pick = [0, 1, 2].map((ch) => Array.from({ length: 8 }, (_, n) => px4[((y * 8 + n) * 2 + x) * 4 + ch]).sort((a, b) => a - b)[4]);
+        d.fillStyle = `rgb(${pick.join(',')})`; d.fillRect(x, y, 1, 1);
+      }
+      k.drawImage(side, 0, 0.5, 1, 2, 0, 0, pw / 2 + 1, px); k.drawImage(side, 1, 0.5, 1, 2, pw / 2, 0, pw / 2, px);
+      const m = document.createElement('canvas'); m.width = px; m.height = px; const q = m.getContext('2d')!; q.imageSmoothingQuality = 'high';
+      const inner = img.naturalWidth * 0.075; q.drawImage(img, inner, inner, img.naturalWidth - 2 * inner, h - 2 * inner, 0, 0, px, px);
+      const fade = q.createLinearGradient(0, 0, px, 0); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.07, '#000'); fade.addColorStop(0.93, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      q.globalCompositeOperation = 'destination-in'; q.fillStyle = fade; q.fillRect(0, 0, px, px);
+      k.drawImage(m, (pw - px) / 2, 0);
+    } else k.drawImage(img, cut, cut, src, src, 0, 0, pw, px);
+    if (this.look.zoom || pw > px) { k.strokeStyle = '#e2a83a'; k.lineWidth = pw > px ? 8 : 14; k.beginPath(); k.roundRect(7, 7, pw - 14, px - 14, pw > px ? 56 : 78); k.stroke(); }
     const label = this.look.captions[name] || '';
     if (label) {
       const shade = k.createLinearGradient(0, px - 130, 0, px); shade.addColorStop(0, 'rgba(20,0,0,0)'); shade.addColorStop(0.55, 'rgba(20,0,0,.85)'); shade.addColorStop(1, 'rgba(20,0,0,.95)');
-      k.fillStyle = shade; k.fillRect(0, px - 130, px, 130);
+      k.fillStyle = shade; k.fillRect(0, px - 130, pw, 130);
       const gold = k.createLinearGradient(0, px - 74, 0, px - 22); gold.addColorStop(0, '#fff6c8'); gold.addColorStop(0.5, '#ffcf4a'); gold.addColorStop(1, '#c77d10');
-      k.fillStyle = gold; k.font = `900 ${label.length > 5 ? 50 : 64}px Georgia, 'Times New Roman', serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(label, px / 2, px - 46);
+      k.fillStyle = gold; k.font = `900 ${label.length > 5 ? 50 : 64}px Georgia, 'Times New Roman', serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(label, pw / 2, px - 46);
     }
     this.sprites.set(name, c);
-    const b = document.createElement('canvas'); b.width = 232; b.height = 330; const bg = b.getContext('2d')!;
+    const b = document.createElement('canvas'); b.width = this.sw; b.height = 330; const bg = b.getContext('2d')!;
     const n = 16; bg.globalAlpha = 0.14;
-    for (let i = 0; i < n; i += 1) bg.drawImage(c, 0, (i / (n - 1)) * 98, 232, 232);
+    for (let i = 0; i < n; i += 1) bg.drawImage(c, 0, (i / (n - 1)) * 98, this.sw, SYM);
     this.blurred.set(name, b);
   }
 
@@ -165,28 +188,28 @@ export class SlotReels {
     const any = this.wins.length > 0 || this.scatterCells.length > 0;
 
     this.reels.forEach((r, i) => {
-      const x = X0 + i * (CELL_W + GAP);
-      g.save(); g.beginPath(); g.roundRect(x, Y0, CELL_W, CELL_H * ROWS, 16); g.clip();
-      g.fillStyle = '#0a0203'; g.fillRect(x, Y0, CELL_W, CELL_H * ROWS);
+      const x = X0 + i * (this.cw + GAP);
+      g.save(); g.beginPath(); g.roundRect(x, Y0, this.cw, CELL_H * ROWS, 16); g.clip();
+      g.fillStyle = '#0a0203'; g.fillRect(x, Y0, this.cw, CELL_H * ROWS);
       const base = Math.floor(r.pos); const fast = r.phase === 'spin' && r.v > 11;
       for (let n = -1; n <= ROWS; n += 1) {
         const idx = base + n; const y = Y0 + (idx - r.pos) * CELL_H + CELL_H / 2;
         const name = this.symbolAt(r, idx);
-        if (fast) { g.drawImage(this.blurred.get(name)!, cx(i) - SYM / 2, y - 165, SYM, 330); continue; }
+        if (fast) { g.drawImage(this.blurred.get(name)!, this.cx(i) - this.sw / 2, y - 165, this.sw, 330); continue; }
         const lit = r.phase === 'idle' && litCells.has(`${i}-${n}`);
         if (lit) continue; // winners are drawn last, above the lines
         g.globalAlpha = any && r.phase === 'idle' ? 0.32 : 1;
-        g.drawImage(this.sprites.get(name)!, cx(i) - SYM / 2, y - SYM / 2, SYM, SYM);
+        g.drawImage(this.sprites.get(name)!, this.cx(i) - this.sw / 2, y - SYM / 2, this.sw, SYM);
         g.globalAlpha = 1;
       }
       // the drum: darker towards the top and the bottom edge
       const drum = g.createLinearGradient(0, Y0, 0, Y0 + CELL_H * ROWS); const ink = '0,0,0';
       drum.addColorStop(0, `rgba(${ink},.72)`); drum.addColorStop(0.09, `rgba(${ink},.1)`); drum.addColorStop(0.2, `rgba(${ink},0)`); drum.addColorStop(0.8, `rgba(${ink},0)`); drum.addColorStop(0.91, `rgba(${ink},.1)`); drum.addColorStop(1, `rgba(${ink},.72)`);
-      g.fillStyle = drum; g.fillRect(x, Y0, CELL_W, CELL_H * ROWS);
+      g.fillStyle = drum; g.fillRect(x, Y0, this.cw, CELL_H * ROWS);
       g.restore();
       if (r.tease && r.phase === 'spin' && this.reels[i - 1].phase === 'idle') {
         g.save(); g.strokeStyle = '#ffd34d'; g.shadowColor = '#ff9a2b'; g.shadowBlur = 26 * k; g.lineWidth = 9 + 4 * Math.sin(this.clock * 14);
-        g.beginPath(); g.roundRect(x + 5, Y0 + 5, CELL_W - 10, CELL_H * ROWS - 10, 14); g.stroke(); g.restore();
+        g.beginPath(); g.roundRect(x + 5, Y0 + 5, this.cw - 10, CELL_H * ROWS - 10, 14); g.stroke(); g.restore();
       }
     });
 
@@ -195,11 +218,11 @@ export class SlotReels {
       litCells.forEach((cell) => {
         const [r, row] = cell.split('-').map(Number); const s = this.sprites.get(this.symbolAt(this.reels[r], row))!;
         const beat = 0.5 + 0.5 * Math.sin(t * 6); const p = 1 + 0.035 * beat;
-        g.save(); g.translate(cx(r), cy(row)); g.scale(p, p);
-        g.shadowColor = '#ffb52e'; g.shadowBlur = (18 + 26 * beat) * k; g.drawImage(s, -SYM / 2, -SYM / 2, SYM, SYM); g.shadowBlur = 0;
-        g.strokeStyle = `rgba(255,${200 + Math.round(40 * beat)},110,${0.65 + 0.35 * beat})`; g.lineWidth = 5; g.beginPath(); g.roundRect(-SYM / 2 + 2, -SYM / 2 + 2, SYM - 4, SYM - 4, 28); g.stroke();
+        g.save(); g.translate(this.cx(r), cy(row)); g.scale(p, p);
+        g.shadowColor = '#ffb52e'; g.shadowBlur = (18 + 26 * beat) * k; g.drawImage(s, -this.sw / 2, -SYM / 2, this.sw, SYM); g.shadowBlur = 0;
+        g.strokeStyle = `rgba(255,${200 + Math.round(40 * beat)},110,${0.65 + 0.35 * beat})`; g.lineWidth = 5; g.beginPath(); g.roundRect(-this.sw / 2 + 2, -SYM / 2 + 2, this.sw - 4, SYM - 4, 28); g.stroke();
         // a band of light runs over the tile
-        const u = (t * 0.7 + r * 0.12) % 1.6; if (u < 1) { g.beginPath(); g.roundRect(-SYM / 2, -SYM / 2, SYM, SYM, 28); g.clip(); g.rotate(0.45); const sx = -SYM + u * SYM * 2; const sh = g.createLinearGradient(sx - 40, 0, sx + 40, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.4)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(sx - 40, -SYM, 80, SYM * 2); }
+        const u = (t * 0.7 + r * 0.12) % 1.6; if (u < 1) { g.beginPath(); g.roundRect(-this.sw / 2, -SYM / 2, this.sw, SYM, 28); g.clip(); g.rotate(0.45); const sx = -this.sw + u * this.sw * 2; const sh = g.createLinearGradient(sx - 40, 0, sx + 40, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.4)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(sx - 40, -SYM * 1.5, 80, SYM * 3); }
         g.restore();
       });
     }
@@ -208,7 +231,7 @@ export class SlotReels {
 
   private drawLine(w: Win, u: number) {
     const { g } = this; const rows = this.lines[w.line]; const o = (((w.line % 9) - 4) * 7);
-    const pts: [number, number][] = [[X0 - 12, cy(rows[0]) + o], ...rows.map((row, r): [number, number] => [cx(r), cy(row) + o]), [this.W - X0 + 12, cy(rows[rows.length - 1]) + o]];
+    const pts: [number, number][] = [[X0 - 12, cy(rows[0]) + o], ...rows.map((row, r): [number, number] => [this.cx(r), cy(row) + o]), [this.W - X0 + 12, cy(rows[rows.length - 1]) + o]];
     g.save(); g.beginPath(); g.rect(0, 0, X0 - 12 + (this.W - 2 * X0 + 24) * u, VIEW_H); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round';
     const go = (c: string, lw: number) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
     const c = LINE_COLORS[w.line % LINE_COLORS.length]; g.shadowColor = c; g.shadowBlur = 22 * (this.canvas.width / this.W); go(c, 6); g.shadowBlur = 0; go('rgba(255,255,255,.85)', 2);

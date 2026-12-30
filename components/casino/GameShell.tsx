@@ -13,7 +13,7 @@ interface Props {
   accent?: string;
   /** Floating things (music button...) that must sit above the game. */
   extra?: React.ReactNode;
-  /** The game fills the whole page under the bar (no centred column, no padding, no page scroll). */
+  /** The game fills the whole page under the bar (no centred column, no padding, no page scroll) and is always shown in landscape: on a phone held upright the page is turned. */
   bleed?: boolean;
   children: React.ReactNode;
 }
@@ -42,7 +42,7 @@ const GameShell: React.FC<Props> = ({ title, onBack, balance, accent, extra, ble
   const back = () => { try { if (window.history.state?.casinoGame) { window.history.back(); return; } } catch { /* ignore */ } onBack(); };
 
   return createPortal(
-    <div className={`gs-root fixed inset-0 z-[1000] flex flex-col text-white${lite ? ' gs-lite' : ''}`} role="dialog" aria-label={title} style={accent ? ({ ['--acc' as string]: accent } as React.CSSProperties) : undefined}>
+    <div className={`gs-root fixed inset-0 z-[1000] flex flex-col text-white${lite ? ' gs-lite' : ''}${bleed ? ' gs-land' : ''}`} role="dialog" aria-label={title} style={accent ? ({ ['--acc' as string]: accent } as React.CSSProperties) : undefined}>
       <header className="gs-bar shrink-0 flex items-center gap-2 px-2 sm:px-4">
         <button type="button" onClick={back} className="gs-back" aria-label="Back to casino"><span aria-hidden>‹</span><span className="hidden xs:inline sm:inline"> Casino</span></button>
         <div className="flex-1 min-w-0 text-center truncate font-extrabold tracking-wide gs-title">{title}</div>

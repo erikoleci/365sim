@@ -392,3 +392,9 @@
 .gs-lite .sg-mini::after, .gs-lite .sg-step::after { display: none; }
 .gs-lite .sg-cabinet, .gs-lite .cabinet-glow { box-shadow: 0 0 0 2px rgba(255,255,255,.18); }
 .gs-lite .gs-main > div:not(.casino-felt):not(.casino-felt-blue):not([class*="lb-"]) { box-shadow: 0 0 0 1px rgba(255,255,255,.12); background: rgba(20,20,28,.85); }
+
+/* Slots are always landscape: on a phone held upright (and not turned by the browser) the whole page is drawn a quarter turn. */
+@media (orientation: portrait) and (pointer: coarse) {
+  .gs-root.gs-land { inset: auto; top: 0; left: 100vw; width: 100vh; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; padding: 0 env(safe-area-inset-bottom) 0 env(safe-area-inset-top); }
+}
+@media (pointer: coarse) and (max-width: 520px), (max-height: 520px) { .gs-land .gs-bar { height: 40px; } .gs-land .gs-back { height: 34px; border-radius: 10px; } }
