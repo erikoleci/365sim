@@ -5,6 +5,7 @@ import { sfx, tone } from '../slotSound';
 import { useLiteMode } from '../../../utils/liteMode';
 import { slotArtInfo, type ArtInfo } from '../slotArt';
 import { slotTheme, THEME_LOOK, captionsOf, zoomOf, isFree, hasWideBg } from '../slotThemes';
+import { artUrl } from '../artUrl';
 import { SlotReels } from './reelEngine';
 import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './SlotFrame';
 
@@ -48,14 +49,14 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
 
   const lines = game.paylines ?? PAYLINES;
   const reels = game.reels ?? 5; const rows = game.rows ?? 3;
-  const url = pictures?.url ?? ((name: string) => `/slots/sym/${game.id}/${name}.${art?.ext ?? 'webp'}`);
+  const url = pictures?.url ?? ((name: string) => artUrl(`/slots/sym/${game.id}/${name}.${art?.ext ?? 'webp'}`));
   const look = THEME_LOOK[slotTheme(game.id)];
   useEffect(() => {
     alive.current = true; let off = false; let ro: ResizeObserver | undefined; let n = 0;
     const names = Object.keys(game.symbols);
     (pictures ? Promise.resolve(null) : slotArtInfo(game.id)).then((info) => {
       if (!off) setArt(info);
-      return loadImages(names, pictures?.url ?? ((k) => `/slots/sym/${game.id}/${k}.${info?.ext ?? 'webp'}`), () => { n += 1; if (!off) setLoaded((n / (names.length + 1))); });
+      return loadImages(names, pictures?.url ?? ((k) => artUrl(`/slots/sym/${game.id}/${k}.${info?.ext ?? 'webp'}`)), () => { n += 1; if (!off) setLoaded((n / (names.length + 1))); });
     }).then((img) => {
       if (off || !canvas.current) return;
       const e = new SlotReels(canvas.current, img, shown.current, lines, lite, { body: look.body, zoom: zoomOf(game.id), captions: captionsOf(game.id), free: !!pictures || isFree(game.id), boost: game.boost }, {
@@ -141,7 +142,7 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
   );
 
   return (
-    <SlotFrame name={game.name} logo={pictures?.logo ?? (art?.logo ? url('logo') : undefined)} bg={pictures?.bg ?? (art?.bg ? url('bg') : `/slots/${game.id}.jpg`)} softBg={!pictures && !art?.bg} wideBg={hasWideBg(game.id)}
+    <SlotFrame name={game.name} logo={pictures?.logo ?? (art?.logo ? url('logo') : undefined)} bg={pictures?.bg ?? (art?.bg ? url('bg') : artUrl(`/slots/${game.id}.jpg`))} softBg={!pictures && !art?.bg} wideBg={hasWideBg(game.id)}
       button={look.button} base={game.color[1]} night={!!free} counter={free && free.n > 0 ? `Free spin ${free.n} / ${free.of} · ×${game.freeSpinMultiplier}` : undefined}
       loaded={loaded} icons={[plain[1], has('WILD') ? 'WILD' : plain[4], plain[0], has('SCATTER') ? 'SCATTER' : plain[3], plain[2]].map(url)} facts={facts}
       currency={currency} onCurrency={accountCurrency === 'BOTH' && !play ? (c) => { setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); } : undefined}

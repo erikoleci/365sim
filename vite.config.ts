@@ -6,6 +6,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, (process as any).cwd(), '');
   return {
     plugins: [react()],
+    // new mark for every build, see components/casino/artUrl.ts
+    define: { __ART_V__: JSON.stringify(Date.now().toString(36)) },
     server: {
       proxy: {
         '/api': {

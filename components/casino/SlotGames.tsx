@@ -2,6 +2,7 @@ import './lobby/lobby.css';
 import React, { useEffect, useState } from 'react';
 import * as api from '../../services/api';
 import SymbolIcon from './SymbolIcon';
+import { artUrl } from './artUrl';
 import GameShell from './GameShell';
 import GameBoundary from './GameBoundary';
 import Slot2D from './slot2d/Slot2D';
@@ -13,7 +14,7 @@ const isNew = (id: string) => NEW_GAMES.has(id);
 const CoverImg: React.FC<{ id: string; name: string; children: React.ReactNode }> = ({ id, name, children }) => {
   const [missing, setMissing] = useState(false);
   if (missing) return <>{children}</>;
-  return <img src={`/slots/${id}.jpg`} alt={name} loading="lazy" draggable={false} className="w-full h-full object-cover block" onError={() => setMissing(true)} />;
+  return <img src={artUrl(`/slots/${id}.jpg`)} alt={name} loading="lazy" draggable={false} className="w-full h-full object-cover block" onError={() => setMissing(true)} />;
 };
 
 interface Props {

@@ -1,3 +1,4 @@
+import { artUrl } from './artUrl';
 import React, { useEffect, useState } from 'react';
 import { casinoSlotsSpin, casinoSlotsGames, type SlotGameInfo, type SlotRound, type VideoSlotInfo } from '../../services/api';
 import Slot2D from './slot2d/Slot2D';
@@ -7,7 +8,7 @@ interface Props { onSetBalance: (balance: number) => void; userBalance: number; 
 const ART = '/slots/super/';
 const EMOJI: Record<string, string> = { '🍒': 'CHERRY', '🍋': 'LEMON', '🍇': 'GRAPE', '🔔': 'BELL', '💎': 'DIAMOND', '7️⃣': 'SEVEN' };
 const KEYS = Object.values(EMOJI);
-const PICTURES = { url: (k: string) => `${ART}sym-${k.toLowerCase()}.webp`, logo: `${ART}logo.webp`, bg: `${ART}bg.webp` };
+const PICTURES = { url: (k: string) => artUrl(`${ART}sym-${k.toLowerCase()}.webp`), logo: artUrl(`${ART}logo.webp`), bg: artUrl(`${ART}bg.webp`) };
 const STAKES = [10, 20, 50, 100, 200, 500, 1000];
 const pick = (not: string) => { const l = KEYS.filter((k) => k !== not); return l[Math.floor(Math.random() * l.length)]; };
 

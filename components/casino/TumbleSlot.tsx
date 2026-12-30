@@ -1,3 +1,4 @@
+import { artUrl } from './artUrl';
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '../../services/api';
 import { winTier } from './BigWin';
@@ -6,7 +7,7 @@ import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './slot2d/Slot
 import './casino.css';
 
 const NAMES = ['GUMMY', 'LOLLI', 'DONUT', 'CUPCAKE', 'ICECREAM', 'CAKE', 'CHOCO', 'SCATTER'];
-const pic = (k: string) => `/slots/sym/candy-blast/${k}.webp`; // the candy pictures of Candy Blast (same symbols)
+const pic = (k: string) => artUrl(`/slots/sym/candy-blast/${k}.webp`); // the candy pictures of Candy Blast (same symbols)
 
 interface Props { balance?: number; balanceEur?: number; accountCurrency?: 'ALL' | 'EUR' | 'BOTH'; onBalances?: (lek: number, eur: number) => void; onClose: () => void }
 
@@ -89,7 +90,7 @@ const TumbleSlot: React.FC<Props> = ({ balance = 0, balanceEur = 0, accountCurre
     </>
   );
   return (
-    <SlotFrame name="Sugar Cascade" logo="/slots/sugar-cascade/logo.webp" bg="/slots/sugar-cascade/bg.webp" wideBg button="#e0468f" base="#2a0a35" night={!!free} counter={free ? `Free spin ${free.n} / ${free.of}` : undefined}
+    <SlotFrame name="Sugar Cascade" logo={artUrl('/slots/sugar-cascade/logo.webp')} bg={artUrl('/slots/sugar-cascade/bg.webp')} wideBg button="#e0468f" base="#2a0a35" night={!!free} counter={free ? `Free spin ${free.n} / ${free.of}` : undefined}
       loaded={loaded} icons={['GUMMY', 'SCATTER', 'CHOCO', 'LOLLI', 'DONUT'].map(pic)} facts={['6 × 5', '8+ symbols pay anywhere', 'Tumbling wins', 'Rising multiplier']}
       currency={currency} onCurrency={accountCurrency === 'BOTH' && info ? (c) => { setCurrency(c); setStake(info.stakes[c][3]); setWin(0); setMsg(''); } : undefined}
       wallet={wallet} shown={held ?? wallet} stake={stake} onStake={setStake} stakes={info?.stakes[currency] ?? [stake]} maxStake={currency === 'EUR' ? 10000000 : 100000000}
