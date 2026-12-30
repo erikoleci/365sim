@@ -4,12 +4,15 @@ import StakeInput from './StakeInput';
 import React, { useEffect, useRef, useState } from 'react';
 import * as api from '../../services/api';
 import SymbolIcon from './SymbolIcon';
+import { registerSlotArt, clearSlotArt } from './slotArt';
 import CountUp from './CountUp';
 import CoinBurst from './CoinBurst';
 import { sfx, setSound, soundOn } from './slotSound';
 import './casino.css';
 
 const SYM: Record<string, string> = { GUMMY: '🍬', LOLLI: '🍭', DONUT: '🍩', CUPCAKE: '🧁', ICECREAM: '🍦', CAKE: '🎂', CHOCO: '🍫', SCATTER: '🎁' };
+// The candy pictures of Candy Blast (same symbols) instead of emoji.
+const CANDY_ART = Object.fromEntries(Object.entries(SYM).map(([k, icon]) => [icon, `/slots/sym/candy-blast/${k}.webp`]));
 const fmt = (n: number, cur: 'ALL' | 'EUR') => `${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur === 'EUR' ? '€' : 'L'}`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const DEMO_START = { ALL: 100000, EUR: 1000 };
@@ -37,6 +40,9 @@ const TumbleSlot: React.FC<Props> = ({ balance = 0, balanceEur = 0, accountCurre
   const [snd, setSnd] = useState(soundOn());
   const [demoBal, setDemoBal] = useState({ ...DEMO_START });
   const [showPay, setShowPay] = useState(false);
+  // before the first paint: the icons are memoised, so art registered later would not replace the emoji already drawn
+  useState(() => registerSlotArt(CANDY_ART));
+  useEffect(() => { registerSlotArt(CANDY_ART); return () => clearSlotArt(); }, []);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {

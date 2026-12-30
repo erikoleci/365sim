@@ -47,6 +47,6 @@ const Sparks: React.FC<{ burst: { id: number; power: number }; lite: boolean }> 
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [lite]);
-  return <canvas ref={ref} className="hf-sparks" aria-hidden />;
+  return <canvas ref={ref} className="s2-sparks" aria-hidden />;
 };
 export default React.memo(Sparks);

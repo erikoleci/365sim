@@ -1,5 +1,4 @@
-// Every slot gets its own cabinet: frame, backdrop pattern, ornaments, spin button and title style. The look lives in casino.css
-// (`.sg-root[data-sgt=...]` sets CSS variables); this file only says which game wears which theme.
+// The colours of every slot: which game wears which theme, and the theme's button and frame colours (screen: slot2d/Slot2D.tsx).
 export type SlotTheme = 'classic' | 'egypt' | 'gems' | 'western' | 'asia' | 'nordic' | 'space' | 'candy' | 'aztec' | 'ocean' | 'magic' | 'sport';
 const MAP: Record<string, SlotTheme> = {
   'hot-fruits': 'classic', 'blazing-sevens': 'classic', 'fire-fruits-40': 'classic', 'mega-hot-100': 'classic', 'lucky-seven-wheel': 'classic', 'fruit-carnival': 'classic',
@@ -16,13 +15,17 @@ const MAP: Record<string, SlotTheme> = {
   'football-fever': 'sport',
 };
 export const slotTheme = (id: string): SlotTheme => MAP[id] || 'classic';
-// Decorations beside the marquee line, per theme.
-export const THEME_ORN: Record<SlotTheme, [string, string]> = {
-  classic: ['★', '★'], egypt: ['𓂀', '𓂀'], gems: ['◆', '◆'], western: ['✦', '✦'], asia: ['❖', '❖'], nordic: ['ᛟ', 'ᛟ'],
-  space: ['✧', '✧'], candy: ['●', '●'], aztec: ['▲', '▲'], ocean: ['≋', '≋'], magic: ['✺', '✺'], sport: ['⚽', '⚽'],
+// Spin button colour + the two shades of the cabinet frame, per theme.
+export const THEME_LOOK: Record<SlotTheme, { button: string; body: [string, string] }> = {
+  classic: { button: '#d3202b', body: ['#4a0b10', '#2c0609'] }, egypt: { button: '#1f5fc4', body: ['#4a3410', '#231704'] }, gems: { button: '#6a3bd6', body: ['#2a1a5c', '#130a33'] },
+  western: { button: '#b8551b', body: ['#4d260c', '#241004'] }, asia: { button: '#c4231d', body: ['#5a120c', '#2a0705'] }, nordic: { button: '#2a7fb8', body: ['#173a57', '#0a1b2b'] },
+  space: { button: '#7a2bd6', body: ['#24124f', '#0b0626'] }, candy: { button: '#e0468f', body: ['#6b1f4c', '#340d27'] }, aztec: { button: '#12876a', body: ['#13463a', '#07211b'] },
+  ocean: { button: '#0f8f9c', body: ['#0c4350', '#052028'] }, magic: { button: '#6b34b8', body: ['#33184f', '#170a27'] }, sport: { button: '#2b9a3b', body: ['#144a20', '#08240e'] },
 };
-// Colour of the reel dividers and caps in the 3D window, per theme.
-export const THEME_METAL: Record<SlotTheme, number> = {
-  classic: 0xcfd3da, egypt: 0xc9a24a, gems: 0x9b7bff, western: 0x9a6a38, asia: 0xd13a30, nordic: 0xa8c4e4,
-  space: 0x22e6ff, candy: 0xff7ab8, aztec: 0x9a8a62, ocean: 0x3fb6d6, magic: 0xb98cff, sport: 0x6fcf55,
-};
+// Pictures that already say WILD / SCATTER; the others get a caption on the reels.
+const says = (list: string) => new Set(list.split(' '));
+const WILD_TEXT = says('arctic-fortune aztec-sun candy-blast desert-explorer diamond-rush emerald-clover fire-fruits-40 gold-miner golden-lady jester-jackpot jungle-safari lucky-dragon lucky-seven-wheel merlin-spell money-rush mystic-wolf ocean-pearls pirate-treasure royal-gems samurai-blade viking-fortune');
+const SCATTER_TEXT = says('arctic-fortune diamond-rush emerald-clover gold-miner golden-lady jester-jackpot jungle-safari lucky-dragon mystic-wolf night-racer ocean-pearls samurai-blade');
+export const captionsOf = (id: string): Record<string, string> => ({ ...(WILD_TEXT.has(id) ? {} : { WILD: 'WILD' }), ...(SCATTER_TEXT.has(id) ? {} : { SCATTER: 'FREE SPINS' }) });
+// Aztec Sun's tiles are wide pictures inside a square file: only the middle is used.
+export const zoomOf = (id: string): number | undefined => (id === 'aztec-sun' ? 0.52 : undefined);
