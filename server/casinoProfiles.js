@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import pool from './db.js';
 import { CASINO_GAME_KEYS } from './casinoAccess.js';
-import { SLOT_GAMES } from './slots/games.js';
+import { ALL_SLOTS } from './slots/all.js';
 import { CRASH_RTP } from './crash.js';
 import { HILO_RTP } from './hilo.js';
 import { KENO_RTP } from './keno.js';
@@ -74,7 +74,7 @@ export const rulesOf = (key) => RULES[key] || null;
 function buildRegistry() {
   const reg = {};
   for (const k of OUTCOME_KEYS) reg[k] = { key: k, label: LABELS[k], kind: 'outcome', defaults: OUTCOME_DEFAULTS };
-  for (const g of SLOT_GAMES) reg[slotKey(g.id)] = { key: slotKey(g.id), label: g.name, kind: 'outcome', group: 'Video slots', defaults: OUTCOME_DEFAULTS };
+  for (const g of ALL_SLOTS) reg[slotKey(g.id)] = { key: slotKey(g.id), label: g.name, kind: 'outcome', group: 'Video slots', defaults: OUTCOME_DEFAULTS };
   for (const k of RTP_KEYS) reg[k] = { key: k, label: LABELS[k], kind: 'rtp', defaults: NATURAL_RTP[k] ? { ...RTP_DEFAULTS, rtp: NATURAL_RTP[k] } : RTP_DEFAULTS };
   for (const k of CASINO_GAME_KEYS) if (!reg[k]) reg[k] = { key: k, label: LABELS[k] || k, kind: 'bets', defaults: BETS_DEFAULTS };
   return reg;

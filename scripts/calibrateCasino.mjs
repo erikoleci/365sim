@@ -1,9 +1,11 @@
 // Measures, for every 'outcome' game, how its natural rounds behave: the share of rounds that pay anything (pWin) and the
 // mean payout of those rounds (meanWin, in stakes). server/casinoProfiles.js uses meanWin to set the payout factor so the
 // configured RTP is exact in the long run. The draws use a fixed seed, so running this again gives the same file.
-// Run:  node scripts/calibrateCasino.mjs [rounds]      (writes server/casinoCalibration.json)
+// Run:  node scripts/calibrateCasino.mjs [rounds] [models]      (writes server/casinoCalibration.json; `models` = only the 30 games of
+// server/slots/modelGames.js, the figures of all the others stay as they are)
 import fs from 'node:fs';
 import { SLOT_GAMES } from '../server/slots/games.js';
+import { MODEL_GAMES } from '../server/slots/modelGames.js';
 import { playRound as slotRound } from '../server/slots/engine.js';
 import * as tumble from '../server/slots/tumble.js';
 import * as holdwin from '../server/holdwin.js';
@@ -30,7 +32,14 @@ const stats = (xs) => { // xs: iterator of multipliers
 const rngFor = (seed) => { const r = mulberry32(seed); return (n) => Math.floor(r() * n); };
 function* gen(count, f) { for (let i = 0; i < count; i += 1) yield f(); }
 
+const FILE = new URL('../server/casinoCalibration.json', import.meta.url);
+const round6 = (v) => { for (const k of ['pWin', 'meanWin', 'rtpNat', 'sd']) v[k] = Number(v[k].toFixed(6)); return v; };
 const out = {};
+const models = () => { MODEL_GAMES.forEach((g, i) => { const rng = rngFor(9001 + i); out[`slot:${g.id}`] = round6({ ...stats(gen(N, () => g.play(rng).totalMultiplier)), method: 'seeded simulation' }); }); };
+if (process.argv[3] === 'models') {
+  Object.assign(out, JSON.parse(fs.readFileSync(FILE, 'utf8'))); models(); fs.writeFileSync(FILE, `${JSON.stringify(out)}\n`);
+  console.log(`calibrated ${MODEL_GAMES.length} games with ${N} rounds each`); process.exit(0);
+}
 let seed = 1;
 for (const g of SLOT_GAMES) { const rng = rngFor(seed++); out[`slot:${g.id}`] = { ...stats(gen(N, () => slotRound(g, rng).totalMultiplier)), method: 'seeded simulation' }; }
 { const rng = rngFor(seed++); out.tumble = { ...stats(gen(N, () => tumble.playRound(rng).totalMultiplier)), method: 'seeded simulation' }; }
@@ -49,6 +58,7 @@ for (const g of SLOT_GAMES) { const rng = rngFor(seed++); out[`slot:${g.id}`] = 
   out.scratch = { rounds: total, pWin: wTotal / total, meanWin: wins.reduce((a, t) => a + t.multiplier * t.weight, 0) / wTotal, rtpNat: mean,
     sd: Math.sqrt(SCRATCH_TIERS.reduce((a, t) => a + (t.multiplier ** 2 * t.weight) / total, 0) - mean * mean), max: Math.max(...wins.map((t) => t.multiplier)), method: 'exact', dist: wins.map((t) => [t.multiplier, t.weight]).sort((a, b) => a[0] - b[0]) };
 }
+models();
 for (const v of Object.values(out)) for (const k of ['pWin', 'meanWin', 'rtpNat', 'sd']) v[k] = Number(v[k].toFixed(6));
-fs.writeFileSync(new URL('../server/casinoCalibration.json', import.meta.url), `${JSON.stringify(out)}\n`);
+fs.writeFileSync(FILE, `${JSON.stringify(out)}\n`);
 console.log(`calibrated ${Object.keys(out).length} games with ${N} rounds each`);

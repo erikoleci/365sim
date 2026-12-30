@@ -18,6 +18,8 @@ const capMult = (m, profile) => Math.min(m, profile.maxWinMultiplier);
 const capRatio = (naturalTotal, scale, profile) => { const t = naturalTotal * scale; return t > profile.maxWinMultiplier ? profile.maxWinMultiplier / t : 1; };
 // Rounding each spin to cents can leave the sum a cent away from the paid total: the last spin takes the difference.
 const settleSpins = (spins, payout) => { if (spins.length) { const diff = round2(payout - spins.reduce((a, sp) => a + sp.win + (sp.scatterWin || 0), 0)); if (diff !== 0 && Math.abs(diff) <= 0.05) spins[spins.length - 1].win = round2(spins[spins.length - 1].win + diff); } return spins; };
+// The same for the frames of the model games, where a long round can be several cents away: the last paying frame takes it.
+const settleFrames = (frames, payout) => { const last = [...frames].reverse().find((f) => f.win > 0); if (last) last.win = round2(last.win + payout - frames.reduce((a, f) => a + f.win, 0)); return frames; };
 // What the screens show (paytables) is scaled by the same factor as what is paid.
 const scaleNumbers = (v, k) => (typeof v === 'number' ? Number((v * k).toFixed(4)) : Array.isArray(v) ? v.map((x) => scaleNumbers(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, scaleNumbers(b, k)])) : v);
 const scaleOf = async (key) => { const profile = await getProfile(key); return { profile, k: outcomeScale(profile, getCalibration(key)) }; };
@@ -43,8 +45,8 @@ import * as liveCrash from '../liveCrash.js';
 import * as liveKeno from '../liveKeno.js';
 import { simulatedFeed, simulatedPlayers, simulatedPlaying } from '../liveSim.js';
 import { normalizeCurrency, walletColumn, accountCurrencyOf, allowsCurrency, accountCurrencyError } from '../ledger.js';
-import { SLOT_GAMES as VIDEO_SLOTS, getSlotGame as getVideoSlot, publicGame } from '../slots/games.js';
-import { playRound } from '../slots/engine.js';
+import { ALL_SLOTS, getAnySlot, playAnySlot, publicSlot, mayOpenSlot } from '../slots/all.js';
+import { scaleFrame } from '../slots/models.js';
 import {
   GAMES as SLOT_GAMES, getGame as getSlotGame, spinReels as spinSlotReels,
   multiplierFor as slotMultiplier, payoutFor as slotPayout, describeGame as describeSlotGame,
@@ -161,6 +163,7 @@ export function validSlotStake(currency, stake) {
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 router.get('/slot-games', async (req, res) => {
+  const VIDEO_SLOTS = ALL_SLOTS.filter((g) => mayOpenSlot(g, isSuperAdmin(req.user.role)));
   // "playing now": real players of the last 5 minutes per game, topped up with simulated ones (LIVE_SIM_ENABLED=0 switches that off)
   const ids = VIDEO_SLOTS.map((g) => g.id);
   const playing = {};
@@ -173,8 +176,8 @@ router.get('/slot-games', async (req, res) => {
   const sim = process.env.LIVE_SIM_ENABLED !== '0';
   if (sim) { const extra = simulatedPlaying(ids); for (const id of ids) playing[id] = (playing[id] || 0) + extra[id]; }
   const games = await Promise.all(VIDEO_SLOTS.map(async (g) => {
-    const pg = publicGame(g); const { profile, k } = await scaleOf(slotKey(g.id));
-    return { ...pg, rtp: Number((profile.rtp * 100).toFixed(2)), paytable: scaleNumbers(pg.paytable, k), scatterPay: scaleNumbers(pg.scatterPay, k) };
+    const pg = publicSlot(g); const { profile, k } = await scaleOf(slotKey(g.id));
+    return { ...pg, rtp: Number((profile.rtp * 100).toFixed(2)), paytable: scaleNumbers(pg.paytable, k), scatterPay: scaleNumbers(pg.scatterPay, k), ...(pg.rules ? { rules: { ...pg.rules, jackpots: scaleNumbers(pg.rules.jackpots, k), wheel: scaleNumbers(pg.rules.wheel, k), prizes: scaleNumbers(pg.rules.prizes, k) } } : {}) };
   }));
   res.json({ games, stakes: SLOT_STAKES, limits: SLOT_LIMITS, demo: false, playing, simulatedPlayers: sim });
 });
@@ -210,21 +213,26 @@ async function runSlotRound(req, res, gameId, stake, currency, draw) {
 }
 
 router.post('/slot-games/:id/spin', async (req, res) => {
-  const game = getVideoSlot(req.params.id);
-  if (!game) return res.status(404).json({ error: 'Game not found' });
+  const game = getAnySlot(req.params.id);
+  if (!game || !mayOpenSlot(game, isSuperAdmin(req.user.role))) return res.status(404).json({ error: 'Game not found' });
   const acct = await accountCurrencyOf(req.user.id);
   const currency = req.body?.currency === undefined && acct === 'EUR' ? 'EUR' : normalizeCurrency(req.body?.currency);
   if (!allowsCurrency(acct, currency)) return res.status(400).json({ error: accountCurrencyError(acct) });
   const stake = req.body?.stake;
   if (!validSlotStake(currency, stake)) return res.status(400).json({ error: 'Invalid stake' });
 
-  const pr = await profiledRound(slotKey(game.id), () => playRound(game, RI), (x) => x.totalMultiplier);
+  const pr = await profiledRound(slotKey(game.id), () => playAnySlot(game, RI), (x) => x.totalMultiplier);
   const draw = () => {
     const r = pr.round;
     const multiplier = capMult(r.totalMultiplier * pr.scale, pr.profile);
-    const natSum = r.spins.reduce((a, sp) => a + sp.win, 0);
+    const natSum = (r.frames ?? r.spins).reduce((a, sp) => a + sp.win, 0);
     const k = natSum > 0 ? (multiplier / natSum) * stake : 0;
     const payout = round2(multiplier * stake);
+    if (game.model) {
+      // coins that lead to nothing still show a price: the one they would pay at this stake
+      const frames = settleFrames(r.frames.map((f) => scaleFrame(f, k || outcomeScale(pr.profile, getCalibration(slotKey(game.id))) * stake)), payout);
+      return { frames, payout, freeSpins: r.freeSpins };
+    }
     return {
       spins: settleSpins(r.spins.map((sp) => ({ grid: sp.grid, wins: sp.wins, scatters: sp.scatters, free: sp.free, win: round2(sp.win * k), ...(sp.boost ? { boost: sp.boost } : {}) })), payout),
       payout,

@@ -1,7 +1,6 @@
 // The real draw of every 'outcome' game, with injectable randomness (`rng(n)` -> integer in [0, n)). The routes draw the
 // same way; the simulations and tests use this table so they exercise the actual engines.
-import { SLOT_GAMES } from './slots/games.js';
-import { playRound as slotRound } from './slots/engine.js';
+import { ALL_SLOTS, playAnySlot } from './slots/all.js';
 import * as tumble from './slots/tumble.js';
 import * as holdwin from './holdwin.js';
 import { GAMES as SUPER, spinReels, multiplierFor } from './slots.js';
@@ -16,7 +15,7 @@ export function outcomeGames(rng) {
     wheel: { drawOnce: () => wheelSpin(rng), multiplierOf: (r) => r.multiplier },
     scratch: { drawOnce: () => scratchCard(rng), multiplierOf: (r) => r.multiplier },
   };
-  for (const g of SLOT_GAMES) games[`slot:${g.id}`] = { drawOnce: () => slotRound(g, rng), multiplierOf: (r) => r.totalMultiplier };
+  for (const g of ALL_SLOTS) games[`slot:${g.id}`] = { drawOnce: () => playAnySlot(g, rng), multiplierOf: (r) => r.totalMultiplier };
   return games;
 }
 

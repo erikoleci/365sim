@@ -5,9 +5,10 @@ import SymbolIcon from './SymbolIcon';
 import GameShell from './GameShell';
 import GameBoundary from './GameBoundary';
 import Slot2D from './slot2d/Slot2D';
+import ModelSlot, { modelFacts } from './slot2d/ModelSlot';
 
 const NEW_GAMES = new Set(['boost-sevens', 'royal-fruits', 'neon-fruits', 'emerald-vault', 'wild-kingdom', 'hall-of-legends', 'fruit-tower', 'clover-cash']);
-const isNew = (id: string) => NEW_GAMES.has(id);
+const isNew = (g: api.VideoSlotInfo) => !!g.model || NEW_GAMES.has(g.id);
 
 // Cover art from public/slots/<game id>.jpg. Games without a picture fall back to their symbols.
 const CoverImg: React.FC<{ id: string; name: string; children: React.ReactNode }> = ({ id, name, children }) => {
@@ -39,7 +40,7 @@ const SlotGames: React.FC<Props> = ({ balance = 0, balanceEur = 0, accountCurren
   if (error) return <div className="text-red-400 text-sm p-4">{error}</div>;
   if (!data) return <div className="text-brand-textMuted text-sm p-4">Loading...</div>;
 
-  if (game) return <GameShell title={game.name} accent="#ffb52e" bleed onBack={() => setGame(null)}><GameBoundary key={game.id} onBack={() => setGame(null)}><Slot2D game={game} stakes={data.stakes} balance={balance} balanceEur={balanceEur} accountCurrency={accountCurrency} onBalances={onBalances} /></GameBoundary></GameShell>;
+  if (game) return <GameShell title={game.name} accent="#ffb52e" bleed onBack={() => setGame(null)}><GameBoundary key={game.id} onBack={() => setGame(null)}>{game.model ? <ModelSlot game={game} stakes={data.stakes} balance={balance} balanceEur={balanceEur} accountCurrency={accountCurrency} onBalances={onBalances} /> : <Slot2D game={game} stakes={data.stakes} balance={balance} balanceEur={balanceEur} accountCurrency={accountCurrency} onBalances={onBalances} />}</GameBoundary></GameShell>;
 
   return (
     <div>
@@ -52,19 +53,19 @@ const SlotGames: React.FC<Props> = ({ balance = 0, balanceEur = 0, accountCurren
       </div>
       {data.simulatedPlayers && <div className="text-[10px] text-gray-500 mb-2">Credit only · player counts include simulated players</div>}
       <div className="sl-grid">
-        {data.games.map((g, i) => ({ g, i })).sort((a, b) => Number(isNew(b.g.id)) - Number(isNew(a.g.id)) || a.i - b.i).map(({ g }) => g).filter((g) => (cat === 'All' || (cat === '♥ Favourites' ? favs.includes(g.id) : cat === 'New' ? isNew(g.id) : (g.category || 'Classic') === cat)) && (!query.trim() || g.name.toLowerCase().includes(query.trim().toLowerCase()))).map((g) => (
+        {data.games.map((g, i) => ({ g, i })).sort((a, b) => Number(isNew(b.g)) - Number(isNew(a.g)) || a.i - b.i).map(({ g }) => g).filter((g) => (cat === 'All' || (cat === '♥ Favourites' ? favs.includes(g.id) : cat === 'New' ? isNew(g) : (g.category || 'Classic') === cat)) && (!query.trim() || g.name.toLowerCase().includes(query.trim().toLowerCase()))).map((g) => (
           <div key={g.id} className="sl-card">
             <button type="button" className="sl-cover" onClick={() => setGame(g)} aria-label={`Play ${g.name}`} style={{ background: `linear-gradient(145deg, ${g.color[0]}, ${g.color[1]})` }}>
               <CoverImg id={g.id} name={g.name}>
                 <span className="flex justify-center items-center gap-1 h-full">{['WILD', 'SCATTER'].map((k) => <span key={k} className="w-12 h-12 inline-block"><SymbolIcon symbol={g.symbols[k]} className="w-full h-full" /></span>)}</span>
               </CoverImg>
               <span className="sl-play" aria-hidden>Play</span>
-              {isNew(g.id) && <span className="sl-new">NEW</span>}
+              {isNew(g) && <span className="sl-new">{g.draft ? 'DRAFT' : 'NEW'}</span>}
               {data.playing?.[g.id] ? <span className="sl-live"><i />{data.playing[g.id]} playing</span> : null}
             </button>
             <button type="button" className="sl-fav" aria-label={favs.includes(g.id) ? `Remove ${g.name} from favourites` : `Add ${g.name} to favourites`} aria-pressed={favs.includes(g.id)} onClick={() => toggleFav(g.id)}>{favs.includes(g.id) ? '★' : '☆'}</button>
             <b className="sl-name">{g.name}</b>
-            <span className="sl-sub">{g.reels ?? 5} × {g.rows ?? 3} · {g.lines} lines{g.boost ? ` · up to ×${g.boost[g.boost.length - 1]}` : ''}</span>
+            <span className="sl-sub">{g.model ? modelFacts(g).slice(0, 2).join(' · ') : <>{g.reels ?? 5} × {g.rows ?? 3} · {g.lines} lines{g.boost ? ` · up to ×${g.boost[g.boost.length - 1]}` : ''}</>}</span>
           </div>
         ))}
       </div>

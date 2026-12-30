@@ -15,7 +15,7 @@ import { missedLiveCycles } from '../london365/liveState.js';
 import { logAudit } from '../auditLog.js';
 import { reopenMatch } from '../matchReopen.js';
 import { getAllProfiles, saveProfile, resetProfile, getGlobalProfile, saveGlobalProfile, PROFILE_KEYS, slotKey } from '../casinoProfiles.js';
-import { SLOT_GAMES } from '../slots/games.js';
+import { ALL_SLOTS } from '../slots/all.js';
 import { computeMarketCoverage } from '../marketCoverageScan.js';
 import { settlementRuleRequired, getBetBlockReason } from '../marketRules.js';
 import { getFeedKeySamples, getEventFrames, getSocketEvents } from '../feedKeySampler.js';
@@ -1804,7 +1804,7 @@ async function measuredByKey() {
             COALESCE(SUM(stake),0) AS staked, COALESCE(SUM(payout),0) AS paid
      FROM casino_rounds WHERE status = 'FINISHED' GROUP BY game`
   );
-  const slotIds = new Set(SLOT_GAMES.map((g) => g.id));
+  const slotIds = new Set(ALL_SLOTS.map((g) => g.id));
   const out = {};
   for (const r of rows) {
     const key = r.game.startsWith('slots:') ? 'slots' : r.game === 'sugar-cascade' ? 'tumble' : slotIds.has(r.game) ? slotKey(r.game) : r.game;
