@@ -7,12 +7,13 @@
 
 .cz { --ink: #080710; --gold: #D4AF37; --gold2: #f3dc94; --vio: #783CFF; --plum: #1a1030; --mut: #a99fc4; --ln: rgba(212, 175, 55, .22);
   position: relative; color: #f4f0ff; border-radius: 22px; overflow: hidden; background: radial-gradient(900px 700px at 100% 34%, rgba(120, 60, 255, .14), transparent 70%), radial-gradient(800px 600px at 0 70%, rgba(120, 60, 255, .1), transparent 70%), var(--ink); padding-bottom: 28px; }
-.cz button { font: inherit; color: inherit; cursor: pointer; } .cz i, .cz em { font-style: normal; }
+.cz-row { content-visibility: auto; contain-intrinsic-size: auto 330px; } .cz-list .cz-card { content-visibility: auto; contain-intrinsic-size: auto 230px; }
+.cz i, .cz em { font-style: normal; }
 .cz :is(button, input, select):focus-visible { outline: 2px solid var(--gold2); outline-offset: 3px; }
 .cz h2, .cz h3 { font-family: 'Cinzel', 'Palatino Linotype', Georgia, serif; font-weight: 900; }
 
 .cz-hero { position: relative; min-height: min(620px, 74vh); display: flex; flex-direction: column; justify-content: center; padding: 74px clamp(20px, 5vw, 76px) 64px; overflow: hidden; isolation: isolate; }
-.cz-hero::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--hero) 100% 50% / cover; animation: cz-drift 18s ease-in-out infinite alternate; }
+.cz-hero::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--hero) 100% 50% / cover; animation: cz-drift 9s ease-out both; }
 .cz-hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 62%, var(--ink) 99%), linear-gradient(90deg, rgba(8, 7, 16, .6), transparent 58%); }
 @keyframes cz-drift { from { transform: scale(1.01); } to { transform: scale(1.06) translateX(-1%); } }
 .cz-hero-t h2 { font-size: clamp(54px, 9.4vw, 150px); line-height: .98; background: linear-gradient(180deg, #fffbe2 6%, #f6dc85 36%, #D4AF37 54%, #946a18 60%, #e9c65c 80%, #fff3bd 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .75)); }
@@ -38,6 +39,7 @@
 .cz-all { min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 700 !important; color: var(--gold2) !important; white-space: nowrap; } .cz-all:hover { text-decoration: underline; text-underline-offset: 4px; }
 .cz-arrow { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: rgba(120, 60, 255, .16); } .cz-arrow:hover { background: rgba(120, 60, 255, .4); } @media (hover: none) { .cz-arrow { display: none; } }
 .cz-rail { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(142px, 14.2vw, 212px); gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 clamp(14px, 2.4vw, 36px); padding: 8px clamp(14px, 2.4vw, 36px) 12px; scrollbar-width: none; } .cz-rail::-webkit-scrollbar { display: none; } .cz-rail > * { scroll-snap-align: start; }
+/* rows off the screen are not drawn; their hover shadows need the padding of the rail */
 .cz-rail.big { grid-auto-columns: min(82vw, 520px); }
 .cz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(142px, 13.4vw, 200px), 1fr)); gap: 22px 16px; } .cz > .cz-grid { padding: 26px clamp(14px, 2.4vw, 36px); }
 
@@ -59,15 +61,16 @@
 .cz-feat > span { position: absolute; z-index: 3; left: 5%; top: 0; bottom: 0; width: 45%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; } .cz-feat .logo { position: static; width: 100%; max-height: 50%; object-fit: contain; object-position: 0 50%; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .8)); } .cz-feat em { font-size: 14px; line-height: 1.35; color: #efe6ff; text-shadow: 0 1px 6px #000; } .cz-feat b { padding: 8px 22px; border-radius: 10px; font-size: 15px; color: #1c1204; background: linear-gradient(180deg, #ffefb4, var(--gold)); }
 @media (hover: hover) { .cz-feat:hover { transform: translateY(-5px); } .cz-feat:hover .bg { transform: scale(1.06); } .cz-feat:hover .star { transform: scale(1.06) translateY(-2%); } }
 
-.cz-orig { position: relative; margin: 40px clamp(8px, 1.4vw, 20px) 14px; padding: clamp(24px, 3.4vw, 50px) clamp(14px, 2.6vw, 40px); border-radius: 22px; background: linear-gradient(180deg, rgba(8, 7, 16, .28), rgba(8, 7, 16, .72) 46%, rgba(8, 7, 16, .9)), var(--vip) 50% 0 / cover; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, .5), 0 30px 60px -30px #000; text-align: center; }
+.cz-orig { position: relative; margin: 40px clamp(8px, 1.4vw, 20px) 14px; padding: clamp(24px, 3.4vw, 50px) clamp(14px, 2.6vw, 40px); border-radius: 22px; background: linear-gradient(180deg, rgba(8, 7, 16, .4), rgba(8, 7, 16, .74) 300px, #0b0816 760px), var(--vip) 50% 0 / max(100%, 900px) auto no-repeat #0b0816; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, .5), 0 30px 60px -30px #000; text-align: center; }
 .cz-orig h3 { font-size: clamp(28px, 4vw, 58px); background: linear-gradient(180deg, #fffbe2, #f6dc85 40%, var(--gold) 58%, #fff3bd); -webkit-background-clip: text; background-clip: text; color: transparent; } .cz-orig p { color: #dccfff; font-size: 16px; margin: 4px 0 20px; } .cz-orig nav { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 24px; } .cz-orig nav > :first-child { margin-left: auto; } .cz-orig nav > :last-child { margin-right: auto; } .cz-orig nav button { background: rgba(20, 12, 38, .85); } .cz-orig .cz-cta { margin-top: 28px; }
 
 .cz-wins { padding: 34px clamp(14px, 2.4vw, 36px) 0; } .cz-foot { padding: 0 clamp(14px, 2.4vw, 36px); font-size: 13px; color: var(--mut); }
 .cz-empty { padding: 60px 20px; text-align: center; color: #cfc5e6; } .cz-empty p { margin-bottom: 18px; }
 .cz-skel { aspect-ratio: 1; border-radius: 16px; background: linear-gradient(100deg, #150d28 40%, #26184a 50%, #150d28 60%) 0 0 / 300% 100%; animation: cz-sk 1.4s linear infinite; } @keyframes cz-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (max-width: 760px) {
-  .cz { border-radius: 16px; } .cz-hero { min-height: 560px; justify-content: flex-start; padding: 84px 18px 56px; } .cz-hero::before { inset: auto 0 0 0; height: 74%; background-position: 92% 50%; background-size: auto 100%; mask-image: linear-gradient(180deg, transparent, #000 34%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 34%); }
+  .cz { border-radius: 16px; } .cz-hero { min-height: 560px; justify-content: flex-start; padding: 84px 18px 56px; } .cz-hero::before { inset: auto 0 0 0; height: 66%; background-position: 92% 50%; background-size: auto 100%; mask-image: linear-gradient(180deg, transparent, #000 34%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 34%); }
   .cz-hero::after { background: linear-gradient(180deg, transparent 78%, var(--ink) 99%); } .cz-hero-t h2 { font-size: 21vw; } .cz-hero-t p { margin: 4px 0 16px; } .cz-credit { left: 18px; bottom: 16px; } .cz-cta { padding: 11px 18px; }
+  .cz-feat em { display: none; } .cz-feat b { padding: 6px 18px; } .cz-orig { background-size: auto, auto 460px; }
   .cz-tools { flex-wrap: wrap; } .cz-search { flex-basis: 100%; } .cz-tools select, .cz-heart { flex: 1; justify-content: center; max-width: none; } .cz-rail { gap: 12px; } .cz-grid { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 18px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .cz *, .cz *::before, .lb-rise { animation: none !important; transition: none !important; } }

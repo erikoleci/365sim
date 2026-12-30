@@ -14,11 +14,11 @@ export const TILES: Tile[] = [
   { key: 'holdwin', game: 'holdwin', name: 'Hold & Win', tagline: 'Lock the coins, chase the grid', cat: 'slots', accent: '#ffb02e', img: 'holdwin' },
   { key: 'dogs', game: 'dogs', name: 'Dog Race', tagline: 'Pick your greyhound', cat: 'race', accent: '#34d399', img: 'dograce-start-cover', badge: 'HOT' },
   { key: 'horses', game: 'horses', name: 'Horse Race', tagline: 'Back the winner at the line', cat: 'race', accent: '#c08a4a', img: 'horses', wide: true },
-  { key: 'penalty', game: 'penalty', name: 'Penalty Shootout', tagline: 'Beat the keeper, cash out', cat: 'race', accent: '#4ade80', img: 'penalty', wide: true },
+  { key: 'penalty', game: 'penalty', name: 'Penalty Shootout', tagline: 'Beat the keeper, cash out', cat: 'race', accent: '#4ade80', img: 'penalty' },
   { key: 'tower', game: 'tower', name: 'Gold Tower', tagline: 'Climb higher, win bigger', cat: 'instant', accent: '#f5c542', img: 'tower', wide: true },
   { key: 'cups', game: 'cups', name: 'Three Cups', tagline: 'Follow the ball', cat: 'instant', accent: '#fb923c', img: 'cups', wide: true },
   { key: 'crash', game: 'crash', name: 'Crash', tagline: 'Cash out before it flies away', cat: 'instant', accent: '#f43f5e', img: 'crash', wide: true, badge: 'HOT' },
-  { key: 'hilo', game: 'hilo', name: 'Hi-Lo', tagline: 'Higher or lower?', cat: 'instant', accent: '#a78bfa', img: 'hilo', wide: true },
+  { key: 'hilo', game: 'hilo', name: 'Hi-Lo', tagline: 'Higher or lower?', cat: 'instant', accent: '#a78bfa', img: 'hilo' },
   { key: 'plinko', game: 'plinko', name: 'Plinko', tagline: 'Drop the ball, hit the multiplier', cat: 'instant', accent: '#38bdf8', img: 'plinko' },
   { key: 'mines', game: 'mines', name: 'Mines', tagline: 'Find the gems, avoid the mines', cat: 'instant', accent: '#22d3ee', img: 'mines' },
   { key: 'dice', game: 'dice', name: 'Dice', tagline: 'Set your odds, roll', cat: 'instant', accent: '#e879f9', img: 'dice' },
@@ -33,8 +33,8 @@ export const TILES: Tile[] = [
 ];
 
 export const LIVE_TILES: Tile[] = [
-  { key: 'liveroulette', game: 'liveroulette', name: 'Live Roulette', tagline: 'A new spin every minute', cat: 'live', accent: '#dc2626', img: 'liveroulette', wide: true, badge: 'LIVE' },
-  { key: 'livehorses', game: 'livehorses', name: 'Live Horse Race', tagline: 'Scheduled races, shared with everyone', cat: 'live', accent: '#c08a4a', img: 'livehorses', wide: true, badge: 'LIVE' },
+  { key: 'liveroulette', game: 'liveroulette', name: 'Live Roulette', tagline: 'A new spin every minute', cat: 'live', accent: '#dc2626', img: 'roulette', badge: 'LIVE' },
+  { key: 'livehorses', game: 'livehorses', name: 'Live Horse Race', tagline: 'Scheduled races, shared with everyone', cat: 'live', accent: '#c08a4a', img: 'horses', wide: true, badge: 'LIVE' },
   { key: 'livedogs', game: 'livedogs', name: 'Live Dog Race', tagline: 'Race starts on the clock', cat: 'live', accent: '#34d399', img: 'dograce-finish-cover', badge: 'LIVE' },
   { key: 'livecrash', game: 'livecrash', name: 'Live Crash', tagline: 'Everyone rides the same rocket', cat: 'live', accent: '#f43f5e', img: 'livecrash', badge: 'LIVE' },
   { key: 'livekeno', game: 'livekeno', name: 'Live Keno', tagline: 'Shared draws, every few minutes', cat: 'live', accent: '#60a5fa', img: 'livekeno', badge: 'LIVE' },

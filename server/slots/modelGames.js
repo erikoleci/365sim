@@ -7,7 +7,7 @@ import { TUNE } from './modelTune.js';
 const READY = new Set(`honey-meadow sushi-drop flower-market marble-olympus roman-arena night-express maharaja-palace flamenco-fire fisherman-bay cocktail-beach
   bank-robbers steam-city dino-valley storm-chasers retro-diner disco-nights vinyl-club vampire-manor ghost-hotel butterfly-garden crystal-swan fox-forest
   detective-street royal-kitchen eagle-castle wine-cellar deep-submarine golden-bull midas-palace gold-forge golden-koi karat-24 jelly-town lollipop-land cookie-village ice-cream-drop jelly-pop bubble-reef balloon-party
-  fire-ice-7 chrome-777 royal-diamond-7`.split(/\s+/));
+  fire-ice-7 chrome-777 royal-diamond-7 rock-stage chocolate-river thousand-nights mad-laboratory`.split(/\s+/));
 
 // Pay shapes: [first count, ..., last count] per symbol, in stakes, before tuning.
 const FLAT = [[1, 2.5, 6], [1, 2.5, 6], [1.3, 3.5, 9], [1.5, 4, 11], [2, 6, 18], [3, 9, 30], [5, 15, 60]];

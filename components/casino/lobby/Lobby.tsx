@@ -33,7 +33,7 @@ const Card = React.memo<{ e: Entry; fav: boolean; onOpen: (e: Entry) => void; on
     <article className="cz-card" style={{ ['--acc' as string]: e.accent } as React.CSSProperties}>
       <button type="button" className="cz-open" onClick={() => onOpen(e)} aria-label={`Play ${e.name}`}>
         <span className="cz-pic">
-          {e.img && !broken ? <>{e.wide && <i className="cz-blur" style={{ backgroundImage: `url(${e.img})` }} />}<img className={e.wide ? 'fit' : ''} src={e.img} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} /></>
+          {e.img && !broken ? <>{e.wide && <i className="cz-blur" style={{ backgroundImage: `url(${e.img})` }} />}<img className={e.wide ? 'fit' : ''} src={e.img} alt="" loading="lazy" decoding="async" draggable={false} onError={(ev) => { const i = ev.currentTarget; if (i.src.includes('/sm/')) i.src = i.src.replace('/sm/', '/').replace('.webp', '.jpg'); else setBroken(true); }} /></>
             : e.tile?.art ? <span className="cz-art">{ART[e.tile.art]}</span> : <span className="cz-none">{e.name}</span>}
           <span className="cz-go" aria-hidden><Icon d="M8 5.5v13l10.5-6.5z" fill /></span>
         </span>
@@ -68,7 +68,7 @@ const Feature: React.FC<{ e: Entry; onOpen: (e: Entry) => void }> = ({ e, onOpen
   const at = (f: string) => artUrl(`/slots/sym/${e.id}/${f}.webp`);
   return (
     <button type="button" className="cz-feat" onClick={() => onOpen(e)} aria-label={`Play ${e.name}`}>
-      <img className="bg" src={at('bg')} alt="" loading="lazy" decoding="async" draggable={false} /><img className="star" src={at('S7')} alt="" loading="lazy" decoding="async" draggable={false} />
+      <img className="bg" src={artUrl(`/slots/sm/scene-${e.id}.webp`)} alt="" loading="lazy" decoding="async" draggable={false} /><img className="star" src={at('S7')} alt="" loading="lazy" decoding="async" draggable={false} />
       <span><img className="logo" src={at('logo')} alt="" loading="lazy" decoding="async" draggable={false} /><em>{e.sub}</em><b>Play</b></span>
     </button>
   );

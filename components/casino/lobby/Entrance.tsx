@@ -16,7 +16,7 @@ const Dust: React.FC<{ n: number }> = ({ n }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current; const k = c?.getContext('2d'); if (!c || !k) return undefined;
-    const d = Math.min(window.devicePixelRatio || 1, 1.5); const W = c.width = innerWidth * d; const H = c.height = innerHeight * d;
+    const d = 0.75 /* soft specks: a small canvas is enough */; const W = c.width = innerWidth * d; const H = c.height = innerHeight * d;
     const dot = document.createElement('canvas'); dot.width = dot.height = 32; const q = dot.getContext('2d')!; const g = q.createRadialGradient(16, 16, 0, 16, 16, 16);
     g.addColorStop(0, '#fff6cf'); g.addColorStop(0.3, 'rgba(240,200,90,.8)'); g.addColorStop(1, 'rgba(212,175,55,0)'); q.fillStyle = g; q.fillRect(0, 0, 32, 32);
     const p = Array.from({ length: n }, () => ({ a: Math.random() * 6.28, r: Math.random(), s: 0.05 + Math.random() * 0.22, z: 2 + Math.random() * 9, f: Math.random() * 6 }));
@@ -48,10 +48,10 @@ const Entrance: React.FC = () => {
   if (!on) return null;
   const url = (f: string) => ({ ['--pic' as string]: `url(${artUrl(`/casino/hall/${f}.webp`)})` }) as React.CSSProperties;
   return createPortal(
-    <div className={`en${go ? ' go' : ''}${out ? ' out' : ''}`} role="dialog" aria-label="Casino 365SIM" onClick={end}>
+    <div className={`en${go ? ' go' : ''}${out ? ' out' : ''}${lite ? ' lite' : ''}`} role="dialog" aria-label="Casino 365SIM" onClick={end}>
       <div className="en-hall wide" style={url('hall')} /><div className="en-hall tall" style={url('hall-tall')} />
       <div className="en-shade" /><div className="en-rays" aria-hidden />
-      {go && <Dust n={lite ? 26 : 90} />}
+      {go && <Dust n={lite ? 18 : 70} />}
       <div className="en-title"><span className="en-c">Casino</span><b data-t="365SIM">365SIM</b><i>Enter the experience</i></div>
       <div className="en-doors" aria-hidden><div className="en-leaf l" style={url('door-l')} /><div className="en-leaf r" style={url('door-r')} /></div>
       <div className="en-seam" aria-hidden /><div className="en-flash" aria-hidden />

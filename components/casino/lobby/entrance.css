@@ -5,8 +5,8 @@
 .en-hall { background: var(--pic) center / cover #080710; transform: scale(1.02); transform-origin: 50% 58%; will-change: transform; }
 .en-hall.tall { display: none; } @media (orientation: portrait) { .en-hall.tall { display: block; } .en-hall.wide { display: none; } }
 .en-shade { background: radial-gradient(60% 42% at 50% 50%, rgba(8, 7, 16, .82), rgba(8, 7, 16, .25) 70%, rgba(8, 7, 16, .5)); opacity: 0; }
-.en-rays { background: conic-gradient(from 0deg at 50% 50%, transparent 0 8deg, rgba(212, 175, 55, .2) 14deg, transparent 22deg 40deg, rgba(120, 60, 255, .24) 50deg, transparent 60deg 90deg); background-repeat: repeat; mix-blend-mode: screen; opacity: 0; transform: scale(2); }
-.en-dust { pointer-events: none; }
+.en-rays { background: conic-gradient(from 0deg at 50% 50%, transparent 0 8deg, rgba(212, 175, 55, .2) 14deg, transparent 22deg 40deg, rgba(120, 60, 255, .24) 50deg, transparent 60deg 90deg); opacity: 0; transform: scale(1.6); }
+.en-dust { pointer-events: none; } .en.lite .en-rays { display: none; }
 .en-doors { transform-style: preserve-3d; transform: scale(1); }
 .en-leaf { position: absolute; top: 0; bottom: 0; width: 50.05%; background: var(--pic) center / cover #0d0a14; backface-visibility: hidden; will-change: transform; }
 .en-leaf.l { left: 0; background-position: 100% 50%; transform-origin: 0 50%; } .en-leaf.r { right: 0; background-position: 0 50%; transform-origin: 100% 50%; }
@@ -42,6 +42,6 @@
 @keyframes en-flash { 0% { opacity: 0; transform: scale(.3); } 35% { opacity: .95; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
 @keyframes en-walk { from { transform: scale(1.02); } to { transform: scale(1.42); } }
 @keyframes en-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes en-rays { 0% { opacity: 0; transform: scale(2) rotate(0); } 25% { opacity: .8; } 100% { opacity: .5; transform: scale(2) rotate(38deg); } }
+@keyframes en-rays { 0% { opacity: 0; transform: scale(1.6) rotate(0); } 25% { opacity: .8; } 100% { opacity: .5; transform: scale(1.6) rotate(38deg); } }
 @keyframes en-title { 0% { opacity: 0; transform: scale(.35); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
 @keyframes en-shine { from { background-position: 130% 0, 0 0; } to { background-position: -40% 0, 0 0; } }

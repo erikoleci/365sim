@@ -40,17 +40,17 @@ export function buildEntries(slots: VideoSlotInfo[], playing: Record<string, num
   const hot = new Set(popular);
   const tiles = [...TILES, ...LIVE_TILES].filter((t) => isOpen(t.key)).map((t): Entry => ({
     id: `game:${t.key}`, name: t.name, sub: t.tagline, themes: [...(t.cat === 'slots' ? [] : [t.cat]), ...(BY_ID.get(t.key) || [])], accent: t.accent,
-    img: t.img && artUrl(`/casino/${t.img}.jpg`), wide: t.wide, tile: t, isNew: false, popular: hot.has(t.key), draft: false, live: t.cat === 'live', playing: 0,
+    img: t.img && artUrl(`/casino/sm/${t.img}.webp`), wide: t.wide, tile: t, isNew: false, popular: hot.has(t.key), draft: false, live: t.cat === 'live', playing: 0,
   }));
   if (!isOpen('slots')) return tiles;
   return [...slots.map((g): Entry => ({
     id: g.id, name: g.name, sub: g.tagline, themes: BY_ID.get(g.id) || [FALLBACK[g.category || 'Classic'] || 'luxury'], accent: g.color[0],
-    img: artUrl(`/slots/${g.id}.jpg`), slot: g, isNew: !!g.model || EARLIER_NEW.includes(g.id), popular: hot.has(g.id), draft: !!g.draft, live: false, playing: playing[g.id] || 0,
+    img: artUrl(`/slots/sm/${g.id}.webp`), slot: g, isNew: !!g.model || EARLIER_NEW.includes(g.id), popular: hot.has(g.id), draft: !!g.draft, live: false, playing: playing[g.id] || 0,
   })), ...tiles];
 }
 
 /** The newest first: the last game of the catalogue came last. */
-export const newest = (all: Entry[]) => all.filter((e) => e.isNew && !e.draft).sort((a, b) => Number(!!b.slot?.model) - Number(!!a.slot?.model)).map((e, i, l) => ({ e, i: e.slot?.model ? l.length - i : i - 1000 })).sort((a, b) => b.i - a.i).map((x) => x.e);
+export const newest = (all: Entry[]) => { const l = all.filter((e) => e.isNew && !e.draft); return [...l.filter((e) => e.slot?.model).reverse(), ...l.filter((e) => !e.slot?.model).reverse()]; };
 /** What players really played this week first; the rest by how many sit at the game now. */
 export const mostPlayed = (all: Entry[], popular: string[]) => { const at = (e: Entry) => { const i = popular.indexOf(e.tile?.key ?? e.id); return i < 0 ? 999 : i; }; return [...all].sort((a, b) => at(a) - at(b) || b.playing - a.playing); };
 /** Games that share themes with what the player opened or starred, without the ones he already knows. */
