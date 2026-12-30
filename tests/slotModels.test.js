@@ -11,11 +11,11 @@ const seeded = (s) => { const r = mulberry32(s); return (n) => Math.floor(r() * 
 const by = (m) => MODEL_GAMES.filter((g) => g.model === m);
 const until = (g, ok, seed = 5) => { const rng = seeded(seed); for (let i = 0; i < 40000; i += 1) { const r = g.play(rng); if (ok(r)) return r; } throw new Error(`never seen in ${g.id}`); };
 
-describe('the 30 games with another way to play', () => {
-  it('three games for each of the ten models, all different', () => {
-    expect(MODEL_GAMES).toHaveLength(30); MODELS.forEach((m) => expect(by(m)).toHaveLength(3));
-    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(68); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(68);
-    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(30);
+describe('the 46 games with another way to play', () => {
+  it('at least three games for each of the eleven models, all different', () => {
+    expect(MODEL_GAMES).toHaveLength(46); expect(MODELS).toHaveLength(11); MODELS.forEach((m) => expect(by(m).length).toBeGreaterThanOrEqual(3));
+    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(84); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(84);
+    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(46);
   });
   it('a draft is only for the super admin', () => { const g = { draft: true }; expect(mayOpenSlot(g, false)).toBe(false); expect(mayOpenSlot(g, true)).toBe(true); expect(mayOpenSlot({}, false)).toBe(true); });
   it('the browser is not told the chances of single symbols', () => { for (const g of MODEL_GAMES) { const p = publicModelGame(g); expect(p.weights).toBeUndefined(); expect(p.coins).toBeUndefined(); expect(p.wild).toBeUndefined(); } });
@@ -54,5 +54,11 @@ describe('the 30 games with another way to play', () => {
   });
   it('hidden prizes: the first three of the shuffled list are paid', () => { for (const g of by('pick')) { const p = until(g, (x) => x.frames.length > 1).frames[1]; expect(p.prizes).toHaveLength(12); expect(p.win).toBeCloseTo(p.prizes.slice(0, PICKS).reduce((a, b) => a + b, 0), 8); } });
   it('walking wild: every respin moves it one reel to the left', () => { const r = until(by('walking')[0], (x) => x.frames.some((f) => f.kind === 'walk')); const i = r.frames.findIndex((f) => f.kind === 'walk'); r.frames[i].moved.forEach(([c, y]) => { expect(r.frames[i - 1].grid[c][y]).toBe('WILD'); expect(r.frames[i].grid[c - 1][y]).toBe('WILD'); }); });
+  it('bombs: what a bomb or a colour ball takes away is gone, and a ball group is paid', () => {
+    for (const g of by('blast')) {
+      const r = until(g, (x) => x.frames.some((f) => f.blasts) && x.frames.some((f) => f.wins.some((w) => w.ball)));
+      r.frames.forEach((f, i) => { const n = r.frames[i + 1]; expect(f.win).toBeCloseTo(f.wins.reduce((a, w) => a + w.pay, 0) * f.mult, 8); if (!n) return; expect(n.drop.reduce((a, b) => a + b, 0)).toBe(f.gone.length); expect(n.mult).toBe(Math.min(g.maxMult, f.mult + 1)); });
+    }
+  });
   it('amounts are scaled everywhere in a frame', () => { expect(scaleFrame({ kind: 'wheel', index: 1, segments: [1, 2.5], win: 2.5 }, 10)).toMatchObject({ segments: [10, 25], win: 25 }); });
 });

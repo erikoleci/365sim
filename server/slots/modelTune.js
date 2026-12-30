@@ -119,5 +119,69 @@ export const TUNE = {
  "deep-submarine": {
   "t": 1.0175,
   "rtp": 93.9
+ },
+ "golden-bull": {
+  "t": 3.2946,
+  "rtp": 92.7
+ },
+ "royal-diamond-7": {
+  "t": 3.28,
+  "rtp": 98.2
+ },
+ "midas-palace": {
+  "t": 2.0976,
+  "rtp": 95.1
+ },
+ "gold-forge": {
+  "t": 1.9835,
+  "rtp": 94.9
+ },
+ "golden-koi": {
+  "t": 0.026639,
+  "rtp": 96
+ },
+ "karat-24": {
+  "t": 0.25215,
+  "rtp": 92
+ },
+ "jelly-town": {
+  "t": 0.59829,
+  "rtp": 95
+ },
+ "lollipop-land": {
+  "t": 0.54671,
+  "rtp": 96.3
+ },
+ "chocolate-river": {
+  "t": 0.045787,
+  "rtp": 93.7
+ },
+ "ice-cream-drop": {
+  "t": 0.95698,
+  "rtp": 96.9
+ },
+ "jelly-pop": {
+  "t": 1.7411,
+  "rtp": 94.5
+ },
+ "bubble-reef": {
+  "t": 0.70619,
+  "rtp": 94.5
+ },
+ "balloon-party": {
+  "t": 0.79467,
+  "rtp": 93.8
+ },
+ "cookie-village": {
+  "t": 0.9882,
+  "rtp": 96.5
+ },
+ "fire-ice-7": {
+  "t": 3.5105,
+  "rtp": 97.4
+ },
+ "chrome-777": {
+  "t": 0.37228,
+  "rtp": 95
  }
 };

@@ -1,4 +1,4 @@
-// The slots that are not "reels with lines": ten ways to play, three games each (list: ./modelGames.js).
+// The slots that are not "reels with lines": eleven ways to play (list: ./modelGames.js).
 // Pure: randomness is injected (`rng(n)` -> integer in [0, n)). A round is a list of FRAMES in the order they are played; every
 // frame has a `win`, and together they are the round's total. All amounts are multiples of the TOTAL stake.
 //   kind 'spin'   new symbols on every reel          kind 'fall'   the winners went away, the rest fell, new ones dropped in
@@ -31,7 +31,7 @@ const sum = (l) => l.reduce((a, w) => a + w.pay, 0);
 const freeCount = (g, n) => g.freeSpins?.[Math.min(n, 5)] ?? 0;
 
 // ---- what pays ------------------------------------------------------------------------------------------------
-/** Groups of 5+ equal symbols that touch by a side; a wild belongs to every group it touches. */
+/** Groups of 5+ equal symbols that touch by a side; a wild belongs to every group it touches (not in the bomb games, where it is a bomb). */
 export function clusterWins(g, grid) {
   const wins = [];
   const done = new Set();
@@ -42,7 +42,7 @@ export function clusterWins(g, grid) {
       const [x, y] = todo.pop(); cells.push([x, y]); if (grid[x][y] === s) done.add(`${x}-${y}`);
       for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
         const k = `${a}-${b}`; const t = grid[a]?.[b];
-        if (t !== undefined && !seen.has(k) && (t === s || t === WILD)) { seen.add(k); todo.push([a, b]); }
+        if (t !== undefined && !seen.has(k) && (t === s || (t === WILD && g.model !== 'blast'))) { seen.add(k); todo.push([a, b]); }
       }
     }
     if (cells.length >= 5) wins.push({ symbol: s, count: cells.length, pay: g.paytable[s][tierOf(cells.length)], cells });
@@ -206,7 +206,36 @@ function pickRound(g, rng) {
   return { frames, freeSpins: 0 };
 }
 
-const PLAY = { cluster: clusterRound, ways: simpleRound, diamond: simpleRound, coins: coinRound, shifting: simpleRound, wheel: wheelRound, walking: walkRound, both: simpleRound, collect: collectRound, pick: pickRound };
+// 11. Falling groups with a bomb (WILD) and a colour ball (SCATTER). A bomb beside a group that pays clears the 3 x 3 places around it, a
+// ball takes every piece of the most common colour, and those are paid as a group. Every fall raises the multiplier (up to `maxMult`).
+function blastRound(g, rng) {
+  let grid = fresh(g, rng); const frames = []; let mult = 1; let drop = null;
+  for (;;) {
+    const f = { ...spinFrame(g, grid, { mult }), ...(drop ? { kind: 'fall', drop } : {}) }; frames.push(f);
+    if (!f.wins.length || frames.length >= GUARD) break;
+    const gone = new Set(f.wins.flatMap((w) => w.cells.map(([c, r]) => `${c}-${r}`))); const blasts = []; let ball = false;
+    const beside = (c, r) => [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]].some(([a, b]) => gone.has(`${a}-${b}`));
+    for (let again = true; again;) {
+      again = false;
+      grid.forEach((col, c) => col.forEach((s, r) => {
+        const k = `${c}-${r}`; const lit = blasts.some(([a, b]) => a === c && b === r);
+        if (s === WILD && !lit && (gone.has(k) || beside(c, r))) { blasts.push([c, r]); again = true; for (let a = c - 1; a <= c + 1; a += 1) for (let b = r - 1; b <= r + 1; b += 1) if (grid[a]?.[b] !== undefined && grid[a][b] !== SCATTER) gone.add(`${a}-${b}`); }
+        if (s === SCATTER && !ball && beside(c, r)) {
+          ball = true; again = true; gone.add(k);
+          const left = PAY.map((p) => [p, grid.flatMap((cl, a) => cl.flatMap((x, b) => (x === p && !gone.has(`${a}-${b}`) ? [[a, b]] : [])))]).sort((x, y) => y[1].length - x[1].length)[0];
+          if (left[1].length >= TIERS[0]) { const w = { symbol: left[0], count: left[1].length, pay: g.paytable[left[0]][tierOf(left[1].length)], cells: left[1], ball: [c, r] }; f.wins = [...f.wins, w]; f.win += w.pay * mult; left[1].forEach(([a, b]) => gone.add(`${a}-${b}`)); }
+        }
+      }));
+    }
+    f.gone = [...gone].map((k) => k.split('-').map(Number)); if (blasts.length) f.blasts = blasts;
+    drop = grid.map((col, c) => col.filter((_, r) => gone.has(`${c}-${r}`)).length);
+    grid = grid.map((col, c) => [...Array.from({ length: drop[c] }, () => draw(g, c, rng)), ...col.filter((_, r) => !gone.has(`${c}-${r}`))]);
+    mult = Math.min(g.maxMult, mult + 1);
+  }
+  return { frames, freeSpins: 0 };
+}
+
+const PLAY = { cluster: clusterRound, ways: simpleRound, diamond: simpleRound, coins: coinRound, shifting: simpleRound, wheel: wheelRound, walking: walkRound, both: simpleRound, collect: collectRound, pick: pickRound, blast: blastRound };
 export const MODELS = Object.keys(PLAY);
 
 /** One round: { frames, freeSpins, totalMultiplier }. */

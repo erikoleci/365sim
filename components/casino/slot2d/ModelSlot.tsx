@@ -10,7 +10,7 @@ import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './SlotFrame';
 
 // The slots with another way to play (server/slots/models.js): falling groups, ways, coins, wheel, walking wilds, hidden prizes...
 // The server draws the whole round as a list of frames; this screen plays them one after the other and adds nothing of its own.
-const STYLE: Record<api.SlotModel, BoardStyle> = { cluster: 'cells', ways: 'pillars', diamond: 'steps', coins: 'vault', shifting: 'tall', wheel: 'windows', walking: 'frames', both: 'glass', collect: 'gauge', pick: 'stone' };
+const STYLE: Record<api.SlotModel, BoardStyle> = { cluster: 'cells', ways: 'pillars', diamond: 'steps', coins: 'vault', shifting: 'tall', wheel: 'windows', walking: 'frames', both: 'glass', collect: 'gauge', pick: 'stone', blast: 'candy' };
 const KEYS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'];
 const shapeOf = (g: api.VideoSlotInfo) => g.shape ?? [3, 5, 6, 4, 6, 2];
 const idle = (g: api.VideoSlotInfo) => shapeOf(g).map((h, c) => Array.from({ length: h }, (_, r) => KEYS[(c * 3 + r * 2) % 7]));
@@ -20,6 +20,7 @@ export const modelFacts = (g: api.VideoSlotInfo): string[] => {
   const how: Record<api.SlotModel, string[]> = {
     cluster: ['Groups of 5+', 'Falling symbols'], ways: ['1024 ways', 'No lines'], diamond: ['720 ways', 'No lines'], coins: [`${g.lines} lines`, 'Four jackpots'], shifting: ['Up to 46,656 ways', 'Reels change every spin'],
     wheel: ['One line', 'Prize wheel'], walking: [`${g.lines} lines`, 'Walking wilds'], both: [`${g.lines} lines`, 'Pays from both sides'], collect: [`${g.lines} lines`, 'Collect and upgrade'], pick: [`${g.lines} lines`, 'Open 3 of 12'],
+    blast: ['Groups of 5+', 'Bombs and colour balls'],
   };
   return [size, ...how[g.model!]];
 };
@@ -82,7 +83,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
       if (off || !canvas.current) return;
       setArt(info); setIcons(Object.fromEntries(Object.entries(pics).map(([k, p]) => [k, p instanceof HTMLCanvasElement ? p.toDataURL() : p.src])));
       const e = new Board(canvas.current, pics, last.current, {
-        style: STYLE[model], color: game.color, lite, coinText: (c: Coin) => c.jackpot ?? short(c.value), captions: { WILD: 'WILD', ...(model === 'coins' ? {} : { SCATTER: model === 'wheel' ? 'WHEEL' : 'BONUS' }) },
+        style: STYLE[model], color: game.color, lite, coinText: (c: Coin) => c.jackpot ?? short(c.value), captions: model === 'blast' ? {} : { WILD: 'WILD', ...(model === 'coins' ? {} : { SCATTER: model === 'wheel' ? 'WHEEL' : 'BONUS' }) },
         onStop: (_, col) => { if (col.includes('SCATTER')) tone(880, 0.22, 'triangle', 0.08); else sfx.stop(); },
       });
       board.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); setLoaded(1);
@@ -131,7 +132,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
       if (f.free) setFree(f.free);
       setMult(f.mult ?? 1);
       if (f.kind === 'spin') { if (i > 0) { e.start(); sfx.spin(); await wait(380); } await e.stop(f.grid!, f.coins); }
-      else if (f.kind === 'fall') { await e.fall(f.grid!, f.drop!, prev!.wins!.flatMap((w) => w.cells)); sfx.stop(); }
+      else if (f.kind === 'fall') { if (prev!.blasts) { tone(90, 0.35, 'sawtooth', 0.12, 0, 40); await e.blast(prev!.blasts); } await e.fall(f.grid!, f.drop!, prev!.gone ?? prev!.wins!.flatMap((w) => w.cells)); sfx.stop(); }
       else if (f.kind === 'walk') { tone(420, 0.3, 'triangle', 0.06, 0, 640); await e.walk(f.grid!, f.moved!); }
       else if (f.kind === 'hold') {
         if (prev!.kind !== 'hold') { sfx.win(true); e.show([], prev!.coins!.map((c): [number, number] => [c.c, c.r])); await wait(900); await announce({ title: 'Hold the coins', value: 3, money: false, note: 'Respins. Every new coin gives the three back' }, 2300); e.startHold(); }
@@ -156,12 +157,12 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
     return tier === 0 && !special;
   };
 
-  const freeNote = { cluster: 'Every fall raises the multiplier', ways: '', diamond: '', shifting: '', both: '', coins: '', wheel: '', pick: '', walking: '', collect: `Every ${rules.need} ${game.scatterName.toLowerCase()}s collected upgrade a symbol` }[model]
+  const freeNote = { cluster: 'Every fall raises the multiplier', ways: '', diamond: '', shifting: '', both: '', coins: '', wheel: '', pick: '', blast: '', walking: '', collect: `Every ${rules.need} ${game.scatterName.toLowerCase()}s collected upgrade a symbol` }[model]
     || [game.freeSpinMultiplier > 1 ? `Prizes ×${game.freeSpinMultiplier}` : '', rules.wildDouble ? 'Wins with a wild pay double' : '', rules.freeRise ? 'Every win raises the multiplier' : '', rules.freeWildReel !== null ? 'The middle reel is all wild' : ''].filter(Boolean).join(' · ');
 
   const cash = (n: number) => money(Math.round(n * stake * 100) / 100, currency);
   const pic = (k: string) => icons[k] ?? '';
-  const counts = Object.keys(game.paytable.S1).map(Number); const label = (n: number, i: number) => (model === 'cluster' ? (i === counts.length - 1 ? `${n}+` : `${n}-${counts[i + 1] - 1}`) : `${n}×`);
+  const counts = Object.keys(game.paytable.S1).map(Number); const label = (n: number, i: number) => (model === 'cluster' || model === 'blast' ? (i === counts.length - 1 ? `${n}+` : `${n}-${counts[i + 1] - 1}`) : `${n}×`);
   const how: Record<api.SlotModel, string> = {
     cluster: `Five or more equal symbols that touch each other (side by side or above) pay. They disappear, the others fall and new ones drop in, as long as there are wins.${rules.baseRise ? ' Every fall raises the multiplier by one, in normal spins too.' : ''}`,
     ways: 'There are no lines: equal symbols on neighbouring reels from the left pay in any row. The prize is multiplied by the number of ways (the symbols on each reel multiplied).', diamond: 'The reels have 3, 4, 5, 4 and 3 places. Equal symbols on neighbouring reels from the left pay in any row; the prize is multiplied by the number of ways.',
@@ -171,14 +172,16 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
     walking: 'A wild stays, walks one reel to the left and gives a respin, until it has left the reels.', both: 'Lines pay from the left and from the right. A wild opens over its whole reel.',
     collect: `In the free spins every ${game.scatterName.toLowerCase()} is collected. Each ${rules.need} of them turn the lowest symbol into the best one and add a free spin.`,
     pick: 'Three or more open a scene with twelve hidden prizes, and you open three of them. Four symbols double the prizes, five triple them. The prizes are shuffled, so every place has the same chance.',
+    blast: `Five or more equal pieces that touch each other pay, disappear, and new ones fall in. A bomb beside a winning group clears the places around it. A colour ball takes every piece of the most common colour, and they are paid too. Every fall raises the multiplier by one, up to ×${rules.maxMult}.`,
   };
   const divide = game.model === 'coins' || ['walking', 'both', 'collect', 'pick', 'wheel'].includes(model) ? game.lines : 1; const fs = Object.entries(game.freeSpins);
   const paytable = (
     <>
       <h3>How it plays</h3><p>{how[model]}</p>
-      <h3>Paytable</h3><p>Prizes at a bet of {money(stake, currency)}{divide > 1 ? ', per line' : model === 'cluster' ? ', by size of the group' : model === 'wheel' ? '' : ', per way'}</p>
+      <h3>Paytable</h3><p>Prizes at a bet of {money(stake, currency)}{divide > 1 ? ', per line' : model === 'cluster' || model === 'blast' ? ', by size of the group' : model === 'wheel' ? '' : ', per way'}</p>
       <div className="s2-grid">{[...KEYS].reverse().map((k) => <div key={k}><img src={pic(k)} alt="" /><dl>{[...counts].reverse().map((n) => <React.Fragment key={n}><dt>{label(n, counts.indexOf(n))}</dt><dd>{cash(game.paytable[k][n] / divide)}</dd></React.Fragment>)}</dl></div>)}</div>
-      <div className="s2-rule"><img src={pic('WILD')} alt="Wild" /><p>{game.wildName}: the wild stands in for every normal symbol.</p></div>
+      <div className="s2-rule"><img src={pic('WILD')} alt="Wild" /><p>{model === 'blast' ? `${game.wildName}: clears the 3 × 3 places around it.` : `${game.wildName}: the wild stands in for every normal symbol.`}</p></div>
+      {model === 'blast' && <div className="s2-rule"><img src={pic('SCATTER')} alt="" /><p>{game.scatterName}: takes every piece of the most common colour.</p></div>}
       {fs.length > 0 && <div className="s2-rule"><img src={pic('SCATTER')} alt="Bonus" /><p>{game.scatterName}: {fs.map(([n, v]) => `${n} give ${v}`).join(', ')} free spins. {freeNote}.</p></div>}
       {rules.jackpots && <p>Jackpots: {Object.entries(rules.jackpots).map(([k, v]) => `${k} ${cash(v)}`).join(' · ')}</p>}
       {rules.wheel && <p>The wheel: {rules.wheel.map((v) => cash(v)).join(' · ')}. Every part has the same chance.</p>}

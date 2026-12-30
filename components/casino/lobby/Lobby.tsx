@@ -8,7 +8,7 @@ import SlotGames from '../SlotGames';
 
 const ART: Record<string, React.ReactNode> = { wheel: <WheelCover />, keno: <KenoCover />, scratch: <ScratchCover />, tumble: <TumbleCover /> };
 const FEATURED: { key: string; title: string; line: string }[] = [
-  { key: 'slots', title: 'Super Slots', line: '38 themed machines. Free spins, wilds and big-win moments.' },
+  { key: 'slots', title: 'Super Slots', line: 'Over 60 themed machines. Free spins, wilds and big-win moments.' },
   { key: 'crash', title: 'Crash', line: 'The multiplier climbs. Cash out before it flies away.' },
   { key: 'dogs', title: 'Dog Race', line: 'Six greyhounds, one finish line. Pick your runner.' },
   { key: 'roulette', title: 'Roulette', line: 'The classic European wheel, single zero.' },

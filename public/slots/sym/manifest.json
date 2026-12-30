@@ -31,6 +31,38 @@
   "bg": true,
   "logo": true
  },
+ "balloon-party": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "bank-robbers": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "blazing-sevens": {
   "keys": [
    "S1",
@@ -63,6 +95,38 @@
   "bg": true,
   "logo": true
  },
+ "bubble-reef": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "butterfly-garden": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "candy-blast": {
   "keys": [
    "CAKE",
@@ -79,7 +143,87 @@
   "bg": true,
   "logo": true
  },
+ "chrome-777": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "clover-cash": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "cocktail-beach": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "cookie-village": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "crystal-swan": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "deep-submarine": {
   "keys": [
    "S1",
    "S2",
@@ -111,6 +255,22 @@
   "bg": false,
   "logo": true
  },
+ "detective-street": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "diamond-rush": {
   "keys": [
    "BLUE",
@@ -122,6 +282,54 @@
    "SCATTER",
    "WILD",
    "YELLOW"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "dino-valley": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "disco-nights": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "eagle-castle": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
   ],
   "ext": "webp",
   "bg": true,
@@ -175,6 +383,70 @@
   "bg": true,
   "logo": true
  },
+ "fire-ice-7": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "fisherman-bay": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "flamenco-fire": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "flower-market": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "football-fever": {
   "keys": [
    "S1",
@@ -189,6 +461,22 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "fox-forest": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "fruit-carnival": {
@@ -223,6 +511,38 @@
   "bg": true,
   "logo": true
  },
+ "ghost-hotel": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "gold-forge": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "gold-miner": {
   "keys": [
    "S1",
@@ -237,6 +557,38 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "golden-bull": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "golden-koi": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "golden-lady": {
@@ -271,6 +623,22 @@
   "bg": true,
   "logo": true
  },
+ "honey-meadow": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "hot-fruits": {
   "keys": [
    "BELL",
@@ -281,6 +649,54 @@
    "SCATTER",
    "SEVEN",
    "WATERMELON",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "ice-cream-drop": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "jelly-pop": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "jelly-town": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
    "WILD"
   ],
   "ext": "webp",
@@ -319,6 +735,38 @@
   "bg": false,
   "logo": true
  },
+ "karat-24": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "lollipop-land": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "lucky-dragon": {
   "keys": [
    "BAMBOO",
@@ -351,6 +799,54 @@
   "bg": false,
   "logo": true
  },
+ "mad-laboratory": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "maharaja-palace": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "marble-olympus": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "mega-hot-100": {
   "keys": [
    "S1",
@@ -381,6 +877,22 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "midas-palace": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "money-rush": {
@@ -416,6 +928,22 @@
   "logo": true
  },
  "neon-fruits": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "night-express": {
   "keys": [
    "S1",
    "S2",
@@ -495,6 +1023,54 @@
   "bg": false,
   "logo": true
  },
+ "retro-diner": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "roman-arena": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "royal-diamond-7": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "royal-fruits": {
   "keys": [
    "S1",
@@ -525,6 +1101,22 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "royal-kitchen": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "samurai-blade": {
@@ -559,6 +1151,86 @@
   "bg": true,
   "logo": true
  },
+ "steam-city": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "storm-chasers": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "sushi-drop": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "thousand-nights": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "vampire-manor": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "viking-fortune": {
   "keys": [
    "AXE",
@@ -569,6 +1241,22 @@
    "SCATTER",
    "SHIELD",
    "SHIP",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "vinyl-club": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
    "WILD"
   ],
   "ext": "webp",
@@ -600,6 +1288,22 @@
    "GOLD",
    "GUN",
    "HORSE",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "wine-cellar": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
    "WILD"
   ],

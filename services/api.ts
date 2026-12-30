@@ -926,14 +926,14 @@ export interface VideoSlotInfo {
   /** Games with another way to play (server/slots/models.js). */
   model?: SlotModel; draft?: boolean; shape?: number[] | null; rules?: SlotRules;
 }
-export type SlotModel = 'cluster' | 'ways' | 'diamond' | 'coins' | 'shifting' | 'wheel' | 'walking' | 'both' | 'collect' | 'pick';
-export interface SlotRules { baseRise: boolean; wildDouble: boolean; freeRise: boolean; freeWildReel: number | null; need: number; jackpots: Record<string, number> | null; wheel: number[] | null; prizes: number[] | null }
+export type SlotModel = 'cluster' | 'ways' | 'diamond' | 'coins' | 'shifting' | 'wheel' | 'walking' | 'both' | 'collect' | 'pick' | 'blast';
+export interface SlotRules { baseRise: boolean; wildDouble: boolean; freeRise: boolean; freeWildReel: number | null; need: number; maxMult: number; jackpots: Record<string, number> | null; wheel: number[] | null; prizes: number[] | null }
 /** One step of a round of a model game; every amount is money. */
 export interface SlotFrameData {
   kind: 'spin' | 'fall' | 'walk' | 'hold' | 'wheel' | 'pick'; win: number; grid?: string[][]; wins?: { symbol: string; count: number; pay: number; line?: number; cells: [number, number][] }[];
   mult?: number; specials?: number; free?: { n: number; of: number }; drop?: number[]; moved?: [number, number][];
   coins?: { c: number; r: number; value: number; jackpot?: string }[]; lives?: number; end?: boolean; grand?: number;
-  index?: number; segments?: number[]; prizes?: number[]; picks?: number; meter?: { got: number; need: number; level: number }; levelUp?: boolean;
+  index?: number; segments?: number[]; prizes?: number[]; picks?: number; meter?: { got: number; need: number; level: number }; levelUp?: boolean; gone?: [number, number][]; blasts?: [number, number][];
 }
 export interface SlotModelRound { frames: SlotFrameData[]; payout: number; freeSpins: number; balance?: number; balanceEur?: number }
 export interface SlotSpin { grid: string[][]; wins: { line: number; symbol: string; count: number; pay: number }[]; scatters: number; free: boolean; win: number; boost?: number }
