@@ -4,6 +4,7 @@ import { winTier } from '../BigWin';
 import { sfx, tone } from '../slotSound';
 import { useLiteMode } from '../../../utils/liteMode';
 import { slotArtInfo, type ArtInfo } from '../slotArt';
+import { artUrl } from '../artUrl';
 import { Board, mix, type BoardStyle, type Coin } from './boardEngine';
 import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './SlotFrame';
 
@@ -77,7 +78,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
   useEffect(() => {
     alive.current = true; let off = false; let ro: ResizeObserver | undefined; let n = 0; const names = Object.keys(game.symbols);
     slotArtInfo(game.id).then(async (info) => {
-      const pics = Object.fromEntries(await Promise.all(names.map(async (k): Promise<[string, HTMLImageElement | HTMLCanvasElement]> => { const p = info?.keys.includes(k) ? await picture(`/slots/sym/${game.id}/${k}.${info.ext}`) : drawn(game.symbols[k]); n += 1; if (!off) setLoaded(n / (names.length + 1)); return [k, p]; })));
+      const pics = Object.fromEntries(await Promise.all(names.map(async (k): Promise<[string, HTMLImageElement | HTMLCanvasElement]> => { const p = info?.keys.includes(k) ? await picture(artUrl(`/slots/sym/${game.id}/${k}.${info.ext}`)) : drawn(game.symbols[k]); n += 1; if (!off) setLoaded(n / (names.length + 1)); return [k, p]; })));
       if (off || !canvas.current) return;
       setArt(info); setIcons(Object.fromEntries(Object.entries(pics).map(([k, p]) => [k, p instanceof HTMLCanvasElement ? p.toDataURL() : p.src])));
       const e = new Board(canvas.current, pics, last.current, {
@@ -189,7 +190,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
   const plainBg = useMemo(() => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none"><defs><radialGradient id="a" cx=".5" cy=".38" r=".8"><stop offset="0" stop-color="${mix(a, '#ffffff', 0.12)}"/><stop offset=".45" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs><rect width="1600" height="900" fill="url(#a)"/></svg>`)}`, [a, b]);
   const wheel = rules.wheel?.map((v) => Math.round(v * stake * 100) / 100);
   return (
-    <SlotFrame name={game.name} logo={art?.logo ? `/slots/sym/${game.id}/logo.${art.ext}` : undefined} bg={art?.bg ? `/slots/sym/${game.id}/bg.${art.ext}` : plainBg} wideBg button={a} base={b} night={!!free}
+    <SlotFrame name={game.name} logo={art?.logo ? artUrl(`/slots/sym/${game.id}/logo.${art.ext}`) : undefined} bg={art?.bg ? artUrl(`/slots/sym/${game.id}/bg.${art.ext}`) : plainBg} wideBg button={a} base={b} night={!!free}
       counter={lives !== null ? `Respins ${lives}` : free ? `Free spin ${free.n} / ${free.of}` : undefined} loaded={loaded} icons={['S6', 'WILD', 'S7', 'SCATTER', 'S5'].map(pic).filter(Boolean)} facts={modelFacts(game)}
       currency={currency} onCurrency={accountCurrency === 'BOTH' ? (c) => { setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); } : undefined}
       wallet={wallet} shown={held ?? wallet} stake={stake} onStake={setStake} stakes={stakes[currency]} maxStake={currency === 'EUR' ? 10000000 : 100000000}

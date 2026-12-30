@@ -1,3 +1,4 @@
+import { artUrl } from '../artUrl';
 import React, { useEffect, useMemo, useState } from 'react';
 import './lobby.css';
 import { CATEGORIES, Category, LIVE_TILES, TILES, Tile } from './catalog';
@@ -22,7 +23,7 @@ export interface LobbyProps {
 const fmt = (n: number) => Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const GameCard: React.FC<{ t: Tile; i: number; onPlay: (t: Tile) => void }> = ({ t, i, onPlay }) => {
-  const src = t.img ? `/casino/${t.img}.jpg` : undefined;
+  const src = t.img ? artUrl(`/casino/${t.img}.jpg`) : undefined;
   return (
     <button onClick={() => onPlay(t)} aria-label={t.name} className="lb-card lb-rise group" style={{ ['--acc' as string]: t.accent, animationDelay: `${Math.min(i, 12) * 40}ms` } as React.CSSProperties}>
       <div className="lb-media">
@@ -50,7 +51,7 @@ const Hero: React.FC<{ onPlay: (t: Tile) => void; isOpen: (k: string) => boolean
     <section className="lb-hero" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onTouchStart={() => setHold(true)} aria-roledescription="carousel" aria-label="Featured games">
       {items.map(({ f, t }, n) => (
         <div key={f.key} className="lb-hero-slide" data-on={n === i ? 1 : 0} aria-hidden={n !== i} style={{ ['--acc' as string]: t.accent } as React.CSSProperties}>
-          <div className="lb-hero-bg" style={{ backgroundImage: `url(/casino/${t.img}.jpg)` }} />
+          <div className="lb-hero-bg" style={{ backgroundImage: `url(${artUrl(`/casino/${t.img}.jpg`)})` }} />
           <div className="lb-hero-shade" />
           <div className="relative z-10 h-full flex flex-col justify-center p-6 pb-12 sm:p-10 sm:pb-12 max-w-[62%] sm:max-w-[58%]" style={{ minHeight: 300 }}>
             <span className="text-[11px] font-black tracking-[.2em] text-[color:var(--lb-em)] mb-2">FEATURED</span>
@@ -58,7 +59,7 @@ const Hero: React.FC<{ onPlay: (t: Tile) => void; isOpen: (k: string) => boolean
             <p className="text-sm sm:text-base text-slate-300 mb-5 max-w-md">{f.line}</p>
             <div><button className="lb-cta" tabIndex={n === i ? 0 : -1} onClick={() => onPlay(t)}>▶ Play now</button></div>
           </div>
-          <div className="lb-hero-art"><img src={`/casino/${t.img}.jpg`} alt="" draggable={false} /></div>
+          <div className="lb-hero-art"><img src={artUrl(`/casino/${t.img}.jpg`)} alt="" draggable={false} /></div>
         </div>
       ))}
       <div className="absolute z-20 bottom-4 left-6 sm:left-10 flex gap-1.5">
