@@ -143,6 +143,22 @@
   "bg": true,
   "logo": true
  },
+ "chocolate-river": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "chrome-777": {
   "keys": [
    "S1",
@@ -1024,6 +1040,22 @@
   "logo": true
  },
  "retro-diner": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "rock-stage": {
   "keys": [
    "S1",
    "S2",
