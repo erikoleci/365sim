@@ -29,7 +29,9 @@ const Details: React.FC<{ p: api.CasinoProfile }> = ({ p }) => {
         <div className="font-bold mb-1">Expected with these settings</div>
         {pv ? (<>
           <div>Hit frequency (any payout): <b>{pct(pv.hitFrequency)}</b> · Net-win frequency (payout above the stake): <b>{pct(pv.netWinFrequency)}</b></div>
-          <div>RTP (gross paid / staked): <b>{pct(pv.rtp)}</b> · House edge: <b>{pct(pv.houseEdge)}</b> · Volatility σ: <b>{pv.volatilitySd.toFixed(2)}</b> · Max payout: <b>{pv.maxPayout.toFixed(0)}x</b>{pv.capReached ? ' (cap reached)' : ''}</div>
+          <div className={pv.rtp > 1 ? 'text-red-400' : ''}>RTP (gross paid / staked): <b>{pct(pv.rtp)}</b> · House edge: <b>{pct(pv.houseEdge)}</b> · Volatility σ: <b>{pv.volatilitySd.toFixed(2)}</b> · Max payout: <b>{pv.maxPayout.toFixed(0)}x</b>{pv.capReached ? ' (cap reached)' : ''}</div>
+          {Math.abs(pv.rtp - (p.values.rtp ?? pv.rtp)) > 0.005 * (p.values.rtp ?? 1) && <div className="text-brand-yellow">You set RTP {pct(p.values.rtp ?? 0)}, but with this win chance and max win the game can only return {pct(pv.rtp)}. Raise Max win x or the win chance to reach it.</div>}
+          {pv.rtp > 1 && <div className="text-red-400">Above 100%: over time the house pays out more than it takes in.</div>}
           <div className="mt-1 space-y-0.5">{pv.buckets.map(([l, v]) => <Bar key={l} label={l} v={v} />)}</div>
         </>) : <div className="text-brand-textMuted">{p.kind === 'rtp' ? `RTP ${pct(p.values.rtp ?? 0)} · house edge ${pct(1 - (p.values.rtp ?? 0))} (chances are fixed by the rules, only the payout table is scaled).` : 'Rules fix the payouts of this game; no hit frequency / RTP setting. See the measured results.'}</div>}
       </div>
@@ -73,6 +75,7 @@ const CasinoProfilesPanel: React.FC = () => {
     const d = drafts[p.key]; const body: Partial<api.CasinoProfileValues> = { minBet: Number(d.min), maxBet: Number(d.max) };
     if (p.kind === 'outcome') { body.hitFrequency = Number(d.hit) / 100; body.volatility = Number(d.vol); body.maxWinMultiplier = Number(d.maxWin); }
     if (p.kind !== 'bets') body.rtp = Number(d.rtp) / 100;
+    if ((body.rtp ?? 0) > 1 && !window.confirm(`${p.label}: RTP ${d.rtp}% is above 100%. Over time the house loses money on this game. Save?`)) return;
     setBusy(p.key); setError('');
     try { apply((await api.adminSaveCasinoProfile(p.key, body)).profiles); setAudit((await api.adminCasinoProfilesAudit()).entries); }
     catch (e: any) { setError(`${p.label}: ${e?.message || 'Error'}`); } finally { setBusy(''); }
@@ -82,7 +85,7 @@ const CasinoProfilesPanel: React.FC = () => {
     if (gHit.trim() !== '') body.hitFrequency = Number(gHit) / 100;
     if (gRtp.trim() !== '') body.rtp = Number(gRtp) / 100;
     if (!Object.keys(body).length) { setError('Enter win chance and/or RTP'); return; }
-    if (!window.confirm('Apply to ALL casino games? Per-game hit % and RTP saved before will be replaced.')) return;
+    if (!window.confirm(`Apply to ALL casino games? Per-game hit % and RTP saved before will be replaced.${(body.rtp ?? 0) > 1 ? `\n\nRTP ${gRtp}% is above 100%: over time the house loses money on every game.` : ''}`)) return;
     setBusy('__global'); setError('');
     try { const r = await api.adminSaveCasinoGlobal(body); setGSet(r.global); apply(r.profiles); setAudit((await api.adminCasinoProfilesAudit()).entries); }
     catch (e: any) { setError(`Global: ${e?.message || 'Error'}`); } finally { setBusy(''); }
@@ -106,8 +109,8 @@ const CasinoProfilesPanel: React.FC = () => {
       {open && (
         <div className="mt-3">
           <div className="text-[11px] text-brand-textMuted mb-3">
-            Hit frequency = share of rounds that pay anything (gross; many of those pay less than the stake). RTP = total paid / total staked. Volatility reshapes the winning payouts (the RTP stays the same). All are set per game and applied by the server before the result is shown;
-            nothing depends on the player or on past results. "Natural" columns show how the game behaves without a profile (measured with 1,000,000 rounds).
+            Hit frequency = share of rounds that pay anything (gross; many of those pay less than the stake). RTP = total paid / total staked. Volatility reshapes the winning payouts (the RTP stays the same). All are set per game and applied by the server before the result is shown.
+            There is no limit on win chance and RTP: any value above 0. The RTP written in a game is always the one it really has. Nothing depends on the player or on past results. "Natural" columns show how the game behaves without a profile (measured with 1,000,000 rounds).
           </div>
           <div className="border border-brand-yellow/60 rounded p-3 mb-3 bg-black/30">
             <div className="text-sm font-bold mb-1">Global setting (all games)</div>

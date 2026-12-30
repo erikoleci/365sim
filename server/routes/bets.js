@@ -158,8 +158,8 @@ router.get('/my-results', wrap(async (req, res) => {
   const { rangeStart, rangeEnd, label, from = null, to = null } = reportRange(req.query, monthRange);
   const people = [{ id: req.user.id, name: '', username: '', agent_id: null, is_active: true }];
   const showCasino = canOpenCasino(await getCasinoAccess(), req.user.role);
-  const { totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people, showCasino });
-  res.json({ month: label, from, to, casinoVisible, ...totals });
+  const { totals, casinoVisible, casinoFrom } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people, showCasino });
+  res.json({ month: label, from, to, casinoVisible, casinoFrom, ...totals });
 }));
 
 router.get('/', wrap(async (req, res) => {

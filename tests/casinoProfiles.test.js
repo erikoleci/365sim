@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../server/db.js', () => ({ default: { query: vi.fn() } }));
 import pool from '../server/db.js';
 import {
-  REGISTRY, PROFILE_KEYS, cleanProfileInput, getProfile, saveProfile, resetProfile, clearProfileCache, outcomeScale, drawProfiled, validBet, getCalibration,
+  REGISTRY, PROFILE_KEYS, cleanProfileInput, getProfile, saveProfile, resetProfile, clearProfileCache, outcomeScale, drawProfiled, validBet, getCalibration, realRtp,
 } from '../server/casinoProfiles.js';
 import { outcomeGames, simulateProfile } from '../server/casinoOutcomeGames.js';
 import { mulberry32 } from '../server/raceOdds.js';
@@ -37,8 +37,11 @@ describe('validation', () => {
     expect(() => cleanProfileInput('wheel', { colour: 1 })).toThrow(/not a setting/);
     expect(() => cleanProfileInput('roulette', { rtp: 0.5 })).toThrow(/not a setting/); // rules fix roulette's payouts
     expect(() => cleanProfileInput('wheel', { rtp: '0.5' })).toThrow(/number/);
-    expect(() => cleanProfileInput('wheel', { rtp: 1.5 })).toThrow(/between/);
-    expect(() => cleanProfileInput('wheel', { hitFrequency: 0 })).toThrow(/between/);
+    // the super admin has no limit above zero: 0.1%, 100% win chance, RTP above 100%
+    expect(cleanProfileInput('wheel', { rtp: 1.5, hitFrequency: 1 })).toEqual({ rtp: 1.5, hitFrequency: 1 });
+    expect(cleanProfileInput('wheel', { rtp: 0.001, hitFrequency: 0.001 })).toEqual({ rtp: 0.001, hitFrequency: 0.001 });
+    expect(() => cleanProfileInput('wheel', { hitFrequency: 0 })).toThrow(/above 0/); expect(() => cleanProfileInput('wheel', { rtp: -1 })).toThrow(/above 0/);
+    expect(() => cleanProfileInput('wheel', { hitFrequency: 1.01 })).toThrow(/between/);
     expect(() => cleanProfileInput('nope', {})).toThrow(/Unknown/);
     expect(() => cleanProfileInput('wheel', null)).toThrow();
   });
@@ -61,6 +64,14 @@ describe('storage', () => {
     expect((await getProfile('scratch')).hitFrequency).toBe(0.15); // other games untouched
     const back = await resetProfile('wheel');
     expect(back.after.hitFrequency).toBe(0.15);
+  });
+  it('no combination is refused; the return players see is the one the game really has', async () => {
+    const { after } = await saveProfile('wheel', { hitFrequency: 0.01, rtp: 0.9, maxWinMultiplier: 20 }); // 1% x 20 can give back 20% at most
+    expect(after.rtp).toBe(0.9); expect(realRtp(after, getCalibration('wheel'))).toBeCloseTo(0.2, 5);
+    for (const v of [{ hitFrequency: 1, rtp: 0.02 }, { hitFrequency: 0.02, rtp: 1.4 }, { hitFrequency: 0.001, rtp: 0.001 }, { hitFrequency: 1, rtp: 3 }]) {
+      const r = await saveProfile('slot:golden-bull', { ...v, maxWinMultiplier: 100000 }); expect(realRtp(r.after, getCalibration('slot:golden-bull'))).toBeCloseTo(v.rtp, 4);
+    }
+    await resetProfile('wheel'); await resetProfile('slot:golden-bull');
   });
   it('refuses min bet above max bet', async () => {
     await expect(saveProfile('wheel', { minBet: 500, maxBet: 100 })).rejects.toThrow(/Min bet/);
@@ -122,5 +133,15 @@ describe('rtp-kind games (chances fixed by the rules, payout table scaled)', () 
       expect(Math.abs(m.reduce((a, x, k) => a + x * p[k], 0) - rtp)).toBeLessThan(0.01);
     }
     expect(plinkoMultipliers(8, 'LOW')).toEqual(plinkoMultipliers(8, 'LOW', 0.97)); // default unchanged
+  });
+});
+
+describe('races follow any RTP the super admin sets', () => {
+  it('the odds shown and the odds paid are the same, from 0.1% to 3000%', async () => {
+    const { makeRaceToken, readRaceToken } = await import('../server/raceOdds.js');
+    for (const rtp of [0.001, 0.3337, 0.95, 1.5, 30]) {
+      const t = makeRaceToken('s', Date.now(), 7, rtp); const back = readRaceToken(t.token, 's');
+      expect(back.rtp).toBe(t.rtp); expect(dogsFor(back.seed, back.rtp)).toEqual(dogsFor(t.seed, t.rtp)); expect(Math.abs(t.rtp - rtp)).toBeLessThan(0.0006);
+    }
   });
 });

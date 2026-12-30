@@ -83,9 +83,17 @@ export const REGISTRY = buildRegistry();
 export const PROFILE_KEYS = Object.keys(REGISTRY);
 
 // ---- validation -----------------------------------------------------------------------------------------------
+// The super admin sets what he wants: any win chance and any RTP above zero, also above 100% (the house then loses). What remains is
+// arithmetic, not policy: a chance ends at 100%, volatility is a scale of 1-5, amounts must fit the money columns of the database.
 const RANGES = {
-  hitFrequency: [0.01, 0.95], rtp: [0.05, 1], volatility: [1, 5], minBet: [1, 100_000_000], maxBet: [1, 100_000_000], maxWinMultiplier: [1, 100000],
+  hitFrequency: [0, 1], rtp: [0, 10_000], volatility: [1, 5], minBet: [1, 100_000_000], maxBet: [1, 100_000_000], maxWinMultiplier: [0, 1_000_000],
 };
+const ABOVE_ZERO = new Set(['hitFrequency', 'rtp', 'maxWinMultiplier']); // a game that can never pay is not a game
+function checkRange(field, v) {
+  const [lo, hi] = RANGES[field]; const name = FIELD_LABELS[field] || field; const pc100 = field === 'hitFrequency' || field === 'rtp' ? (x) => `${x * 100}%` : String;
+  if (ABOVE_ZERO.has(field) && v <= 0) throw new Error(`${name} must be above 0`);
+  if (v < lo || v > hi) throw new Error(`${name} must be between ${pc100(lo)} and ${pc100(hi)}`);
+}
 export const FIELD_LABELS = { hitFrequency: 'Hit frequency', rtp: 'RTP', volatility: 'Volatility', minBet: 'Min bet', maxBet: 'Max bet', maxWinMultiplier: 'Max win (x stake)' };
 
 /** Returns the cleaned fields or throws an Error with a message for the panel. Unknown fields are refused. */
@@ -97,15 +105,12 @@ export function cleanProfileInput(key, input) {
   for (const [field, value] of Object.entries(input)) {
     if (!(field in entry.defaults)) throw new Error(`${field} is not a setting of ${entry.label}`);
     if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${FIELD_LABELS[field] || field} must be a number`);
-    const [lo, hi] = RANGES[field];
-    if (value < lo || value > hi) throw new Error(`${FIELD_LABELS[field] || field} must be between ${lo} and ${hi}`);
+    checkRange(field, value);
     out[field] = value;
   }
   return out;
 }
 function checkWhole(key, p) {
-  if (p.hitFrequency !== undefined && p.hitFrequency * p.maxWinMultiplier < p.rtp) throw new Error('Max win is too low for this hit frequency and RTP');
-  if (p.hitFrequency !== undefined && p.rtp / p.hitFrequency < 0.1) throw new Error('RTP / hit frequency must be at least 0.1 (an average win below 0.1x the stake would round to nothing)');
   if (p.minBet !== undefined && p.maxBet !== undefined && p.minBet > p.maxBet) throw new Error('Min bet cannot be above max bet');
 }
 
@@ -224,6 +229,9 @@ export function outcomeScale(profile, cal) {
   return model(cal, profile).scale;
 }
 
+/** The return a game really has: the RTP that was set, or less when its max win is too low to reach it. This is the figure players see. */
+export const realRtp = (profile, cal) => (profile.hitFrequency === undefined ? profile.rtp : previewOutcome(profile, cal)?.rtp ?? profile.rtp);
+
 /** What the profile will do, computed from the measured payout histogram (nothing is played). Shown in the Admin Panel. */
 export function previewOutcome(profile, cal) {
   if (!cal?.dist?.length) return null;
@@ -292,8 +300,7 @@ export async function saveGlobalProfile(input) {
     if (input[field] === undefined) continue;
     const v = input[field];
     if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${FIELD_LABELS[field]} must be a number`);
-    const [lo, hi] = RANGES[field];
-    if (v < lo || v > hi) throw new Error(`${FIELD_LABELS[field]} must be between ${lo} and ${hi}`);
+    checkRange(field, v);
     next[field] = v;
   }
   if (!Object.keys(next).length) throw new Error('Nothing to change');

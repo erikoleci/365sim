@@ -8,7 +8,7 @@ import GameCover from '../ag/GameCover';
 import LiveWins from '../LiveWins';
 import SlotRoom from '../SlotRoom';
 import type { Tile } from './catalog';
-import { addRecent, buildEntries, CATS, favourites, filterEntries, mostPlayed, newest, PROVIDER, recents, recommend, saveFavourites, type CatId, type Entry } from './games';
+import { addRecent, buildEntries, CATS, favourites, filterEntries, PROVIDER, recents, recommend, saveFavourites, type CatId, type Entry } from './games';
 
 export interface LobbyProvider { id: string; name: string; lobby: () => Promise<AgLobbyData>; games: (p: { q?: string; page?: number }) => Promise<AgPage>; open: (g: AgGame | null) => void }
 export interface LobbyProps {
@@ -19,8 +19,7 @@ export interface LobbyProps {
 }
 
 const ART: Record<string, React.ReactNode> = { wheel: <WheelCover />, keno: <KenoCover />, scratch: <ScratchCover />, tumble: <TumbleCover /> };
-const FEATURED = ['midas-palace', 'fire-ice-7', 'marble-olympus', 'lollipop-land', 'royal-diamond-7', 'golden-koi'];
-const THEMES: [CatId, string][] = [['adventure', 'Adventure'], ['myth', 'Mythology'], ['scifi', 'Sci-Fi'], ['luxury', 'Luxury'], ['music', 'Music'], ['mystery', 'Mystery'], ['nature', 'Nature'], ['food', 'Food & Drinks']];
+const FIRST = 'midas-palace'; // the game behind the big button
 const fmt = (n: number) => Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 let last: { cat: CatId; q: string } = { cat: 'all', q: '' }; // the lobby is unmounted while a table game is open: come back to the same place
 
@@ -39,7 +38,7 @@ const Card = React.memo<{ e: Entry; fav: boolean; onOpen: (e: Entry) => void; on
         </span>
         <span className="cz-name">{e.name}</span><span className="cz-by">{PROVIDER}</span>
       </button>
-      <span className="cz-tags">{e.draft ? <i data-k="draft">Draft</i> : e.live ? <i data-k="live">Live</i> : e.isNew ? <i data-k="new">New</i> : null}{e.popular && <i data-k="pop">Popular</i>}</span>
+      <span className="cz-tags">{e.draft ? <i data-k="draft">Draft</i> : e.live ? <i data-k="live">Live</i> : null}</span>
       <button type="button" className="cz-fav" aria-pressed={fav} aria-label={fav ? `Remove ${e.name} from favourites` : `Add ${e.name} to favourites`} onClick={() => onFav(e.id)}><Icon d={HEART} fill={fav} /></button>
     </article>
   );
@@ -51,26 +50,15 @@ const ProviderCard: React.FC<{ g: AgGame; by: string; onOpen: () => void }> = ({
     <span className="cz-name">{g.name}</span><span className="cz-by">{(g.vendorName || g.vendor).replace(/^AG_/, '').replace(/_/g, ' ')} · {by}</span></button></article>
 );
 
-const Row: React.FC<{ title: string; note?: string; onAll?: () => void; big?: boolean; children: React.ReactNode }> = ({ title, note, onAll, big, children }) => {
+const Row: React.FC<{ title: string; note?: string; onAll?: () => void; children: React.ReactNode }> = ({ title, note, onAll, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const by = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.85, behavior: 'smooth' });
   return (
     <section className="cz-row">
       <header><h3>{title}</h3>{note && <span>{note}</span>}<div>{onAll && <button type="button" className="cz-all" onClick={onAll}>View all</button>}
         <button type="button" className="cz-arrow" onClick={() => by(-1)} aria-label={`${title}: back`}><Icon d="M15 5l-7 7 7 7" /></button><button type="button" className="cz-arrow" onClick={() => by(1)} aria-label={`${title}: forward`}><Icon d="M9 5l7 7-7 7" /></button></div></header>
-      <div ref={ref} className={`cz-rail${big ? ' big' : ''}`}>{children}</div>
+      <div ref={ref} className="cz-rail">{children}</div>
     </section>
-  );
-};
-
-/** A big card made of the game's own scene, its best symbol and its name. */
-const Feature: React.FC<{ e: Entry; onOpen: (e: Entry) => void }> = ({ e, onOpen }) => {
-  const at = (f: string) => artUrl(`/slots/sym/${e.id}/${f}.webp`);
-  return (
-    <button type="button" className="cz-feat" onClick={() => onOpen(e)} aria-label={`Play ${e.name}`}>
-      <img className="bg" src={artUrl(`/slots/sm/scene-${e.id}.webp`)} alt="" loading="lazy" decoding="async" draggable={false} /><img className="star" src={at('S7')} alt="" loading="lazy" decoding="async" draggable={false} />
-      <span><img className="logo" src={at('logo')} alt="" loading="lazy" decoding="async" draggable={false} /><em>{e.sub}</em><b>Play</b></span>
-    </button>
   );
 };
 
@@ -78,7 +66,6 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
   const [data, setData] = useState<Awaited<ReturnType<typeof api.casinoSlotGames>> | null>(null);
   const [failed, setFailed] = useState('');
   const [cat, setCatOnly] = useState<CatId>(last.cat); const [q, setQOnly] = useState(last.q);
-  const [theme, setTheme] = useState<CatId>('adventure');
   const [from, setFrom] = useState('');
   const [favs, setFavs] = useState(favourites); const [recent, setRecent] = useState(recents);
   const [slot, setSlot] = useState<api.VideoSlotInfo | null>(null);
@@ -112,7 +99,7 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
   const home = cat === 'all' && !query && !from;
   const shown = from ? [] : filterEntries(all, cat, q, popular, favs);
   const extShown = providers.filter((p) => (from ? p.id === from : cat === 'providers' || (cat === 'all' && query.length > 1)));
-  const feats = pick(FEATURED); const live = all.filter((e) => e.live); const known = [...recent, ...favs]; const tips = recommend(all, known).slice(0, 16);
+  const first = byId.get(FIRST); const known = [...recent, ...favs]; const tips = recommend(all, known).slice(0, 16);
   const title = from ? providers.find((p) => p.id === from)?.name : query ? `Results for “${query}”` : cat === 'favorites' ? 'Favourites' : CATS.find((c) => c.id === cat)?.label;
   const cats = CATS.filter((c) => c.id !== 'providers' || providers.length);
 
@@ -121,7 +108,7 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
       <div className="cz-hero" style={{ ['--hero' as string]: `url(${artUrl('/casino/hall/hero.webp')})` } as React.CSSProperties}>
         <div className="cz-wallet" aria-label="Balance"><span>Balance</span><b>{currency === 'EUR' ? `${fmt(balanceEur)} €` : `${fmt(balance)} L`}</b>{currency === 'BOTH' && balanceEur > 0 && <b>{fmt(balanceEur)} €</b>}</div>
         <div className="cz-hero-t"><h2><small>Casino</small>365SIM</h2><p>Enter the experience</p>
-          <div>{feats[0] && <button type="button" className="cz-cta" onClick={() => open(feats[0])}>Play {feats[0].name}</button>}<button type="button" className="cz-cta ghost" onClick={() => go('originals')}>See all {all.length || ''} games</button></div></div>
+          <div>{first && <button type="button" className="cz-cta" onClick={() => open(first)}>Play {first.name}</button>}<button type="button" className="cz-cta ghost" onClick={() => go('all')}>See all {all.length || ''} games</button></div></div>
         <span className="cz-credit">Demo credits · no real money</span>
       </div>
 
@@ -138,28 +125,15 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
       {slotsOpen && !data && !failed && <div className="cz-grid" aria-busy="true">{Array.from({ length: 12 }, (_, i) => <div key={i} className="cz-skel" />)}</div>}
 
       {home && (data || !slotsOpen) && <>
+        <section className="cz-list"><header><h3>All games</h3><span>{all.length} games</span></header><div className="cz-grid">{cards(all)}</div></section>
         {pick(recent).length > 0 && <Row title="Recently played">{cards(pick(recent))}</Row>}
-        {feats.length > 0 && <Row title="Featured games" big>{feats.map((e) => <Feature key={e.id} e={e} onOpen={openSame} />)}</Row>}
-        {newest(all).length > 0 && <Row title="New releases" note={`${newest(all).length} new games`} onAll={() => go('new')}>{cards(newest(all).slice(0, 18))}</Row>}
-        {slotsOpen && <Row title="Most popular games" onAll={() => go('popular')}>{cards(mostPlayed(all, popular).slice(0, 18))}</Row>}
-        {pick(favs).length > 0 && <Row title="Favourites" onAll={() => go('favorites')}>{cards(pick(favs))}</Row>}
-        {slotsOpen && <section className="cz-orig" style={{ ['--vip' as string]: `url(${artUrl('/casino/hall/vip.webp')})` } as React.CSSProperties}>
-          <header><h3>365SIM Originals</h3><p>Made by us, played only here.</p>
-            <nav aria-label="Themes of our games">{THEMES.map(([id, label]) => <button key={id} type="button" aria-pressed={theme === id} onClick={() => setTheme(id)}>{label}</button>)}</nav></header>
-          <div className="cz-grid">{cards(all.filter((e) => e.slot && e.themes.includes(theme as never)).slice(0, 12))}</div>
-          <button type="button" className="cz-cta ghost" onClick={() => go(theme)}>All {THEMES.find((t) => t[0] === theme)![1]} games</button>
-        </section>}
-        {live.length > 0 && <Row title="Live casino" onAll={() => go('live')}>{cards(live)}</Row>}
-        {all.some((e) => e.themes.includes('table')) && <Row title="Table games" onAll={() => go('table')}>{cards(all.filter((e) => e.themes.includes('table')))}</Row>}
-        {all.some((e) => e.themes.includes('instant')) && <Row title="Instant games" onAll={() => go('instant')}>{cards(all.filter((e) => e.themes.includes('instant')))}</Row>}
-        {all.some((e) => e.themes.includes('race')) && <Row title="Racing and sport" onAll={() => go('race')}>{cards(all.filter((e) => e.themes.includes('race')))}</Row>}
         {tips.length > 0 && <Row title="Recommended for you" note="Like the games you open">{cards(tips)}</Row>}
         {providers.map((p) => (ext[p.id]?.length ? <Row key={p.id} title={p.name} note="Provider games" onAll={() => p.open(null)}>{ext[p.id].slice(0, 16).map((g) => <ProviderCard key={g.code} g={g} by={p.name} onOpen={() => p.open(g)} />)}</Row> : null))}
         <div className="cz-wins"><LiveWins /></div>
         {data?.simulatedPlayers && <p className="cz-foot">Credits only. The live feed includes simulated players.</p>}
       </>}
 
-      {!home && <section className="cz-list">
+      {!home && <section className={`cz-list${cat === 'originals' && !query && !from ? ' vip' : ''}`} style={{ ['--vip' as string]: `url(${artUrl('/casino/hall/vip.webp')})` } as React.CSSProperties}>
         <header><h3>{title}</h3>{!from && cat !== 'providers' && <span>{shown.length} {shown.length === 1 ? 'game' : 'games'}</span>}</header>
         {shown.length > 0 && <div className="cz-grid">{cards(shown)}</div>}
         {extShown.map((p) => (ext[p.id]?.length ? <div key={p.id} className="cz-extlist"><header><h4>{p.name}</h4><button type="button" className="cz-all" onClick={() => p.open(null)}>Open {p.name}</button></header>

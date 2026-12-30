@@ -917,7 +917,10 @@ export async function adminSetCasinoAccess(mode: CasinoMode) {
   return request<{ casinoAccess: CasinoMode }>('/admin/settings/casino-access', { method: 'PUT', body: JSON.stringify({ mode }) });
 }
 export interface CasinoReportRow { game: string; currency: 'ALL' | 'EUR'; rounds: number; staked: number; paid: number; houseResult: number }
-export async function adminCasinoReport() { return request<{ rows: CasinoReportRow[] }>('/admin/casino/report'); }
+export interface CasinoHistory { from: number | null; canUndo: boolean }
+export async function adminCasinoReport() { return request<{ rows: CasinoReportRow[]; history: CasinoHistory }>('/admin/casino/report'); }
+export async function adminResetCasinoHistory() { return request<{ history: CasinoHistory }>('/admin/casino/history/reset', { method: 'POST' }); }
+export async function adminUndoCasinoHistory() { return request<{ history: CasinoHistory }>('/admin/casino/history/undo', { method: 'POST' }); }
 
 export interface VideoSlotInfo {
   id: string; name: string; tagline: string; volatility: string; color: [string, string]; symbols: Record<string, string>;
@@ -1254,9 +1257,9 @@ export interface CasinoPart { rounds: number; stake: number; payout: number; net
 export interface ResultsPart { bets: BetsPart; casino: CasinoPart }
 export interface ResultsByCur { ALL: ResultsPart; EUR: ResultsPart }
 export interface ResultsRow extends ResultsByCur { id: string; name: string; username: string; agentId: string | null; agentName?: string | null; isActive: boolean; self?: boolean }
-export interface ResultsReportData { casinoVisible?: boolean; month: string; from?: string | null; to?: string | null; rows: ResultsRow[]; totals: ResultsByCur }
+export interface ResultsReportData { casinoVisible?: boolean; casinoFrom?: number | null; month: string; from?: string | null; to?: string | null; rows: ResultsRow[]; totals: ResultsByCur }
 export async function fetchMyResults(period?: string | ReportPeriod) {
-  return request<ResultsByCur & { month: string; casinoVisible?: boolean }>(`/bets/my-results${periodQuery(period)}`);
+  return request<ResultsByCur & { month: string; casinoVisible?: boolean; casinoFrom?: number | null }>(`/bets/my-results${periodQuery(period)}`);
 }
 export type ResultsProvider = '' | 'own' | 'ag' | 'hzura';
 const providerQuery = (base: string, provider?: ResultsProvider) => (provider ? `${base}${base.includes('?') ? '&' : '?'}provider=${provider}` : base);

@@ -32,6 +32,7 @@ import { importLondon365, getLondon365Status, getLondon365CountryDebug } from '.
 import { monthRange } from './agent.js';
 import { userMetrics, buildCommissionReport, reportRange } from '../commission.js';
 import { resultsReport, providerParam } from '../casinoStats.js';
+import { historyFrom, historyState, resetHistory, undoReset } from '../casinoHistory.js';
 import { canSeeResults } from '../casinoResultsAccess.js';
 import { buildCreditLedger, feeRateFromEnv } from '../creditLedger.js';
 import { buildAgentLedger, buildUserCredit } from '../agentCreditLedger.js';
@@ -997,9 +998,9 @@ router.get('/reports/results', async (req, res) => {
      WHERE u.role IN ('USER', 'AGENT') AND ($1::text IS NULL OR COALESCE(u.admin_id, ag.admin_id) = $1) ORDER BY u.name`, [scope]); // agents play too: they are rows of their own group
   const provider = providerParam(req.query.provider);
   const showCasino = await canSeeResults(req.user.role, provider);
-  const { rows, totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, adminId: scope, people, showCasino, provider });
+  const { rows, totals, casinoVisible, casinoFrom } = await resultsReport(pool, { rangeStart, rangeEnd, adminId: scope, people, showCasino, provider });
   const agents = new Map(people.map((p) => [p.agent_id, p.agent_name ? p.agent_name + ' (' + p.agent_username + ')' : null]));
-  res.json({ month: label, from, to, casinoVisible, rows: rows.map((r) => ({ ...r, agentName: agents.get(r.agentId) ?? null })), totals });
+  res.json({ month: label, from, to, casinoVisible, casinoFrom, rows: rows.map((r) => ({ ...r, agentName: agents.get(r.agentId) ?? null })), totals });
 });
 
 // SUPER ADMIN: the whole tree -- every admin with his agents, every agent with his users, the users an admin
@@ -1791,9 +1792,9 @@ router.get('/casino/report', requireSuperAdmin, async (req, res) => {
   const { rows } = await pool.query(
     `SELECT COALESCE(e.name, r.game) AS game, r.currency, COUNT(*)::int AS rounds, COALESCE(SUM(r.stake),0) AS staked, COALESCE(SUM(r.payout),0) AS paid
      FROM casino_rounds r LEFT JOIN ext_casino_games e ON r.game = e.provider || ':' || e.game_code
-     WHERE r.status <> 'CANCELLED' GROUP BY 1, 2 ORDER BY 1, 2`
+     WHERE r.status <> 'CANCELLED' AND r.created_at >= $1 GROUP BY 1, 2 ORDER BY 1, 2`, [await historyFrom()]
   );
-  res.json({ rows: rows.map((r) => ({ game: r.game, currency: r.currency, rounds: r.rounds, staked: Number(r.staked), paid: Number(r.paid), houseResult: Number(r.staked) - Number(r.paid) })) });
+  res.json({ history: await historyState(), rows: rows.map((r) => ({ game: r.game, currency: r.currency, rounds: r.rounds, staked: Number(r.staked), paid: Number(r.paid), houseResult: Number(r.staked) - Number(r.paid) })) });
 });
 // Math profile of every casino game (hit frequency, RTP, bet limits, max win): read, change, reset. Every change is audited.
 // What really happened in the played rounds (casino_rounds), per game key: hit frequency, net-win frequency, RTP, house edge, payout buckets.
@@ -1802,7 +1803,7 @@ async function measuredByKey() {
     `SELECT game, COUNT(*)::int AS rounds, COUNT(*) FILTER (WHERE payout > 0)::int AS hits, COUNT(*) FILTER (WHERE payout > stake)::int AS net,
             COUNT(*) FILTER (WHERE payout >= stake * 5)::int AS x5, COUNT(*) FILTER (WHERE payout >= stake * 20)::int AS x20, COUNT(*) FILTER (WHERE payout >= stake * 100)::int AS x100,
             COALESCE(SUM(stake),0) AS staked, COALESCE(SUM(payout),0) AS paid
-     FROM casino_rounds WHERE status = 'FINISHED' GROUP BY game`
+     FROM casino_rounds WHERE status = 'FINISHED' AND created_at >= $1 GROUP BY game`, [await historyFrom()]
   );
   const slotIds = new Set(ALL_SLOTS.map((g) => g.id));
   const out = {};
@@ -1858,6 +1859,16 @@ router.post('/casino/profiles/:key/reset', requireSuperAdmin, async (req, res) =
 router.get('/casino/profiles-audit', requireSuperAdmin, async (req, res) => {
   const { rows } = await pool.query(`SELECT actor_username, action, target, details, created_at FROM audit_log WHERE action IN ('CASINO_PROFILE','CASINO_PROFILE_RESET','CASINO_GLOBAL') ORDER BY created_at DESC LIMIT 40`);
   res.json({ entries: rows });
+});
+// Everything that was played in the casino starts again from zero (server/casinoHistory.js): nothing is deleted, no balance changes.
+router.post('/casino/history/reset', requireSuperAdmin, async (req, res) => {
+  const history = await resetHistory();
+  await logAudit(req.user, 'CASINO_HISTORY_RESET', null, history);
+  res.json({ history });
+});
+router.post('/casino/history/undo', requireSuperAdmin, async (req, res) => {
+  try { const history = await undoReset(); await logAudit(req.user, 'CASINO_HISTORY_UNDO', null, history); res.json({ history }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
 });
 // Clears the test rounds of the super admin himself (the demo statistics); players' rounds are never touched.
 router.post('/casino/reset-test-stats', requireSuperAdmin, async (req, res) => {

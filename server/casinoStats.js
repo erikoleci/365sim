@@ -2,6 +2,7 @@
 // commission or the "Diferenca" of the bets report. Amounts are per currency (ALL / EUR), from the player's side:
 //   stake = what he played, payout = what he got back, net = payout - stake (positive = the player won, the house lost).
 import { userMetrics } from './commission.js';
+import { historyFrom } from './casinoHistory.js';
 
 export const RESULT_PROVIDERS = ['own', 'ag', 'hzura'];
 // '' = every casino (ours + the providers), otherwise one of RESULT_PROVIDERS; anything else counts as all.
@@ -79,10 +80,12 @@ export function sumResultRows(rows) {
 // `showCasino` false (the super admin has not opened the casino for everyone): the casino figures are not even read, the
 // response says casinoVisible:false and nobody sees a casino column, block or tab.
 export async function resultsReport(pool, { rangeStart, rangeEnd, adminId = null, agentId = null, people, showCasino = true, provider = '' }) {
+  // After "start again from zero" the casino counts from that moment; the bets of the same period are not affected.
+  const zero = showCasino ? await historyFrom() : 0; const casinoStart = Math.max(rangeStart, zero);
   const [betRows, casinoRows] = await Promise.all([
     userMetrics(pool, { rangeStart, rangeEnd, adminId, agentId }),
-    showCasino ? casinoMetrics(pool, { rangeStart, rangeEnd, adminId, agentId, provider }) : Promise.resolve([]),
+    showCasino ? casinoMetrics(pool, { rangeStart: casinoStart, rangeEnd, adminId, agentId, provider }) : Promise.resolve([]),
   ]);
   const rows = buildResultRows(people, betRows, casinoRows);
-  return { rows, totals: sumResultRows(rows), casinoVisible: Boolean(showCasino) };
+  return { rows, totals: sumResultRows(rows), casinoVisible: Boolean(showCasino), casinoFrom: zero > rangeStart ? zero : null };
 }

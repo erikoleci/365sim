@@ -399,8 +399,8 @@ router.get('/reports/results', async (req, res) => {
     `SELECT id, name, username, role, agent_id, is_active FROM users WHERE (role = 'USER' AND agent_id = $1) OR id = $1 ORDER BY (id = $1) DESC, name`, [req.user.id]); // the agent himself plays too
   const provider = providerParam(req.query.provider);
   const showCasino = await canSeeResults(req.user.role, provider);
-  const { rows, totals, casinoVisible } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people, showCasino, provider });
-  res.json({ month: label, from, to, casinoVisible, rows, totals });
+  const { rows, totals, casinoVisible, casinoFrom } = await resultsReport(pool, { rangeStart, rangeEnd, agentId: req.user.id, people, showCasino, provider });
+  res.json({ month: label, from, to, casinoVisible, casinoFrom, rows, totals });
 });
 
 // The commission added to this agent's credit every night (and any taken back for a ticket cancelled later).

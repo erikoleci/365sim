@@ -83,12 +83,19 @@ describe('every change is audited and validated', () => {
     expect(log.entries).toHaveLength(2);
   });
   it('bad input is refused and nothing is saved or audited', async () => {
-    for (const body of [{ hitFrequency: 2 }, { rtp: 0 }, { volatility: 9 }, { hack: 1 }, { rtp: '0.5' }, { minBet: 100, maxBet: 10 }, { hitFrequency: 0.9, rtp: 0.05 }, { rtp: 0.9, maxWinMultiplier: 2 }, []]) {
+    for (const body of [{ hitFrequency: 2 }, { rtp: 0 }, { volatility: 9 }, { hack: 1 }, { rtp: '0.5' }, { minBet: 100, maxBet: 10 }, { hitFrequency: 0 }, { rtp: -1 }, []]) {
       expect((await call('PUT', '/casino/profiles/wheel', SUPER, body)).status, JSON.stringify(body)).toBe(400);
     }
     expect((await call('PUT', '/casino/profiles/nope', SUPER, { rtp: 0.5 })).status).toBe(404);
     expect((await call('PUT', '/casino/profiles/roulette', SUPER, { rtp: 0.5 })).status).toBe(400); // rules fix roulette: no rtp setting
     expect(mocks.kv.size).toBe(0); expect(mocks.calls.audit).toHaveLength(0);
+  });
+  it('the casino can start again from zero and be taken back: super admin only, audited, no round deleted', async () => {
+    expect((await call('POST', '/casino/history/reset', ADMIN)).status).toBe(403);
+    expect((await call('POST', '/casino/history/undo', SUPER)).status).toBe(400); // nothing to take back yet
+    const r = await call('POST', '/casino/history/reset', SUPER); expect(r.status).toBe(200);
+    expect((await call('POST', '/casino/history/undo', SUPER)).status).toBe(200);
+    expect(mocks.calls.deletes).toEqual([]); expect(mocks.calls.audit.map((a) => a.action)).toEqual(['CASINO_HISTORY_RESET', 'CASINO_HISTORY_UNDO']);
   });
   it('reset-test-stats only deletes the super admin\'s own rounds, and is audited', async () => {
     const r = await call('POST', '/casino/reset-test-stats', SUPER);

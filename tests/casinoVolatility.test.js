@@ -59,8 +59,9 @@ describe('max payout cap keeps the configured RTP exact', () => {
     expect(Math.abs(m.rtp - 0.5)).toBeLessThan(5 * (m.sd / Math.sqrt(100000)) + 0.005);
     expect(m.max).toBeLessThanOrEqual(8 + 1e-9);
   });
-  it('refuses a max win that makes the RTP impossible', async () => {
-    await expect(saveProfile('wheel', { hitFrequency: 0.1, rtp: 0.9, maxWinMultiplier: 5 })).rejects.toThrow(/Max win is too low/);
+  it('a max win too low for the RTP is saved, and the preview tells the return the game really has', async () => {
+    const { after } = await saveProfile('wheel', { hitFrequency: 0.1, rtp: 0.9, maxWinMultiplier: 5 });
+    const pv = previewOutcome(after, getCalibration('wheel')); expect(pv.capReached).toBe(true); expect(pv.rtp).toBeCloseTo(0.5, 6);
   });
 });
 

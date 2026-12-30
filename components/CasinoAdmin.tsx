@@ -18,6 +18,8 @@ interface CasinoAdminProps { userBalance: number; userBalanceEur?: number; onSet
 const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur = 0, onSetBalance }) => {
   const [mode, setMode] = useState<api.CasinoMode | null>(null);
   const [report, setReport] = useState<api.CasinoReportRow[]>([]);
+  const [history, setHistory] = useState<api.CasinoHistory>({ from: null, canUndo: false });
+  const [zeroing, setZeroing] = useState(false);
   const [error, setError] = useState('');
   const [disabledGames, setDisabledGames] = useState<string[]>([]);
   const [gameKeys, setGameKeys] = useState<string[]>([]);
@@ -27,7 +29,7 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
     try {
       const st = await api.adminFetchSettings();
       setMode(st.casinoAccess ?? 'super'); setDisabledGames(st.casinoDisabledGames ?? []); setGameKeys(st.casinoGameKeys ?? []); setOwnOpen(st.casinoOwnOpen !== false);
-      setReport((await api.adminCasinoReport()).rows);
+      const r = await api.adminCasinoReport(); setReport(r.rows); setHistory(r.history ?? { from: null, canUndo: false });
     } catch (e: any) { setError(e?.message || 'Error'); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -46,6 +48,12 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
   const toggleGame = async (key: string) => {
     const next = disabledGames.includes(key) ? disabledGames.filter((g) => g !== key) : [...disabledGames, key];
     try { setDisabledGames((await api.adminSetCasinoGames(next)).casinoDisabledGames); } catch (e: any) { alert(e?.message || 'Error'); }
+  };
+
+  const zero = async (undo: boolean) => {
+    if (zeroing || !window.confirm(undo ? 'Të kthehen raundet që u zeruan herën e fundit?' : 'Të fillojë kazinoja nga zero?\n\nRaportet e kazinosë (të tuat, të agjentëve dhe të lojtarëve), statistikat dhe lojërat popullore do të numërojnë vetëm nga tani.\nBalancat e lojtarëve NUK ndryshojnë. Mund ta kthesh mbrapsht.')) return;
+    setZeroing(true);
+    try { await (undo ? api.adminUndoCasinoHistory() : api.adminResetCasinoHistory()); await load(); } catch (e: any) { alert(e?.message || 'Error'); } finally { setZeroing(false); }
   };
 
   const [addL, setAddL] = useState('');
@@ -117,6 +125,11 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
 
       <div className="bg-brand-panel border border-[#444] rounded p-4">
         <div className="flex justify-between items-center mb-2"><div className="text-sm font-bold">What has been played</div><button className="text-xs text-brand-textMuted hover:text-white" onClick={load}>↻</button></div>
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <button disabled={zeroing} onClick={() => zero(false)} className="px-4 py-2 rounded bg-red-700 text-white text-sm font-bold hover:bg-red-600 disabled:opacity-40">Zero kazinonë, fillo nga e para</button>
+          {history.canUndo && <button disabled={zeroing} onClick={() => zero(true)} className="px-3 py-2 rounded bg-black/30 border border-[#555] text-sm disabled:opacity-40">Ktheje mbrapsht</button>}
+          <span className="text-xs text-brand-textMuted">{history.from ? `Numërohet nga ${new Date(history.from).toLocaleString('sq-AL')}` : 'Numërohen të gjitha raundet'}. Balancat nuk preken.</span>
+        </div>
         {report.length === 0 ? <div className="text-xs text-brand-textMuted">No rounds from players yet.</div> : (
           <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead><tr className="text-brand-textMuted text-left"><th>Game</th><th>Currency</th><th className="text-right">Rounds</th><th className="text-right">Staked</th><th className="text-right">Paid</th><th className="text-right">House result</th></tr></thead>

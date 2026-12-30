@@ -15,10 +15,12 @@ export function useCasinoVisible(): boolean {
   return v;
 }
 
+const since = (t: (k: string, v?: Record<string, string | number>) => string, at: number) => t('Kazinoja numërohet nga {d}', { d: new Date(at).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' }) });
+
 /** The player's own page: result of the bets and result of the casino, side by side (one wallet). This month. */
 export const MyResultsCard: React.FC = () => {
   const { t } = useI18n();
-  const [d, setD] = useState<(api.ResultsByCur & { month: string; casinoVisible?: boolean }) | null>(null);
+  const [d, setD] = useState<(api.ResultsByCur & { month: string; casinoVisible?: boolean; casinoFrom?: number | null }) | null>(null);
   useEffect(() => { api.fetchMyResults().then(setD).catch(() => {}); }, []);
   if (!d) return null;
   const showCasino = d.casinoVisible !== false;
@@ -27,6 +29,7 @@ export const MyResultsCard: React.FC = () => {
   return (
     <div className="bg-brand-panel border border-brand-divider rounded-lg p-3 text-xs space-y-2">
       <div className="font-bold text-brand-textMuted uppercase tracking-wide">{t('Rezultati i muajit')} · {d.month}</div>
+      {showCasino && d.casinoFrom ? <div className="text-brand-textMuted">{since(t, d.casinoFrom)}</div> : null}
       {curs.map((c) => (
         <div key={c} className="grid grid-cols-2 gap-2">
           <div className="rounded bg-black/20 p-2">
@@ -104,7 +107,7 @@ const CasinoResults: React.FC<{ scope: 'owner' | 'agent' }> = ({ scope }) => {
         </select>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Kërko lojtar ose agjent')} className="bg-brand-panel border border-brand-divider rounded px-2 py-1 text-white flex-1 min-w-[140px]" />
       </div>
-      <p className="text-xs text-brand-textMuted">{t('Neto = nga ana e lojtarit (pozitiv = lojtari fiton, negativ = shtëpia fiton).')}</p>
+      <p className="text-xs text-brand-textMuted">{t('Neto = nga ana e lojtarit (pozitiv = lojtari fiton, negativ = shtëpia fiton).')}{showCasino && data?.casinoFrom ? <b className="text-brand-yellow"> {since(t, data.casinoFrom)}</b> : null}</p>
       {error && <div className="text-red-500 text-sm">{error}</div>}
       <div className="overflow-x-auto">
         <table className="w-full text-xs">

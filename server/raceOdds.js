@@ -48,13 +48,14 @@ import crypto from 'node:crypto';
 const TOKEN_TTL_MS = 15 * 60 * 1000;
 const sign = (payload, secret) => crypto.createHmac('sha256', secret).update(payload).digest('hex').slice(0, 24);
 export function makeRaceToken(secret, now = Date.now(), seed = crypto.randomInt(1, 2 ** 31), rtp = 0.95) {
-  const payload = `${seed}.${now + TOKEN_TTL_MS}.${Math.round(rtp * 1000)}`;
-  return { seed, rtp, token: `${payload}.${sign(payload, secret)}` };
+  const mills = Math.max(1, Math.round(rtp * 1000)); // the odds shown and the odds paid come from the same rounded figure
+  const payload = `${seed}.${now + TOKEN_TTL_MS}.${mills}`;
+  return { seed, rtp: mills / 1000, token: `${payload}.${sign(payload, secret)}` };
 }
 /** Returns { seed, rtp } when the token is genuine and not expired, otherwise null. */
 export function readRaceToken(token, secret, now = Date.now()) {
   if (typeof token !== 'string') return null;
-  const m = /^(\d{1,10})\.(\d{1,14})\.(\d{1,4})\.([0-9a-f]{24})$/.exec(token);
+  const m = /^(\d{1,10})\.(\d{1,14})\.(\d{1,8})\.([0-9a-f]{24})$/.exec(token);
   if (!m) return null;
   const payload = `${m[1]}.${m[2]}.${m[3]}`;
   const ok = crypto.timingSafeEqual(Buffer.from(sign(payload, secret)), Buffer.from(m[4]));

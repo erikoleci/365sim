@@ -2,7 +2,8 @@ import express from 'express';
 import { randomUUID, randomInt } from 'crypto';
 import pool from '../db.js';
 import { requireAuth, JWT_SECRET } from './auth.js';
-import { getProfile, getCalibration, drawProfiled, outcomeScale, validBet, slotKey, rtpFactor, betTotalOf } from '../casinoProfiles.js';
+import { historyFrom } from '../casinoHistory.js';
+import { getProfile, getCalibration, drawProfiled, outcomeScale, realRtp, validBet, slotKey, rtpFactor, betTotalOf } from '../casinoProfiles.js';
 const RI = (n) => randomInt(n);
 const randFloat = () => randomInt(0, 1_000_000_000) / 1_000_000_000;
 // One round of a game with a math profile (server/casinoProfiles.js): decided here, before anything is shown.
@@ -22,7 +23,7 @@ const settleSpins = (spins, payout) => { if (spins.length) { const diff = round2
 const settleFrames = (frames, payout) => { const last = [...frames].reverse().find((f) => f.win > 0); if (last) last.win = round2(last.win + payout - frames.reduce((a, f) => a + f.win, 0)); return frames; };
 // What the screens show (paytables) is scaled by the same factor as what is paid.
 const scaleNumbers = (v, k) => (typeof v === 'number' ? Number((v * k).toFixed(4)) : Array.isArray(v) ? v.map((x) => scaleNumbers(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, scaleNumbers(b, k)])) : v);
-const scaleOf = async (key) => { const profile = await getProfile(key); return { profile, k: outcomeScale(profile, getCalibration(key)) }; };
+const scaleOf = async (key) => { const profile = await getProfile(key); const cal = getCalibration(key); return { profile, k: outcomeScale(profile, cal), rtp: realRtp(profile, cal) }; };
 import { makeRaceToken, readRaceToken } from '../raceOdds.js';
 import { getCasinoAccess, canOpenCasino, getDisabledGames, gameKeyForPath, getOwnGamesOpen } from '../casinoAccess.js';
 import { PLINKO_ROWS, PLINKO_RISKS, plinkoMultipliers, minesMultiplier, MINES_TILES, dragonTigerPayout, DT_PAYOUT } from '../casinoMath.js';
@@ -162,13 +163,14 @@ export function validSlotStake(currency, stake) {
 }
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-let popularCache = { at: 0, ids: [] };
+let popularCache = { at: 0, ids: [], from: 0 };
 async function popularGames() {
-  if (Date.now() - popularCache.at < 10 * 60 * 1000) return popularCache.ids;
+  const from = await historyFrom();
+  if (popularCache.from === from && Date.now() - popularCache.at < 10 * 60 * 1000) return popularCache.ids;
   const { rows } = await pool.query(
     `SELECT r.game, COUNT(*)::int AS n FROM casino_rounds r JOIN users u ON u.id = r.user_id
-      WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN' GROUP BY r.game ORDER BY n DESC LIMIT 20`, [Date.now() - 7 * 24 * 3600 * 1000]);
-  popularCache = { at: Date.now(), ids: rows.map((r) => r.game) };
+      WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN' GROUP BY r.game ORDER BY n DESC LIMIT 20`, [Math.max(from, Date.now() - 7 * 24 * 3600 * 1000)]);
+  popularCache = { from, at: Date.now(), ids: rows.map((r) => r.game) };
   return popularCache.ids;
 }
 
@@ -180,7 +182,7 @@ router.get('/slot-games', async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT r.game, COUNT(DISTINCT r.user_id)::int AS n FROM casino_rounds r JOIN users u ON u.id = r.user_id
-        WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN' GROUP BY r.game`, [Date.now() - 5 * 60 * 1000]);
+        WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN' GROUP BY r.game`, [Math.max(await historyFrom(), Date.now() - 5 * 60 * 1000)]);
     for (const r of rows) playing[r.game] = r.n;
   } catch { /* counts are cosmetic */ }
   // The most played games of the last 7 days: real rounds of real players only, for the "Popular" marks of the lobby.
@@ -189,8 +191,8 @@ router.get('/slot-games', async (req, res) => {
   const sim = process.env.LIVE_SIM_ENABLED !== '0';
   if (sim) { const extra = simulatedPlaying(ids); for (const id of ids) playing[id] = (playing[id] || 0) + extra[id]; }
   const games = await Promise.all(VIDEO_SLOTS.map(async (g) => {
-    const pg = publicSlot(g); const { profile, k } = await scaleOf(slotKey(g.id));
-    return { ...pg, rtp: Number((profile.rtp * 100).toFixed(2)), paytable: scaleNumbers(pg.paytable, k), scatterPay: scaleNumbers(pg.scatterPay, k), ...(pg.rules ? { rules: { ...pg.rules, jackpots: scaleNumbers(pg.rules.jackpots, k), wheel: scaleNumbers(pg.rules.wheel, k), prizes: scaleNumbers(pg.rules.prizes, k) } } : {}) };
+    const pg = publicSlot(g); const { rtp, k } = await scaleOf(slotKey(g.id));
+    return { ...pg, rtp: Number((rtp * 100).toFixed(2)), paytable: scaleNumbers(pg.paytable, k), scatterPay: scaleNumbers(pg.scatterPay, k), ...(pg.rules ? { rules: { ...pg.rules, jackpots: scaleNumbers(pg.rules.jackpots, k), wheel: scaleNumbers(pg.rules.wheel, k), prizes: scaleNumbers(pg.rules.prizes, k) } } : {}) };
   }));
   res.json({ games, stakes: SLOT_STAKES, limits: SLOT_LIMITS, demo: false, playing, popular, simulatedPlayers: sim });
 });
@@ -261,8 +263,8 @@ router.post('/slot-games/:id/spin', async (req, res) => {
 // balance, apply stake - payout and write the round, so a crash can never leave a debited stake with no result.
 // =====================================================================
 router.get('/slots/games', async (req, res) => {
-  const { profile, k } = await scaleOf('slots');
-  res.json({ games: Object.values(SLOT_GAMES).map((g) => { const d = describeSlotGame(g); return { ...d, paytable: scaleNumbers(d.paytable, k), twoCherries: scaleNumbers(d.twoCherries, k), maxMultiplier: Number((d.maxMultiplier * k).toFixed(2)), rtp: Number((profile.rtp * 100).toFixed(2)), hitFrequency: Number((profile.hitFrequency * 100).toFixed(2)) }; }) });
+  const { profile, k, rtp } = await scaleOf('slots');
+  res.json({ games: Object.values(SLOT_GAMES).map((g) => { const d = describeSlotGame(g); return { ...d, paytable: scaleNumbers(d.paytable, k), twoCherries: scaleNumbers(d.twoCherries, k), maxMultiplier: Number((d.maxMultiplier * k).toFixed(2)), rtp: Number((rtp * 100).toFixed(2)), hitFrequency: Number((profile.hitFrequency * 100).toFixed(2)) }; }) });
 });
 
 router.post('/slots/spin', async (req, res) => {
@@ -1166,18 +1168,19 @@ router.post('/cups/play', async (req, res) => {
 // =====================================================================
 export const maskName = (u) => { const t = String(u || '').trim(); return t.length <= 2 ? `${t[0] || '?'}***` : `${t.slice(0, 2)}***${t.slice(-1)}`; };
 router.get('/live', async (req, res) => {
+  const from = await historyFrom(); // the super admin's "start again from zero"
   const { rows } = await pool.query(
     `SELECT COALESCE(e.name, r.game) AS game, r.currency, r.stake, r.payout, r.created_at, u.username, u.role
        FROM casino_rounds r JOIN users u ON u.id = r.user_id LEFT JOIN ext_casino_games e ON r.game = e.provider || ':' || e.game_code
       WHERE r.status = 'FINISHED' AND u.role <> 'SUPER_ADMIN' AND r.created_at > $1
-      ORDER BY r.created_at DESC LIMIT 40`, [Date.now() - 24 * 3600 * 1000]);
+      ORDER BY r.created_at DESC LIMIT 40`, [Math.max(from, Date.now() - 24 * 3600 * 1000)]);
   const feed = rows.map((r) => ({
     game: r.game, currency: r.currency === 'EUR' ? 'EUR' : 'ALL', stake: Number(r.stake), payout: Number(r.payout),
     multiplier: Number(r.stake) > 0 ? Math.round((Number(r.payout) / Number(r.stake)) * 100) / 100 : 0, at: Number(r.created_at), player: maskName(r.username),
   }));
   const { rows: cnt } = await pool.query(
     `SELECT COUNT(DISTINCT user_id)::int AS players, COUNT(*)::int AS rounds FROM casino_rounds r JOIN users u ON u.id = r.user_id
-      WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN'`, [Date.now() - 3600 * 1000]);
+      WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN'`, [Math.max(from, Date.now() - 3600 * 1000)]);
   // This is a demo-money simulator, so the Live strip is topped up with simulated players (flagged `simulated`).
   // Set LIVE_SIM_ENABLED=0 in the server env to switch the simulation off and show real rounds only.
   const preview = process.env.LIVE_SIM_ENABLED !== '0';
