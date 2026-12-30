@@ -4,7 +4,17 @@ import React, { useEffect, useRef } from 'react';
 interface Bit { x: number; y: number; vx: number; vy: number; s: number; r: number; vr: number; life: number; kind: 0 | 1 | 2; c: string }
 const GLINT = ['#ffe9a8', '#ffc24a', '#ff8a2b', '#ff5a2b', '#fff'];
 
-const Sparks: React.FC<{ burst: { id: number; power: number }; lite: boolean }> = ({ burst, lite }) => {
+// One coin, drawn once; turning it on its edge only makes the copy narrower.
+let coinPic: HTMLCanvasElement | null = null;
+const coinOf = () => {
+  if (coinPic) return coinPic; const c = document.createElement('canvas'); c.width = 48; c.height = 48; const g = c.getContext('2d')!; const disc = (r: number, f: string | CanvasGradient) => { g.fillStyle = f; g.beginPath(); g.arc(24, 24, r, 0, 7); g.fill(); };
+  const m = g.createLinearGradient(0, 3, 0, 45); m.addColorStop(0, '#fff3c0'); m.addColorStop(0.45, '#f0b429'); m.addColorStop(1, '#8f5408'); disc(23, '#8a4a00'); disc(20.5, m); g.strokeStyle = 'rgba(120,66,4,.7)'; g.lineWidth = 2; g.beginPath(); g.arc(24, 24, 14.5, 0, 7); g.stroke();
+  coinPic = c; return c;
+};
+
+/** `calm` = the reels turn: no embers, so that every bit of speed goes to the reels. */
+const Sparks: React.FC<{ burst: { id: number; power: number }; lite: boolean; calm?: boolean }> = ({ burst, lite, calm }) => {
+  const still = useRef(false); still.current = !!calm;
   const ref = useRef<HTMLCanvasElement>(null);
   const bits = useRef<Bit[]>([]);
   useEffect(() => {
@@ -22,9 +32,9 @@ const Sparks: React.FC<{ burst: { id: number; power: number }; lite: boolean }> 
     size(); const ro = new ResizeObserver(size); ro.observe(c);
     const tick = (now: number) => {
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now; const { width: w, height: h } = c; const list = bits.current;
-      if (!lite && list.length < 400 && Math.random() < dt * 7) list.push({ x: Math.random() * w, y: h + 8, vx: 0, vy: -h * (0.08 + Math.random() * 0.12), s: 1.5 + Math.random() * 2.6, r: Math.random() * 6, vr: 1 + Math.random() * 2, life: 9, kind: 0, c: '#ff9a3d' });
+      if (!lite && !still.current && list.length < 400 && Math.random() < dt * 7) list.push({ x: Math.random() * w, y: h + 8, vx: 0, vy: -h * (0.08 + Math.random() * 0.12), s: 1.5 + Math.random() * 2.6, r: Math.random() * 6, vr: 1 + Math.random() * 2, life: 9, kind: 0, c: '#ff9a3d' });
       if (list.length || !empty) {
-        g.clearRect(0, 0, w, h); empty = list.length === 0;
+        g.clearRect(0, 0, w, h); empty = list.length === 0; c.style.visibility = empty ? 'hidden' : 'visible'; // an empty sheet over the page costs time too
         for (const b of list) {
           b.life -= dt; b.r += b.vr * dt; b.x += b.vx * dt; b.y += b.vy * dt;
           if (b.kind === 0) { b.x += Math.sin(b.r) * 14 * dt; g.globalAlpha = Math.min(0.85, b.life / 4); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.s, 0, 7); g.fill(); }
@@ -33,10 +43,7 @@ const Sparks: React.FC<{ burst: { id: number; power: number }; lite: boolean }> 
             if (b.kind === 2) { g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.s, 0, 7); g.fill(); }
             else {
               const f = Math.abs(Math.cos(b.r)) * 0.9 + 0.1; // a coin turning on its edge
-              g.fillStyle = '#8a4a00'; g.beginPath(); g.ellipse(b.x, b.y, b.s * f + 1.5, b.s + 1.5, 0, 0, 7); g.fill();
-              const m = g.createLinearGradient(b.x, b.y - b.s, b.x, b.y + b.s); m.addColorStop(0, '#fff3c0'); m.addColorStop(0.45, '#f0b429'); m.addColorStop(1, '#8f5408');
-              g.fillStyle = m; g.beginPath(); g.ellipse(b.x, b.y, b.s * f, b.s, 0, 0, 7); g.fill();
-              g.strokeStyle = 'rgba(120,66,4,.7)'; g.lineWidth = 1; g.beginPath(); g.ellipse(b.x, b.y, b.s * f * 0.7, b.s * 0.72, 0, 0, 7); g.stroke();
+              const d = (b.s + 1.5) * 2; g.drawImage(coinOf(), b.x - (d * f) / 2, b.y - d / 2, d * f, d);
             }
           }
         }

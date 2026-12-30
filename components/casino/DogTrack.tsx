@@ -9,7 +9,7 @@ export const Greyhound: React.FC<{ color: string; trap: number; coat?: string; r
   const state = running ? 'running' : 'paused';
   return (
     <div className="relative w-full h-full" aria-hidden>
-      <div className="absolute left-[10%] right-[8%] bottom-[0%] h-[9%] rounded-[50%] bg-black/45 blur-[2px]" />
+      <div className="absolute left-[10%] right-[8%] bottom-[0%] h-[9%] rounded-[50%] bg-black/35" />
       {running && <div className="dog-dust" style={{ animationDelay: `${delay}s` }} />}
       {/* real greyhound run cycle: 20 frames in a 5x4 sprite sheet (see public/casino/dogs) */}
       <div className="absolute inset-0 overflow-hidden">

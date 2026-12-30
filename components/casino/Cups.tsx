@@ -70,7 +70,7 @@ const Cups: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
       </div>
 
       <div className="relative rounded-2xl overflow-hidden border-2 border-amber-700/70 cabinet-glow" style={{ height: 260, background: 'radial-gradient(circle at 50% 0%, #7c2d12, #1c0a05 80%)' }}>
-        <div className="absolute inset-x-4 bottom-6 h-3 rounded-full bg-black/40 blur-sm" />
+        <div className="absolute inset-x-4 bottom-6 h-3 rounded-full bg-black/35" />
         {[0, 1, 2].map((cup) => (
           <div key={cup} className="absolute bottom-10" style={{ left: `${SLOT_X[slotOf[cup]]}%`, transform: 'translateX(-50%)', transition: 'left .28s cubic-bezier(.4,0,.2,1)', width: 84 }}>
             {/* ball sits on the table under its cup */}

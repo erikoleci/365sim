@@ -4,12 +4,14 @@ import StakeInput from '../StakeInput';
 import { soundOn, setSound, sfx } from '../slotSound';
 import { useLiteMode } from '../../../utils/liteMode';
 import Sparks from './Sparks';
+import SlotBg from './SlotBg';
 import './slot2d.css';
 
 // The page every slot shares: first page with a loading bar, title, the reels (children), spin / turbo / autoplay, balance, win and bet,
 // paytable, big-win banner. It knows nothing about the game's rules: `spin` plays one round and says whether autoplay may go on.
 export type Cur = 'ALL' | 'EUR';
-export const money = (n: number, cur: Cur) => `${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur === 'EUR' ? '€' : 'L'}`;
+const TWO = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // made once: the counting win uses it on every frame
+export const money = (n: number, cur: Cur) => `${TWO.format(Number(n))} ${cur === 'EUR' ? '€' : 'L'}`;
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const AUTO = [10, 25, 50, 100];
 const LOAD_MS = 1500; // the bar of the first page takes at least this long
@@ -127,7 +129,7 @@ const SlotFrame: React.FC<Props> = (p) => {
 
   return (
     <div className="s2-frame"><div style={{ ['--btn' as string]: p.button, background: p.base }} className={`s2${p.night ? ' s2-night' : ''}${lite ? ' s2-lite' : ''}${banner ? ' s2-celebrate' : ''}`}>
-      <div className={`s2-bg${p.softBg ? ' s2-soft' : p.wideBg ? ' s2-sharp' : ''}`} style={bg} /><div className="s2-shade" />
+      <SlotBg src={p.bg} soft={p.softBg ? 22 : p.wideBg ? 0 : 44} night={p.night} />
       {logo('s2-logo')}
       <div className="s2-stage"><div className="s2-window" onClick={() => { if (busy) press(); }}>
         {p.children}
@@ -164,7 +166,7 @@ const SlotFrame: React.FC<Props> = (p) => {
         <button type="button" className={`s2-round${auto > 0 ? ' on' : ''}`} aria-label={auto > 0 ? 'Stop autoplay' : 'Autoplay'} disabled={busy && auto <= 0} onClick={() => { if (auto > 0) { sfx.click(); setAuto(0); } else toggle('auto'); }}>{auto > 0 ? <b>{auto}</b> : <Icon d={I.auto} fill />}</button>
       </div>
 
-      <Sparks burst={p.burst} lite={lite} />
+      <Sparks burst={p.burst} lite={lite} calm={busy} />
 
       {panel && (
         <div className="s2-pop" onClick={() => setPanel('')}><div className={`s2-card${panel === 'pay' ? ' s2-pay' : ''}`} role="dialog" aria-label={panel === 'pay' ? 'Paytable' : panel === 'bet' ? 'Bet' : 'Autoplay'} onClick={(e) => e.stopPropagation()}>
@@ -185,7 +187,7 @@ const SlotFrame: React.FC<Props> = (p) => {
 
       {!started && (
         <button type="button" className="s2-intro" aria-disabled={!ready} onClick={begin}>
-          <span className={`s2-intro-bg${p.softBg ? ' s2-soft' : ''}`} style={bg} /><span className="s2-rays" aria-hidden />
+          {p.softBg ? <SlotBg src={p.bg} soft={30} /> : <span className="s2-intro-bg" style={bg} />}<span className="s2-rays" aria-hidden />
           {logo('s2-intro-logo')}
           <span className="s2-intro-row" aria-hidden>{p.icons.map((s, i) => <img key={i} src={s} alt="" draggable={false} />)}</span>
           <span className="s2-intro-facts">{p.facts.map((f) => <i key={f}>{f}</i>)}</span>

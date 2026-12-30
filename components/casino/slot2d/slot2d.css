@@ -6,23 +6,18 @@
   grid-template: "logo" 13% "stage" minmax(0, 1fr) "bar" auto / minmax(0, 1fr); }
 .s2 button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .s2 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.s2-bg { position: absolute; inset: -40px; filter: blur(14px) saturate(1.15) brightness(.95); transition: filter .8s; background-size: cover; background-position: center; }
-.s2-night .s2-bg { filter: blur(14px) hue-rotate(-95deg) brightness(.7); }
-.s2-bg.s2-soft { filter: blur(26px) saturate(1.2) brightness(.8); }
-.s2-night .s2-bg.s2-soft { filter: blur(26px) hue-rotate(-95deg) brightness(.65); }
-.s2-bg.s2-sharp { inset: 0; filter: brightness(.88) saturate(1.08); }
-.s2-night .s2-bg.s2-sharp { filter: hue-rotate(-95deg) brightness(.6); }
-.s2-shade { position: absolute; inset: 0; background: radial-gradient(70% 75% at 50% 45%, transparent 40%, rgba(8, 1, 3, .6)); }
+
+.s2-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .s2-sparks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
 /* coins fly over the big-win banner, but never over the balance and the bet */
 .s2-celebrate .s2-sparks { z-index: 45; }
-.s2-logo { grid-area: logo; position: relative; justify-self: center; height: 112%; max-width: 46%; object-fit: contain; margin-top: 4px; z-index: 3; pointer-events: none; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .7)); }
+.s2-logo { grid-area: logo; position: relative; justify-self: center; height: 112%; max-width: 46%; object-fit: contain; margin-top: 4px; z-index: 3; pointer-events: none; }
 
 .s2-name { font: 900 60px/1 Georgia, 'Times New Roman', serif; text-transform: uppercase; text-align: center; background: linear-gradient(180deg, #fffbe2 8%, #ffd257 46%, #b06c0c 56%, #ffe08a 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .s2-logo.s2-name { height: auto; margin: 0; align-self: center; white-space: nowrap; font-size: clamp(26px, 7.6cqh, 66px); }
 .s2-intro-logo.s2-name { width: auto; max-width: 92cqw; font-size: clamp(40px, 9cqw, 104px); }
 .s2-stage { grid-area: stage; position: relative; min-height: 0; margin: 0 14px; }
-.s2-window { position: absolute; inset: 0; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, .7)); }
+.s2-window { position: absolute; inset: 0; } /* no filter here: it would be worked out again for every frame of the reels */
 .s2-window > canvas { display: block; width: 100%; height: 100%; }
 .s2-counter { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 5px 18px; border-radius: 99px; white-space: nowrap; font-weight: 900; font-size: 15px; background: var(--brass); color: var(--ink); }
 
@@ -30,9 +25,9 @@
 .s2-controls { position: absolute; z-index: 21; right: 22px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; }
 .s2-spin, .s2-round, .s2-sq { display: grid; place-items: center; padding: 0; border: 3px solid #fff; border-radius: 50%; background: rgba(10, 2, 4, .32); color: #fff; transition: background .15s, transform .1s; }
 .s2-spin { order: 3; position: relative; width: 150px; height: 150px; border-width: 4px; box-shadow: 0 0 34px color-mix(in srgb, var(--btn) 65%, transparent); }
-.s2-spin svg { width: 128px; height: 128px; transition: transform .5s cubic-bezier(.3, .8, .3, 1); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); } .s2-spin svg path { stroke-width: 1.7; }
+.s2-spin svg { width: 128px; height: 128px; transition: transform .5s cubic-bezier(.3, .8, .3, 1); } .s2-spin svg path { stroke-width: 1.7; }
 .s2-spin small { position: absolute; inset: 0; display: grid; place-items: center; font-size: 25px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; text-shadow: 0 2px 4px rgba(0, 0, 0, .7); }
-.s2-spin.busy { background: color-mix(in srgb, var(--btn) 60%, transparent); } .s2-spin.busy svg { animation: s2-turn 1.1s linear infinite; }
+.s2-spin.busy { background: color-mix(in srgb, var(--btn) 60%, transparent); } .s2-spin.busy svg { animation: s2-turn 1.1s linear infinite; will-change: transform; }
 .s2-round { width: 62px; height: 62px; font-size: 21px; } .s2-round svg { width: 28px; height: 28px; }
 .s2-round.on { background: var(--btn); }
 .s2-sq { width: 54px; height: 54px; flex: none; } .s2-sq svg { width: 27px; height: 27px; } .s2-cur { font-size: 21px; font-weight: 800; }
@@ -70,18 +65,18 @@
 .s2-lines { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; } .s2-lines svg { height: 40px; }
 
 .s2-banner { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: rgba(5, 1, 2, .76); cursor: pointer; }
-.s2-banner h2 { position: relative; margin: 0; padding: 0 12px; font: 900 clamp(46px, 11cqw, 132px)/1.05 Georgia, 'Times New Roman', serif; text-transform: uppercase; text-align: center; background: linear-gradient(180deg, #fffbe2 8%, #ffd257 46%, #b06c0c 56%, #ffe08a 92%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .8)); animation: s2-rise .5s cubic-bezier(.2, .9, .3, 1) both; }
+.s2-banner h2 { position: relative; margin: 0; padding: 0 12px; font: 900 clamp(46px, 11cqw, 132px)/1.05 Georgia, 'Times New Roman', serif; text-transform: uppercase; text-align: center; background: linear-gradient(180deg, #fffbe2 8%, #ffd257 46%, #b06c0c 56%, #ffe08a 92%); -webkit-background-clip: text; background-clip: text; color: transparent; animation: s2-rise .5s cubic-bezier(.2, .9, .3, 1) both; }
 .s2-banner strong { position: relative; font-size: clamp(44px, 9cqw, 92px); line-height: 1.1; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 4px 20px rgba(0, 0, 0, .8); }
 .s2-banner span { position: relative; font-size: 22px; font-weight: 800; }
-.s2-rays { position: absolute; left: 50%; top: 50%; width: 220cqmax; height: 220cqmax; margin: -110cqmax; background: repeating-conic-gradient(rgba(255, 170, 50, .16) 0 5deg, transparent 5deg 15deg); -webkit-mask: radial-gradient(circle, #000, transparent 46%); mask: radial-gradient(circle, #000, transparent 46%); animation: s2-turn 24s linear infinite; }
+.s2-rays { position: absolute; left: 50%; top: 50%; width: 130cqmax; height: 130cqmax; margin: -65cqmax; will-change: transform; background: repeating-conic-gradient(rgba(255, 170, 50, .16) 0 5deg, transparent 5deg 15deg); -webkit-mask: radial-gradient(circle, #000, transparent 68%); mask: radial-gradient(circle, #000, transparent 68%); animation: s2-turn 24s linear infinite; }
 @keyframes s2-turn { to { transform: rotate(360deg); } }
 @keyframes s2-rise { from { transform: scale(.82); opacity: 0; } }
 
 .s2-intro { position: absolute; inset: 0; z-index: 50; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; overflow: hidden; background: #0a0206; cursor: pointer; }
-.s2-intro > * { position: relative; } .s2-intro-bg { position: absolute; inset: 0; background-size: cover; background-position: center; } .s2-intro-bg.s2-soft { inset: -40px; filter: blur(16px) brightness(.8); }
+.s2-intro > *:not(.s2-bg) { position: relative; } .s2-intro-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .s2-intro .s2-rays { position: absolute; }
-.s2-intro-logo { max-width: 78cqw; height: 40cqh; object-fit: contain; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, .7)); animation: s2-rise .7s ease-out both; }
-.s2-intro-row { display: flex; justify-content: center; gap: 1.6cqw; } .s2-intro-row img { width: min(120px, 13cqw, 17cqh); aspect-ratio: 1; object-fit: contain; border-radius: 15%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .6)); animation: s2-bob 2s ease-in-out infinite; } .s2-intro-row img:nth-child(even) { animation-delay: -1s; }
+.s2-intro-logo { max-width: 78cqw; height: 40cqh; object-fit: contain; animation: s2-rise .7s ease-out both; }
+.s2-intro-row { display: flex; justify-content: center; gap: 1.6cqw; } .s2-intro-row img { width: min(120px, 13cqw, 17cqh); aspect-ratio: 1; object-fit: contain; border-radius: 15%; animation: s2-bob 2s ease-in-out infinite; } .s2-intro-row img:nth-child(even) { animation-delay: -1s; }
 @keyframes s2-bob { 50% { transform: translateY(-7px); } }
 .s2-intro-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .s2-intro-facts i { font-style: normal; padding: 4px 14px; border: 1.5px solid rgba(255, 255, 255, .8); border-radius: 99px; background: rgba(0, 0, 0, .4); font-size: clamp(13px, 2.3cqh, 18px); font-weight: 700; }
 .s2-intro-bar { width: min(420px, 60cqw); height: 30px; padding: 4px; border: 2px solid #fff; border-radius: 99px; background: rgba(0, 0, 0, .5); } .s2-intro-bar > i { display: block; height: 100%; min-width: 18px; border-radius: 99px; background: linear-gradient(180deg, #fff3b0, #ffc42e 50%, #d98a10); transition: width 90ms linear; } .s2-intro-bar > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; text-shadow: 0 1px 3px #000; }
@@ -116,7 +111,6 @@
   .s2-intro { gap: 9px; }
 }
 .s2-lite .s2-rays { animation: none; }
-.s2-lite .s2-bg { filter: brightness(.5); }
 @media (prefers-reduced-motion: reduce) { .s2 *, .s2 *::before { animation: none !important; transition: none !important; } }
 
 /* boards that are not reels: the tumbling candy and the coins */
@@ -134,9 +128,9 @@
 /* the games with another way to play (ModelSlot.tsx) */
 .s2-full, .s2-split { position: absolute; inset: 0; } .s2-full > canvas, .s2-split > canvas { display: block; width: 100%; height: 100%; }
 .s2-split { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 1cqw; align-items: center; } .s2-split > canvas { min-height: 0; }
-.s2-wheel { position: relative; justify-self: center; height: 100%; max-width: 100%; aspect-ratio: 1; display: grid; place-items: center; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .6)); }
-.s2-wheel svg { width: 100%; max-height: 100%; transition: transform 4s cubic-bezier(.12, .7, .12, 1); } .s2-wheel.on svg { filter: brightness(1.15); }
-.s2-wheel > i { position: absolute; left: 50%; top: calc(50% - min(50%, 17cqw) - 6px); margin-left: -15px; border: 15px solid transparent; border-top: 28px solid #fff; border-bottom: 0; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .7)); }
+.s2-wheel { position: relative; justify-self: center; height: 100%; max-width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
+.s2-wheel svg { width: 100%; max-height: 100%; transition: transform 4s cubic-bezier(.12, .7, .12, 1); will-change: transform; }
+.s2-wheel > i { position: absolute; left: 50%; top: calc(50% - min(50%, 17cqw) - 6px); margin-left: -15px; border: 15px solid transparent; border-top: 28px solid #fff; border-bottom: 0; }
 .s2-side { left: calc(11cqw + 24px); }
 .s2-jack { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: grid; gap: 1.6cqh; pointer-events: none; } .s2-jack span { display: grid; min-width: 11cqw; padding: .8cqh 1cqw; border: 2px solid #ffe9a8; border-radius: 10px; font-size: clamp(10px, 2cqh, 16px); font-weight: 900; line-height: 1.15; text-align: center; background: #14508a; }
 .s2-jack span[data-k=GRAND] { background: #a3121f; } .s2-jack span[data-k=MAJOR] { background: #6a2496; } .s2-jack span[data-k=MINI] { background: #1c6b34; } .s2-jack b { font-size: clamp(13px, 3cqh, 26px); }

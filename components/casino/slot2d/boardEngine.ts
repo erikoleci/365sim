@@ -1,5 +1,7 @@
 // The board of the games that are not plain reels (ModelSlot.tsx): columns of any height on a 2D canvas. Like reelEngine.ts it only
 // animates; every symbol it shows at rest was given to it by the server's round.
+import { canvas as makeCanvas, fit, glowOf, Pace } from './pace';
+
 export type Cell = [number, number]; // [column, row]
 export interface Coin { c: number; r: number; value: number; jackpot?: string }
 export interface WinShown { cells: Cell[]; line?: number }
@@ -25,6 +27,10 @@ export class Board {
   private wins: WinShown[] = []; private marked = new Set<string>(); private winAt = 0;
   private speed = 1; private rings: { c: number; r: number; u: number }[] = [];
   private names: string[];
+  private pace = new Pace(); private active: boolean[] = []; private half = false;
+  private ready = new Map<string, HTMLCanvasElement>(); // symbols at the size they are shown, with their caption: plain, turning (smeared) and shining
+  private labels = new Map<string, HTMLCanvasElement>(); private plate: { key: string; pic: HTMLCanvasElement } | null = null; // the board behind the symbols
+  private geo: { key: string; hs: number[]; at: { x: number; y: number; w: number; h: number }[][] } = { key: '', hs: [], at: [] };
 
   constructor(private canvas: HTMLCanvasElement, private pics: Record<string, CanvasImageSource>, grid: string[][], private o: Options) {
     this.g = canvas.getContext('2d')!; this.grid = grid; this.names = Object.keys(pics).filter((n) => n !== 'WILD' && n !== 'SCATTER');
@@ -33,12 +39,34 @@ export class Board {
   destroy() { this.dead = true; cancelAnimationFrame(this.raf); this.anims.splice(0).forEach((a) => a.done()); }
   setSpeed(s: number) { this.speed = s; }
   resize() {
-    const k = Math.min(this.o.lite ? 1.25 : 2, window.devicePixelRatio || 1); const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450; const f = Math.min(1, 2400 / (w * k));
+    const k = Math.min(this.o.lite ? 1.25 : 2, window.devicePixelRatio || 1) * this.pace.quality; const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450; const f = Math.min(1, 2400 / (w * k));
     this.canvas.width = Math.round(w * k * f); this.canvas.height = Math.round(h * k * f); this.W = this.canvas.width; this.H = this.canvas.height; this.dirty = true;
+    this.ready.clear(); this.labels.clear(); this.plate = null; this.geo.key = '';
+    // everything a spin needs is made now, not while the columns turn
+    const heights = this.o.style === 'tall' ? [2, 3, 4, 5, 6] : [this.grid[0].length]; const sizes = new Set(heights.map((n) => { const p = this.place(0, 0, this.o.style === 'tall' ? this.grid.map(() => n) : this.grid.map((x) => x.length)); return this.sizeOf(p.w, p.h); }));
+    for (const n of Object.keys(this.pics)) for (const z of sizes) { this.sprite(n, z, 'plain'); if (n !== 'WILD' && n !== 'SCATTER') this.sprite(n, z, 'turn'); }
+  }
+  private sizeOf(w: number, h: number) { return Math.max(8, Math.round(Math.min(w, h) * 0.97)); }
+  private sprite(name: string, size: number, kind: 'plain' | 'bare' | 'turn' | 'glow'): HTMLCanvasElement | null {
+    const key = `${kind}|${name}|${size}`; const had = this.ready.get(key); if (had) return had;
+    const pic = this.pics[name] as HTMLImageElement | HTMLCanvasElement | undefined; if (!pic) return null;
+    let out: HTMLCanvasElement;
+    if (kind === 'plain' || kind === 'bare') {
+      const w = 'naturalWidth' in pic ? pic.naturalWidth : pic.width; const h = 'naturalHeight' in pic ? pic.naturalHeight : pic.height; out = fit(pic, w, h, size, size);
+      const cap = kind === 'plain' ? this.o.captions[name] : '';
+      if (cap) { const g = out.getContext('2d')!; g.font = `900 ${size * 0.2}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.strokeStyle = '#1a0408'; g.lineWidth = size * 0.055; g.strokeText(cap, size / 2, size * 0.96); g.fillStyle = '#ffd860'; g.fillText(cap, size / 2, size * 0.96); }
+    } else if (kind === 'glow') out = glowOf(this.sprite(name, size, 'plain')!, '#ffb52e');
+    else { const one = this.sprite(name, size, 'plain')!; out = makeCanvas(size, size * 1.3); const g = out.getContext('2d')!; const n = 10; g.globalAlpha = 0.17; for (let i = 0; i < n; i += 1) g.drawImage(one, 0, (i / (n - 1)) * size * 0.3); }
+    if (this.ready.size > 160) this.ready.clear(); this.ready.set(key, out); return out;
   }
 
   // ---- geometry: where a cell stands -----------------------------------------------------------------------------
-  private cell(c: number, r: number, heights = this.grid.map((x) => x.length)) {
+  private cell(c: number, r: number) {
+    let same = this.geo.key !== '' && this.geo.hs.length === this.grid.length; if (same) for (let i = 0; i < this.grid.length; i += 1) if (this.geo.hs[i] !== this.grid[i].length) { same = false; break; }
+    if (!same) { const hs = this.grid.map((x) => x.length); this.geo = { key: hs.join(), hs, at: hs.map((n, i) => Array.from({ length: n }, (_, k) => this.place(i, k, hs))) }; }
+    return this.geo.at[c][r] ?? this.place(c, r, this.geo.hs);
+  }
+  private place(c: number, r: number, heights: number[]) {
     const n = heights.length; const pad = this.H * 0.035; const max = Math.max(...heights); const gap = this.H * 0.012;
     if (this.o.style === 'tall') { // columns of the same height, cut into 2 to 6 pieces
       const w = Math.min((this.W - 2 * pad - (n - 1) * gap) / n, this.H * 0.42); const h = (this.H - 2 * pad) / heights[c]; const x0 = (this.W - n * w - (n - 1) * gap) / 2;
@@ -107,11 +135,17 @@ export class Board {
   // ---- drawing --------------------------------------------------------------------------------------------------------
   private tick = (now: number) => {
     if (this.dead) return;
-    const dt = Math.min(0.05, this.last ? (now - this.last) / 1000 : 0); this.last = now; this.clock += dt;
+    const ms = this.last ? now - this.last : 0; const dt = Math.min(0.05, ms / 1000); this.last = now; this.clock += dt;
+    if (this.turning || this.anims.length) this.pace.frame(ms); else if (this.pace.settle()) this.resize();
     const list = this.anims; this.anims = []; const ended: Anim[] = [];
     for (const a of list) { a.t += dt; a.draw(Math.min(1, a.t / a.d)); if (a.t >= a.d) ended.push(a); else this.anims.push(a); }
     this.reel.forEach((r) => { if (r) { r.v = Math.min(26, r.v + dt * 120); r.pos += r.v * dt * this.speed; } });
-    if (list.length || this.turning || this.marked.size || this.dirty) { this.dirty = false; this.draw(); }
+    // While columns turn, only the columns that move are drawn again; everything else draws the whole board.
+    const spinOnly = this.turning && !this.marked.size && !this.rings.length && !this.hold && !this.dirty; this.half = !this.half;
+    if (spinOnly) {
+      const now2 = this.grid.map((_, c) => !!this.reel[c]); this.offs.forEach((_, k) => { now2[Number(k.slice(0, k.indexOf('-')))] = true; });
+      this.draw(now2.map((x, c) => x || !!this.active[c])); this.active = now2;
+    } else if (list.length || this.turning || this.dirty || (this.marked.size && this.half)) { this.dirty = false; this.active = this.grid.map(() => true); this.draw(); }
     ended.forEach((a) => a.done());
     this.raf = requestAnimationFrame(this.tick);
   };
@@ -140,27 +174,36 @@ export class Board {
     return cols;
   }
 
-  private symbol(name: string, x: number, y: number, w: number, h: number, s = 1, alpha = 1) {
-    const { g } = this; const pic = this.pics[name]; if (!pic || s <= 0.02) return;
-    const size = Math.min(w, h) * 0.97 * s; g.globalAlpha = alpha; g.drawImage(pic, x + (w - size) / 2, y + (h - size) / 2, size, size);
-    const cap = this.o.captions[name];
-    if (cap && !this.coins.size) { g.font = `900 ${size * 0.2}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.strokeStyle = '#1a0408'; g.lineWidth = size * 0.055; g.strokeText(cap, x + w / 2, y + h / 2 + size * 0.47); g.fillStyle = '#ffd860'; g.fillText(cap, x + w / 2, y + h / 2 + size * 0.47); }
-    g.globalAlpha = 1;
+  private symbol(name: string, x: number, y: number, w: number, h: number, s = 1, alpha = 1, kind: 'plain' | 'turn' = 'plain') {
+    if (s <= 0.02) return; const { g } = this; const z = this.sizeOf(w, h); const pic = this.sprite(name, z, kind === 'plain' && this.coins.size ? 'bare' : kind); if (!pic) return;
+    const pw = pic.width * s; const ph = pic.height * s; g.globalAlpha = alpha; g.drawImage(pic, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph); g.globalAlpha = 1;
+  }
+  private shine(name: string, x: number, y: number, w: number, h: number, s: number, alpha: number) {
+    const pic = this.sprite(name, this.sizeOf(w, h), 'glow'); if (!pic) return; const { g } = this; const pw = pic.width * s; g.globalAlpha = alpha; g.drawImage(pic, x + (w - pw) / 2, y + (h - pw) / 2, pw, pw); g.globalAlpha = 1;
   }
   private coinLabel(k: string, x: number, y: number, w: number, h: number, s: number) {
-    const coin = this.coins.get(k); if (!coin) return; const { g } = this; const size = Math.min(w, h) * s; const text = this.o.coinText(coin);
-    g.font = `900 ${Math.min(size * 0.3, (size * 1.5) / text.length)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = coin.jackpot ? '#5a0612' : '#2a1200'; g.lineWidth = size * 0.07; g.strokeText(text, x + w / 2, y + h * 0.54); g.fillStyle = coin.jackpot ? '#fff' : '#ffe58a'; g.fillText(text, x + w / 2, y + h * 0.54);
+    const coin = this.coins.get(k); if (!coin) return; const { g } = this; const full = Math.min(w, h); const text = this.o.coinText(coin); const key = `${coin.jackpot ? 'j' : ''}${text}|${Math.round(full)}`;
+    let pic = this.labels.get(key);
+    if (!pic) {
+      pic = makeCanvas(full * 1.7, full * 0.5); const q = pic.getContext('2d')!; q.font = `900 ${Math.min(full * 0.3, (full * 1.5) / text.length)}px system-ui, sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; q.strokeStyle = coin.jackpot ? '#5a0612' : '#2a1200'; q.lineWidth = full * 0.07;
+      q.strokeText(text, pic.width / 2, pic.height / 2); q.fillStyle = coin.jackpot ? '#fff' : '#ffe58a'; q.fillText(text, pic.width / 2, pic.height / 2); if (this.labels.size > 120) this.labels.clear(); this.labels.set(key, pic);
+    }
+    g.drawImage(pic, x + (w - pic.width * s) / 2, y + h * 0.54 - (pic.height * s) / 2, pic.width * s, pic.height * s);
   }
 
-  private draw() {
-    const { g } = this; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.W, this.H);
-    const cols = this.back(); const any = this.marked.size > 0 && !this.turning; const t = this.clock - this.winAt; const u = this.H / 100;
+  private draw(only?: boolean[]) {
+    const { g } = this; g.setTransform(1, 0, 0, 1, 0, 0);
+    this.cell(0, 0); const key = `${this.geo.key}|${this.hold}`;
+    if (this.plate?.key !== key) { const pic = makeCanvas(this.W, this.H); const screen = this.g; this.g = pic.getContext('2d')!; this.back(); this.g = screen; this.plate = { key, pic }; only = undefined; }
+    if (!only) { g.clearRect(0, 0, this.W, this.H); g.drawImage(this.plate.pic, 0, 0); }
+    const cols = this.geo.hs.map((n, c) => { const p = this.cell(c, 0); return { x: p.x, y: p.y, w: p.w, h: p.h * n }; }); const any = this.marked.size > 0 && !this.turning; const t = this.clock - this.winAt; const u = this.H / 100;
     cols.forEach((box, c) => {
-      g.save(); g.beginPath(); g.roundRect(box.x, box.y, box.w, box.h, u * 1.6); g.clip();
+      if (only) { if (!only[c]) return; const x = Math.floor(box.x); const y = Math.floor(box.y); const w = Math.ceil(box.w) + 1; const h = Math.min(this.H - y, Math.ceil(box.h) + 1); g.clearRect(x, y, w, h); g.drawImage(this.plate!.pic, x, y, w, h, x, y, w, h); }
+      g.save(); g.beginPath(); g.rect(box.x, box.y, box.w, box.h); g.clip();
       const turn = this.reel[c];
       if (turn) {
         const p = this.cell(c, 0); const n = turn.strip.length; const base = turn.pos;
-        for (let i = -1; i <= this.grid[c].length; i += 1) { const row = Math.floor(base) - i; const y = p.y + (i + (base % 1)) * p.h; const name = turn.strip[((n - 1 - row) % n + n) % n]; this.symbol(name, p.x, y - p.h * 0.12, p.w, p.h, 1, 0.45); this.symbol(name, p.x, y + p.h * 0.12, p.w, p.h, 1, 0.45); }
+        for (let i = -1; i <= this.grid[c].length; i += 1) { const row = Math.floor(base) - i; const y = p.y + (i + (base % 1)) * p.h; const name = turn.strip[((n - 1 - row) % n + n) % n]; this.symbol(name, p.x, y, p.w, p.h, 1, 1, 'turn'); }
       } else this.grid[c].forEach((s, r) => {
         const k = `${c}-${r}`; const p = this.cell(c, r);
         if (this.hold && !this.coins.has(k)) { if (this.anims.length) { const v = (this.clock * 2.4 + c * 0.37 + r * 0.61) % 1; g.fillStyle = `rgba(255,226,150,${0.16 * (1 - v)})`; g.fillRect(p.x, p.y + p.h * v - p.h * 0.2, p.w, p.h * 0.3); } return; }
@@ -170,17 +213,18 @@ export class Board {
       });
       g.restore();
     });
-    this.offs.forEach((o, k) => { if (!o.dx) return; const [c, r] = k.split('-').map(Number); const p = this.cell(c, r); g.shadowColor = '#ffe9a8'; g.shadowBlur = u * 5; this.symbol(this.grid[c][r], p.x + o.dx * p.w, p.y - Math.sin(o.dx * Math.PI) * p.h * 0.12, p.w, p.h, 1.08); g.shadowBlur = 0; });
+    this.offs.forEach((o, k) => { if (!o.dx) return; const [c, r] = k.split('-').map(Number); const p = this.cell(c, r); const y = p.y - Math.sin(o.dx * Math.PI) * p.h * 0.12; this.shine(this.grid[c][r], p.x + o.dx * p.w, y, p.w, p.h, 1.08, 0.9); this.symbol(this.grid[c][r], p.x + o.dx * p.w, y, p.w, p.h, 1.08); });
     this.rings.forEach((x) => { const p = this.cell(x.c, x.r); const cx = p.x + p.w / 2; const cy = p.y + p.h / 2; const R = Math.max(p.w, p.h) * 1.7 * ease(x.u) + 1; const f = g.createRadialGradient(cx, cy, 0, cx, cy, R); f.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - x.u)})`); f.addColorStop(0.55, `rgba(255,190,60,${0.75 * (1 - x.u)})`); f.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = f; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.strokeStyle = `rgba(255,255,255,${1 - x.u})`; g.lineWidth = u * 0.8; g.beginPath(); g.arc(cx, cy, R * 0.9, 0, 7); g.stroke(); });
     if (!any) return;
     const lines = this.wins.filter((w) => w.line !== undefined); const shown = lines.length > 1 && t > 1.2 ? [lines[Math.floor((t - 1.2) / 0.9) % lines.length]] : lines;
     shown.forEach((w) => {
       const pts = [...w.cells].sort((a, b) => a[0] - b[0]).map(([c, r]) => { const p = this.cell(c, r); return [p.x + p.w / 2, p.y + p.h / 2]; }); const col = LINE[(w.line ?? 0) % LINE.length];
-      g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = col; g.shadowBlur = u * 3; g.strokeStyle = col; g.lineWidth = u * 0.9; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.restore();
+      g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      for (const [lw, a] of [[4.4, 0.16], [2.4, 0.3], [0.9, 1]]) { g.lineWidth = u * lw; g.globalAlpha = a; g.stroke(); } g.restore();
     });
     const beat = 0.5 + 0.5 * Math.sin(t * 7);
     this.marked.forEach((k) => { const [c, r] = k.split('-').map(Number); const p = this.cell(c, r); const s = this.grid[c]?.[r]; const o = this.offs.get(k); if (!s) return; const z = (o?.s ?? 1) * (1 + 0.06 * beat); const q = u * 0.4;
       g.strokeStyle = `rgba(255,224,130,${0.55 + 0.4 * beat})`; g.lineWidth = u * 0.6; g.fillStyle = 'rgba(255,205,90,.16)'; g.beginPath(); g.roundRect(p.x + q, p.y + q, p.w - 2 * q, p.h - 2 * q, u * 1.6); g.fill(); g.stroke();
-      if (!this.o.lite) { g.shadowColor = '#ffb52e'; g.shadowBlur = u * (2 + 3 * beat); } this.symbol(s, p.x, p.y, p.w, p.h, z); g.shadowBlur = 0; this.coinLabel(k, p.x, p.y, p.w, p.h, z); });
+      this.shine(s, p.x, p.y, p.w, p.h, z, 0.4 + 0.6 * beat); this.symbol(s, p.x, p.y, p.w, p.h, z); this.coinLabel(k, p.x, p.y, p.w, p.h, z); });
   }
 }

@@ -104,7 +104,7 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
   const cats = CATS.filter((c) => c.id !== 'providers' || providers.length);
 
   return (
-    <div className="cz">
+    <div className="cz" style={slot ? { visibility: 'hidden' } : undefined /* nothing is drawn behind an open game */}>
       <div className="cz-hero" style={{ ['--hero' as string]: `url(${artUrl('/casino/hall/hero.webp')})` } as React.CSSProperties}>
         <div className="cz-wallet" aria-label="Balance"><span>Balance</span><b>{currency === 'EUR' ? `${fmt(balanceEur)} €` : `${fmt(balance)} L`}</b>{currency === 'BOTH' && balanceEur > 0 && <b>{fmt(balanceEur)} €</b>}</div>
         <div className="cz-hero-t"><h2><small>Casino</small>365SIM</h2><p>Enter the experience</p>
