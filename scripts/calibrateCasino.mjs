@@ -1,7 +1,7 @@
 // Measures, for every 'outcome' game, how its natural rounds behave: the share of rounds that pay anything (pWin) and the
 // mean payout of those rounds (meanWin, in stakes). server/casinoProfiles.js uses meanWin to set the payout factor so the
 // configured RTP is exact in the long run. The draws use a fixed seed, so running this again gives the same file.
-// Run:  node scripts/calibrateCasino.mjs [rounds] [models]      (writes server/casinoCalibration.json; `models` = only the 30 games of
+// Run:  node scripts/calibrateCasino.mjs [rounds] [models] [ids]      (writes server/casinoCalibration.json; `models` = only the games of
 // server/slots/modelGames.js, the figures of all the others stay as they are)
 import fs from 'node:fs';
 import { SLOT_GAMES } from '../server/slots/games.js';
@@ -35,7 +35,8 @@ function* gen(count, f) { for (let i = 0; i < count; i += 1) yield f(); }
 const FILE = new URL('../server/casinoCalibration.json', import.meta.url);
 const round6 = (v) => { for (const k of ['pWin', 'meanWin', 'rtpNat', 'sd']) v[k] = Number(v[k].toFixed(6)); return v; };
 const out = {};
-const models = () => { MODEL_GAMES.forEach((g, i) => { const rng = rngFor(9001 + i); out[`slot:${g.id}`] = round6({ ...stats(gen(N, () => g.play(rng).totalMultiplier)), method: 'seeded simulation' }); }); };
+const only = process.argv[4]?.split(','); // optional: ids, the other games keep their figures
+const models = () => { MODEL_GAMES.forEach((g, i) => { if (only && !only.includes(g.id)) return; const rng = rngFor(9001 + i); out[`slot:${g.id}`] = round6({ ...stats(gen(N, () => g.play(rng).totalMultiplier)), method: 'seeded simulation' }); }); };
 if (process.argv[3] === 'models') {
   Object.assign(out, JSON.parse(fs.readFileSync(FILE, 'utf8'))); models(); fs.writeFileSync(FILE, `${JSON.stringify(out)}\n`);
   console.log(`calibrated ${MODEL_GAMES.length} games with ${N} rounds each`); process.exit(0);

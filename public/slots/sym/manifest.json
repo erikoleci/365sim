@@ -63,6 +63,22 @@
   "bg": true,
   "logo": true
  },
+ "black-hole": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "blazing-sevens": {
   "keys": [
    "S1",
@@ -335,6 +351,22 @@
   "bg": true,
   "logo": true
  },
+ "dragon-forge": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "eagle-castle": {
   "keys": [
    "S1",
@@ -528,6 +560,22 @@
   "logo": true
  },
  "ghost-hotel": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "glass-breaker": {
   "keys": [
    "S1",
    "S2",
@@ -751,7 +799,39 @@
   "bg": false,
   "logo": true
  },
+ "kalaja-e-arte": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "karat-24": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "kulshedra": {
   "keys": [
    "S1",
    "S2",
@@ -826,6 +906,25 @@
    "S7",
    "SCATTER",
    "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "magnet-mania": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD",
+   "bg1",
+   "bg2",
+   "bg3"
   ],
   "ext": "webp",
   "bg": true,
@@ -927,6 +1026,26 @@
   "bg": false,
   "logo": true
  },
+ "monster-hunt": {
+  "keys": [
+   "M",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD",
+   "bg1",
+   "bg2",
+   "bg3"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "mystic-wolf": {
   "keys": [
    "ARROW",
@@ -1005,6 +1124,26 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "olympus-empire": {
+  "keys": [
+   "L",
+   "R",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD",
+   "bg1",
+   "bg2"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "pharaoh-gold": {
@@ -1167,6 +1306,22 @@
   "bg": false,
   "logo": true
  },
+ "sky-kingdom": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "space-odyssey": {
   "keys": [
    "ALIEN",
@@ -1231,7 +1386,99 @@
   "bg": true,
   "logo": true
  },
+ "sweet-candy-storm": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "syri-i-kalter": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "thousand-nights": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "time-machine": {
+  "keys": [
+   "A1S5",
+   "A1S6",
+   "A1S7",
+   "A2S5",
+   "A2S6",
+   "A2S7",
+   "A3S5",
+   "A3S6",
+   "A3S7",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD",
+   "bg1",
+   "bg2",
+   "bg3"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "treasure-map": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "twin-worlds": {
   "keys": [
    "S1",
    "S2",
@@ -1328,6 +1575,22 @@
   "logo": true
  },
  "wine-cellar": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "zana-e-maleve": {
   "keys": [
    "S1",
    "S2",

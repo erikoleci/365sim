@@ -183,5 +183,65 @@ export const TUNE = {
  "chrome-777": {
   "t": 0.37228,
   "rtp": 95
+ },
+ "kulshedra": {
+  "t": 0.68804,
+  "rtp": 95
+ },
+ "zana-e-maleve": {
+  "t": 5.2812,
+  "rtp": 94.4
+ },
+ "syri-i-kalter": {
+  "t": 0.020401,
+  "rtp": 94.7
+ },
+ "kalaja-e-arte": {
+  "t": 6.7046,
+  "rtp": 95
+ },
+ "black-hole": {
+  "t": 0.010914,
+  "rtp": 95.5
+ },
+ "dragon-forge": {
+  "t": 0.023994,
+  "rtp": 95.3
+ },
+ "time-machine": {
+  "t": 0.032484,
+  "rtp": 94.6
+ },
+ "glass-breaker": {
+  "t": 0.0074435,
+  "rtp": 95.2
+ },
+ "twin-worlds": {
+  "t": 1.2003,
+  "rtp": 94.6
+ },
+ "monster-hunt": {
+  "t": 2.7224,
+  "rtp": 93.3
+ },
+ "treasure-map": {
+  "t": 1.5644,
+  "rtp": 96.6
+ },
+ "magnet-mania": {
+  "t": 0.28462,
+  "rtp": 94.5
+ },
+ "sky-kingdom": {
+  "t": 0.01364,
+  "rtp": 94.6
+ },
+ "sweet-candy-storm": {
+  "t": 0.44969,
+  "rtp": 95.1
+ },
+ "olympus-empire": {
+  "t": 0.23175,
+  "rtp": 91
  }
 };

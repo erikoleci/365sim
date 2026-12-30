@@ -59,7 +59,7 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
       return loadImages(names, pictures?.url ?? ((k) => artUrl(`/slots/sym/${game.id}/${k}.${info?.ext ?? 'webp'}`)), () => { n += 1; if (!off) setLoaded((n / (names.length + 1))); });
     }).then((img) => {
       if (off || !canvas.current) return;
-      const e = new SlotReels(canvas.current, img, shown.current, lines, lite, { body: look.body, zoom: zoomOf(game.id), captions: captionsOf(game.id), free: !!pictures || isFree(game.id), boost: game.boost }, {
+      const e = new SlotReels(canvas.current, img, shown.current, lines, lite, { body: look.body, button: look.button, reel: look.reel, zoom: zoomOf(game.id), captions: captionsOf(game.id), free: !!pictures || isFree(game.id), boost: game.boost }, {
         onReelStop: (_, col) => { if (col.includes('SCATTER')) { tone(880, 0.25, 'triangle', 0.09); tone(1320, 0.3, 'triangle', 0.07, 0.08); } else sfx.stop(); },
         onTease: () => { for (let i = 0; i < 14; i += 1) tone(240 + i * 34, 0.1, 'sawtooth', 0.025, i * 0.12); },
       });

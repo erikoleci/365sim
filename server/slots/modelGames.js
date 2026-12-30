@@ -1,4 +1,4 @@
-// The 46 games of ./models.js. `t` is the factor that brings a game's natural return to about 95% (measured by
+// The 61 games of ./models.js and ./models2.js. `t` is the factor that brings a game's natural return to about 95% (measured by
 // `node scripts/tuneModels.mjs`); like in every slot the super admin's profile decides what is really paid.
 // A game that is not in READY is a draft (its pictures are not finished): only the super admin sees and can open it.
 import { PAY, smoothLines, PAYLINES, playModelRound, TIERS, MODELS } from './models.js';
@@ -7,7 +7,8 @@ import { TUNE } from './modelTune.js';
 const READY = new Set(`honey-meadow sushi-drop flower-market marble-olympus roman-arena night-express maharaja-palace flamenco-fire fisherman-bay cocktail-beach
   bank-robbers steam-city dino-valley storm-chasers retro-diner disco-nights vinyl-club vampire-manor ghost-hotel butterfly-garden crystal-swan fox-forest
   detective-street royal-kitchen eagle-castle wine-cellar deep-submarine golden-bull midas-palace gold-forge golden-koi karat-24 jelly-town lollipop-land cookie-village ice-cream-drop jelly-pop bubble-reef balloon-party
-  fire-ice-7 chrome-777 royal-diamond-7 rock-stage chocolate-river thousand-nights mad-laboratory`.split(/\s+/));
+  fire-ice-7 chrome-777 royal-diamond-7 rock-stage chocolate-river thousand-nights mad-laboratory
+  kulshedra zana-e-maleve syri-i-kalter kalaja-e-arte black-hole dragon-forge time-machine glass-breaker twin-worlds monster-hunt treasure-map magnet-mania sky-kingdom sweet-candy-storm olympus-empire`.split(/\s+/));
 
 // Pay shapes: [first count, ..., last count] per symbol, in stakes, before tuning.
 const FLAT = [[1, 2.5, 6], [1, 2.5, 6], [1.3, 3.5, 9], [1.5, 4, 11], [2, 6, 18], [3, 9, 30], [5, 15, 60]];
@@ -37,15 +38,33 @@ const BASE = {
   pick: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'lines', lineCount: 30, wild: 3.4, wildReels: [1, 2, 3], special: 3, prizes: [2, 2, 3, 3, 4, 5, 6, 8, 10, 15, 25, 60], weights: EVEN, pay: MID },
   blast: { reels: 8, shape: [8, 8, 8, 8, 8, 8, 8, 8], pays: 'cluster', wild: 1.6, special: 0.5, maxMult: 10, weights: WIDE, pay: MID },
 };
+Object.assign(BASE, {
+  heads: { reels: 7, shape: [7, 7, 7, 7, 7, 7, 7], pays: 'cluster', wild: 1.8, special: 3.1, need: 7, bonusSpins: 7, freeMult: 2, weights: WIDE, pay: MID },
+  flight: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'lines', lineCount: 30, wild: 2, wildReels: [1, 2, 3, 4], special: 2.6, freeSpins: FREE, flight: 140, weights: EVEN, pay: MID },
+  bubbles: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'ways', wild: 3, wildReels: [1, 2, 3], special: 2.6, freeSpins: FREE, bubble: 220, bubbles: [[2, 60], [3, 25], [5, 11], [10, 4]], weights: EVEN, pay: MID },
+  castle: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'lines', lineCount: 30, wild: 3, wildReels: [1, 2, 3], special: 2.8, freeSpins: FREE, need: 3, maxMult: 13, weights: EVEN, pay: MID },
+  hole: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'ways', wild: 3, wildReels: [1, 2, 3], special: 1, maxMult: 8, weights: EVEN, pay: MID },
+  forge: { reels: 5, shape: [5, 5, 5, 5, 5], pays: 'cluster', tiers: [3, 4, 5, 6, 8], wild: 0.7, special: 0.8, weights: [16, 16, 16, 16, 15, 12, 8], pay: [[1, 2, 5], [1.5, 3, 8], [2.5, 5, 14], [5, 10, 30], [12, 25, 80], [35, 80, 260], [120, 300, 1200]] },
+  ages: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'ways', wild: 3, wildReels: [1, 2, 3], special: 2.6, freeSpins: { 3: 8, 4: 12, 5: 16 }, weights: EVEN, pay: MID },
+  glass: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'ways', wild: 2.6, wildReels: [1, 2, 3], special: 2, freeSpins: FREE, ladder: [1, 2, 3, 5, 8], freeLadder: [2, 4, 6, 10, 15], weights: EVEN, pay: MID },
+  twin: { reels: 6, shape: [3, 3, 3, 3, 3, 3], pays: 'lines', twin: true, wild: 5, wildReels: [1, 4], special: 3, freeSpins: FREE, weights: EVEN, pay: MID },
+  monster: { reels: 5, shape: [3, 3, 3, 3, 3], pays: 'lines', lineCount: 20, wild: 4, wildReels: [1, 2, 3], special: 4, freeSpins: { 3: 8, 4: 10, 5: 12 }, need: 5, prizes: [5, 15, 40, 150], weights: EVEN, pay: MID },
+  map: { reels: 5, shape: [4, 4, 4, 4, 4], pays: 'lines', lineCount: 30, wild: 3.4, wildReels: [1, 2, 3], special: 3, prizes: [1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 6, 8, 12, 100], weights: EVEN, pay: MID },
+  magnet: { reels: 7, shape: [7, 7, 7, 7, 7, 7, 7], pays: 'cluster', wild: 1, special: 0.45, weights: WIDE, pay: MID },
+  sky: { reels: 5, pays: 'ways', wild: 2.6, wildReels: [1, 2, 3], special: 2.6, freeSpins: { 3: 6, 4: 8, 5: 10 }, weights: EVEN, pay: MID },
+  storm: { reels: 8, shape: [8, 8, 8, 8, 8, 8, 8, 8], pays: 'cluster', wild: 0.9, special: 0.75, bonusSpins: 10, ladder: [1, 2, 3, 5], weights: WIDE, pay: MID },
+  empire: { reels: 8, shape: Array(8).fill(10), pays: 'cluster', tiers: [8, 10, 13, 18, 26], wild: 1.2, special: 0, giant: 150, bonusSpins: 5, bolts: [[2, 40], [3, 26], [5, 17], [10, 10], [25, 4.5], [50, 1.8], [100, 0.7]], weights: [30, 25, 17, 11, 7, 4, 2.5], pay: MID },
+});
+const TWIN_LINES = [[1, 1, 1], [0, 0, 0], [2, 2, 2], [0, 1, 2], [2, 1, 0]]; // of each side
 const def = (id, model, name, tagline, volatility, color, category, icons, names, more = {}) => {
   const o = { ...BASE[model], ...more }; const { rtp, t } = TUNE[id] ?? { rtp: 95, t: 1 };
-  const counts = o.pays === 'cluster' ? TIERS : Array.from({ length: o.reels - 2 }, (_, i) => i + 3);
-  const paylines = o.pays !== 'lines' ? [] : o.lineCount === 1 ? [Array(o.reels).fill(0)] : o.reels === 5 && o.shape[0] === 3 && o.lineCount === 10 ? PAYLINES : smoothLines(o.reels, o.lineCount, o.shape[0]);
+  const counts = o.pays === 'cluster' ? o.tiers ?? TIERS : o.twin ? [3] : Array.from({ length: o.reels - 2 }, (_, i) => i + 3);
+  const paylines = o.pays !== 'lines' ? [] : o.twin ? [...TWIN_LINES, ...TWIN_LINES] : o.lineCount === 1 ? [Array(o.reels).fill(0)] : o.reels === 5 && o.shape[0] === 3 && o.lineCount === 10 ? PAYLINES : smoothLines(o.reels, o.lineCount, o.shape[0]);
   const times = (v) => Number((v * t).toFixed(5));
   const g = {
     ...o, id, model, name, tagline, volatility, color, category, draft: !READY.has(id), rtp,
     symbols: Object.fromEntries([...PAY, 'WILD', 'SCATTER'].map((k, i) => [k, icons[i]])), wildName: names[0], scatterName: names[1],
-    paytable: spread(o.pay, counts, t), paylines, lines: paylines.length || 1,
+    ...(o.twin ? { half: TWIN_LINES } : {}), paytable: spread(o.pay, counts, t), paylines, lines: paylines.length || 1,
     ...(o.coins ? { coins: o.coins.map(([v, w]) => [typeof v === 'number' ? times(v) : v, w]), jackpots: Object.fromEntries(Object.entries(o.jackpots).map(([k, v]) => [k, times(v)])) } : {}),
     ...(o.wheel ? { wheel: o.wheel.map(times) } : {}), ...(o.prizes ? { prizes: o.prizes.map(times) } : {}),
   };
@@ -104,6 +123,22 @@ export const MODEL_GAMES = [
   def('fire-ice-7', 'both', 'Fire & Ice 7', 'Fire pays from the left, ice from the right', 'High', ['#2f7fd0', '#3a0a08'], C, ['🍒', '🍋', '🔔', '🛎️', '🟥', '7️⃣', '7️⃣', '⭐', '🔮'], ['Star of fire and ice', 'Crystal ball'], { pay: STEEP, freeMult: 2, weights: LOW }),
   def('chrome-777', 'wheel', 'Chrome 777', 'The old one-line machine with a prize wheel', 'Medium', ['#c4262a', '#1a0c10'], C, ['🍒', '🔔', '🟥', '🟥', '7️⃣', '7️⃣', '7️⃣', '🌟', '🪙'], ['Chrome star', 'Lucky coin'], { wheel: [1, 1, 2, 1, 3, 1, 7, 1, 2, 1, 3, 77] }),
   def('royal-diamond-7', 'coins', 'Royal Diamond 7', 'Six diamonds open the treasure of the crown', 'High', ['#6b2f9a', '#12061f'], C, ['🟣', '🔔', '🍀', '🟨', '7️⃣', '7️⃣', '7️⃣', '👑', '💎'], ['Crown', 'Diamond'], { special: 15, respinCoin: 72 }),
+  // 88-102: fifteen games, each with a way to play of its own (./models2.js)
+  def('kulshedra', 'heads', 'Kulshedra', 'Cut the seven heads of the dragon', 'High', ['#2f6b4a', '#0a120f'], F, ['🪙', '🔥', '🛡️', '📯', '⚔️', '👁️', '🐉', '🤺', '🐲'], ['Highland warrior', 'Ring of heads'], { pay: STEEP }),
+  def('zana-e-maleve', 'flight', 'Zana e Maleve', 'The mountain fairy leaves wilds on her way', 'Medium', ['#3f6bb8', '#0a1230'], F, ['🌼', '🍃', '🦋', '🪈', '🐐', '💧', '🧚', '🪄', '🌕'], ['Star wand', 'Full moon']),
+  def('syri-i-kalter', 'bubbles', 'Syri i Kaltër', 'Bubbles bring multipliers up from the deep', 'Medium', ['#1590a8', '#04222e'], A, ['🪨', '🌿', '🐟', '🔹', '💠', '🦪', '🧿', '🌀', '🫧'], ['Blue drop', 'Bubble']),
+  def('kalaja-e-arte', 'castle', 'Kalaja e Artë', 'Every floor of the castle raises the prizes', 'High', ['#b8702a', '#26100a'], A, ['🗝️', '🏺', '🏹', '🚩', '⛑️', '🛡️', '🤴', '🚪', '🏰'], ['Golden gate', 'Tower']),
+  def('black-hole', 'hole', 'Black Hole', 'The hole swallows everything small', 'High', ['#5a2fb8', '#05030f'], F, ['🌑', '🔴', '🔵', '🛰️', '🟢', '👩‍🚀', '🪐', '🌟', '🕳️'], ['Burning star', 'Black hole'], { pay: STEEP }),
+  def('dragon-forge', 'forge', 'Dragon Forge', 'Three equal ones melt into something better', 'High', ['#b8321a', '#140605'], F, ['⚫', '🟤', '⚪', '🟡', '♦️', '🗡️', '🐉', '🔨', '⚒️'], ['Fire hammer', 'Anvil']),
+  def('time-machine', 'ages', 'Time Machine', 'Four ages, every one pays more', 'High', ['#a8742a', '#0c1420'], F, ['⚙️', '⏳', '🧭', '⌚', '💡', '🌐', '👩‍🔬', '🔵', '🕰️'], ['Time energy', 'Time machine']),
+  def('glass-breaker', 'glass', 'Glass Breaker', 'Winning glass breaks, prizes climb', 'Medium', ['#8a3fa8', '#120818'], C, ['🌹', '☀️', '⭐', '🍃', '🐦', '🦋', '🦁', '🔨', '🏵️'], ['Silver hammer', 'Rosette']),
+  def('twin-worlds', 'twin', 'Twin Worlds', 'Day and night turn together', 'Medium', ['#c4902a', '#121a44'], F, ['🌼', '🪻', '🍃', '🪶', '🦌', '🐺', '👸', '🌗', '🌀'], ['Sun and moon coin', 'Gate of two worlds']),
+  def('monster-hunt', 'monster', 'Monster Hunt', 'Every win hits the monster', 'High', ['#4a7a2a', '#0a1408'], A, ['💣', '🕸️', '🧪', '🏹', '🪓', '🦷', '🤠', '➹', '🐾'], ['Golden arrow', 'Monster track']),
+  def('treasure-map', 'map', 'Treasure Map', 'Sail from island to island', 'Medium', ['#1f93a0', '#2a1a0c'], A, ['🥥', '🔭', '📜', '⚓', '🦜', '🧰', '👩‍✈️', '🧭', '❌'], ['Golden compass', 'Treasure island']),
+  def('magnet-mania', 'magnet', 'Magnet Mania', 'The magnet pulls equal ones together', 'Medium', ['#3f5ab8', '#0c0a1c'], F, ['🔩', '⚙️', '🧵', '💡', '🔋', '⚪', '👨‍🔬', '⚡', '🧲'], ['Energy coil', 'Golden magnet']),
+  def('sky-kingdom', 'sky', 'Sky Kingdom', 'Every win lets the reels grow', 'High', ['#4a93d0', '#14264a'], F, ['☁️', '🪶', '🔷', '🎈', '🕊️', '🪕', '🧔', '🌈', '⛩️'], ['Sun gem', 'Golden gate']),
+  def('sweet-candy-storm', 'storm', 'Sweet Candy Storm', 'Stripes clear rows, colour bombs clear colours', 'Medium', ['#e0468f', '#3a1450'], C, ['❤️', '🟠', '⭐', '🍀', '🔷', '🌸', '🧸', '🌈', '🍭'], ['Rainbow ball', 'Lollipop']),
+  def('olympus-empire', 'empire', 'Olympus Empire', 'Eighty symbols and a climb to the throne', 'High', ['#c8962a', '#101a3c'], F, ['🔷', '💚', '🔴', '🌿', '🏆', '🎵', '⛑️', '🧔', '⚡'], ['Thunder king', 'Lightning']),
 ];
 export const isModelGame = (g) => !!g?.model;
 
@@ -112,5 +147,5 @@ export const publicModelGame = (g) => ({
   id: g.id, name: g.name, tagline: g.tagline, volatility: g.volatility, color: g.color, category: g.category, draft: !!g.draft, symbols: g.symbols, model: g.model, order: MODELS.indexOf(g.model),
   rtp: g.rtp, reels: g.reels, shape: g.shape ?? null, lines: g.lines, paylines: g.paylines, paytable: g.paytable, scatterPay: {}, freeSpins: g.freeSpins ?? {}, freeSpinMultiplier: g.freeMult ?? 1,
   wildExpand: !!g.wildExpand, wildName: g.wildName, scatterName: g.scatterName,
-  rules: { baseRise: !!g.baseRise, wildDouble: !!g.wildDouble, freeRise: !!g.freeRise, freeWildReel: g.freeWildReel ?? null, need: g.need ?? 0, maxMult: g.maxMult ?? 0, jackpots: g.jackpots ?? null, wheel: g.wheel ?? null, prizes: g.prizes ? [...g.prizes].sort((a, b) => a - b) : null },
+  rules: { baseRise: !!g.baseRise, wildDouble: !!g.wildDouble, freeRise: !!g.freeRise, freeWildReel: g.freeWildReel ?? null, need: g.need ?? 0, maxMult: g.maxMult ?? 0, jackpots: g.jackpots ?? null, wheel: g.wheel ?? null, freeLadder: g.freeLadder ?? null, ladder: g.ladder ?? null, bonusSpins: g.bonusSpins ?? 0, prizes: g.prizes ? [...g.prizes].sort((a, b) => a - b) : null },
 });

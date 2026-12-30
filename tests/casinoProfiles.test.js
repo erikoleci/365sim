@@ -16,7 +16,7 @@ beforeEach(() => { clearProfileCache(); pool.query.mockReset(); pool.query.mockR
 describe('registry', () => {
   it('has a profile for every game and every video slot, each with its own settings', () => {
     for (const k of CASINO_GAME_KEYS.filter((g) => g !== 'slots')) expect(REGISTRY[k], k).toBeTruthy();
-    expect(PROFILE_KEYS.filter((k) => k.startsWith('slot:')).length).toBe(84);
+    expect(PROFILE_KEYS.filter((k) => k.startsWith('slot:')).length).toBe(99);
     expect(REGISTRY.slots.kind).toBe('outcome');
     expect(REGISTRY.dogs.kind).toBe('rtp');
     expect(REGISTRY.roulette.kind).toBe('bets');
@@ -84,12 +84,12 @@ describe('simulation: measured results match the profile', () => {
   const N = 40000;
   const settings = [{ hitFrequency: 0.15, rtp: 0.3 }, { hitFrequency: 0.3, rtp: 0.8 }];
   for (const s of settings) {
-    it(`all 89 outcome games at hit ${s.hitFrequency * 100}% / RTP ${s.rtp * 100}%`, () => {
+    it(`all 104 outcome games at hit ${s.hitFrequency * 100}% / RTP ${s.rtp * 100}%`, () => {
       const profile = { ...s, minBet: 1, maxBet: 5000, maxWinMultiplier: 2000 };
       const r1 = mulberry32(11); const r2 = mulberry32(22);
       const rng = (n) => Math.floor(r1() * n); const randFloat = () => r2();
       const games = outcomeGames(rng);
-      expect(Object.keys(games).length).toBe(89);
+      expect(Object.keys(games).length).toBe(104);
       for (const [key, game] of Object.entries(games)) {
         const out = simulateProfile({ profile, cal: getCalibration(key), game, rounds: N, rng, randFloat, drawProfiled, outcomeScale });
         const hitTol = 5 * Math.sqrt((s.hitFrequency * (1 - s.hitFrequency)) / N);

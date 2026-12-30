@@ -11,11 +11,11 @@ const seeded = (s) => { const r = mulberry32(s); return (n) => Math.floor(r() * 
 const by = (m) => MODEL_GAMES.filter((g) => g.model === m);
 const until = (g, ok, seed = 5) => { const rng = seeded(seed); for (let i = 0; i < 40000; i += 1) { const r = g.play(rng); if (ok(r)) return r; } throw new Error(`never seen in ${g.id}`); };
 
-describe('the 46 games with another way to play', () => {
-  it('at least three games for each of the eleven models, all different', () => {
-    expect(MODEL_GAMES).toHaveLength(46); expect(MODELS).toHaveLength(11); MODELS.forEach((m) => expect(by(m).length).toBeGreaterThanOrEqual(3));
-    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(84); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(84);
-    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(46);
+describe('the 61 games with another way to play', () => {
+  it('three or more games for each of the first eleven models, one for each of the fifteen new ones, all different', () => {
+    expect(MODEL_GAMES).toHaveLength(61); expect(MODELS).toHaveLength(26); MODELS.forEach((m, i) => expect(by(m).length).toBeGreaterThanOrEqual(i < 11 ? 3 : 1));
+    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(99); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(99);
+    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(61);
   });
   it('a draft is only for the super admin', () => { const g = { draft: true }; expect(mayOpenSlot(g, false)).toBe(false); expect(mayOpenSlot(g, true)).toBe(true); expect(mayOpenSlot({}, false)).toBe(true); });
   it('the browser is not told the chances of single symbols', () => { for (const g of MODEL_GAMES) { const p = publicModelGame(g); expect(p.weights).toBeUndefined(); expect(p.coins).toBeUndefined(); expect(p.wild).toBeUndefined(); } });
@@ -60,5 +60,28 @@ describe('the 46 games with another way to play', () => {
       r.frames.forEach((f, i) => { const n = r.frames[i + 1]; expect(f.win).toBeCloseTo(f.wins.reduce((a, w) => a + w.pay, 0) * f.mult, 8); if (!n) return; expect(n.drop.reduce((a, b) => a + b, 0)).toBe(f.gone.length); expect(n.mult).toBe(Math.min(g.maxMult, f.mult + 1)); });
     }
   });
-  it('amounts are scaled everywhere in a frame', () => { expect(scaleFrame({ kind: 'wheel', index: 1, segments: [1, 2.5], win: 2.5 }, 10)).toMatchObject({ segments: [10, 25], win: 25 }); });
+  const each = (g, n, f, seed = 3) => { const rng = seeded(seed); for (let i = 0; i < n; i += 1) f(g.play(rng)); };
+  const one = (m) => by(m)[0];
+  it('dragon: seven cut heads open the free spins, fewer do not', () => { const g = one('heads'); let n = 0; each(g, 4000, (r) => { const last = r.frames.filter((f) => !f.free).pop(); expect(r.freeSpins).toBe(last.meter.got >= 7 ? 7 : 0); if (r.freeSpins) n += 1; }); expect(n).toBeGreaterThan(5); });
+  it('fairy: the wilds she leaves are on the board, and only the board after her flight is paid', () => { let n = 0; each(one('flight'), 3000, (r) => r.frames.forEach((f, i) => { if (f.kind !== 'morph') return; n += 1; expect(r.frames[i - 1].win).toBe(0); expect(f.cells.length).toBeGreaterThanOrEqual(2); f.cells.forEach(([c, y]) => expect(f.grid[c][y]).toBe('WILD')); })); expect(n).toBeGreaterThan(100); });
+  it('spring: the bubbles together are the multiplier', () => each(one('bubbles'), 3000, (r) => r.frames.forEach((f) => { expect(f.mult).toBe(f.bubbles ? f.bubbles.reduce((a, b) => a + b.x, 0) : 1); expect(f.win).toBeCloseTo(f.wins.reduce((a, w) => a + w.pay, 0) * f.mult, 8); })));
+  it('castle: the multiplier is one more than the floors that stand', () => { each(one('castle'), 6000, (r) => { let floors = 0; r.frames.filter((f) => f.free).forEach((f) => { floors = Math.min(12, floors + f.specials); expect(f.mult).toBe(1 + floors); }); expect(r.frames.filter((f) => f.free).length).toBe(r.freeSpins); }); });
+  it('black hole: it takes itself and the three small symbols, and nothing else', () => { let n = 0; each(one('hole'), 2000, (r) => r.frames.forEach((f) => { if (!f.hole) return; n += 1; const small = ['S1', 'S2', 'S3', 'SCATTER']; expect(f.gone.length).toBe(f.grid.flat().filter((s) => small.includes(s)).length); f.gone.forEach(([c, y]) => expect(small).toContain(f.grid[c][y])); })); expect(n).toBeGreaterThan(100); });
+  it('forge: a melted group leaves one symbol of the next value', () => { const next = (s) => `S${Number(s[1]) + 1}`; each(one('forge'), 1500, (r) => r.frames.forEach((f, i) => { const n = r.frames[i + 1]; if (!n) return; f.made.forEach(([c, y], k) => { const w = f.wins.filter((x) => x.symbol !== 'S7')[k]; const below = f.gone.filter(([a, b]) => a === c && b > y).length; expect(n.grid[c][y + below]).toBe(next(w.symbol)); }); })); });
+  it('ages: four equal parts, x1 x2 x3 x5', () => { const r = until(one('ages'), (x) => x.freeSpins === 8); expect(r.frames.slice(1).map((f) => f.mult)).toEqual([1, 1, 2, 2, 3, 3, 5, 5]); });
+  it('glass: every break in a row climbs one step', () => { const g = one('glass'); each(g, 2000, (r) => { let step = 0; r.frames.forEach((f) => { step = f.kind === 'fall' ? step + 1 : 0; expect(f.mult).toBe((f.free ? g.freeLadder : g.ladder)[Math.min(step, 4)]); }); }); });
+  it('two worlds: doubled when both pay; day and night are equal in the free spins', () => { each(one('twin'), 5000, (r) => r.frames.forEach((f) => { const d = f.wins.some((w) => w.cells[0][0] < 3); const n = f.wins.some((w) => w.cells[0][0] > 2); expect(f.mult).toBe(d && n ? 2 : 1); f.wins.forEach((w) => expect(new Set(w.cells.map(([c]) => (c < 3 ? 0 : 1))).size).toBe(1)); if (f.free) expect(f.grid.slice(3)).toEqual(f.grid.slice(0, 3)); })); });
+  it('hunt: a prize only when the monster has no life left', () => { let n = 0; each(one('monster'), 20000, (r) => { r.frames.forEach((f, i) => { if (f.kind === 'prize') { n += 1; expect(r.frames[i - 1].monster.hp).toBe(0); } else if (f.monster?.hp === 0) expect(r.frames[i + 1].kind).toBe('prize'); }); }); expect(n).toBeGreaterThan(20); });
+  it('map: the ship moves by what was thrown and is paid where it stops', () => { let n = 0; each(one('map'), 20000, (r) => { let at = -1; r.frames.filter((f) => f.kind === 'step').forEach((f) => { n += 1; at = Math.min(13, at + f.roll); expect(f.at).toBe(at); expect(f.win).toBe(f.path[at]); expect(Math.max(...f.path)).toBe(f.path[13]); }); }); expect(n).toBeGreaterThan(200); });
+  it('magnet: nothing is lost, the pulled symbols touch and pay', () => { let n = 0; const count = (g) => g.flat().filter((s) => s !== 'SCATTER').sort().join(); each(one('magnet'), 3000, (r) => r.frames.forEach((f, i) => { if (f.kind !== 'morph') return; n += 1; const b = r.frames[i - 1]; expect(b.win).toBe(0); expect(f.win).toBeGreaterThan(0); expect(f.grid.flat()).toHaveLength(49); expect(f.specials).toBe(b.specials - 1); const top = f.grid[f.magnet[0]][f.magnet[1]]; const rest = (g) => count(g).split(',').filter((s) => s !== top).join(); expect(rest(f.grid)).toBe(rest(b.grid)); })); expect(n).toBeGreaterThan(100); });
+  it('sky: a win adds a row, up to six', () => each(one('sky'), 4000, (r) => r.frames.forEach((f, i) => { expect(f.grid.every((c) => c.length === f.rows)).toBe(true); if (f.grow) { expect(f.rows).toBe(r.frames[i - 1].rows + 1); expect(r.frames[i - 1].win).toBeGreaterThan(0); } else expect(f.rows).toBe(f.free ? 4 : 3); })));
+  it('candy storm: groups of 7 clear a row, groups of 10 set off a bomb, the ladder is x1 x2 x3 x5', () => {
+    const g = one('storm'); let rows = 0; let bombs = 0; each(g, 3000, (r) => { let step = 0; r.frames.forEach((f, i) => { step = f.kind === 'fall' ? step + 1 : 0; expect(f.mult).toBe([1, 2, 3, 5][Math.min(3, step)]); if (f.rowsGone) { rows += 1; f.rowsGone.forEach((y) => f.grid.forEach((col, c) => { if (col[y] !== 'SCATTER') expect(f.gone).toContainEqual([c, y]); })); } if (f.bomb) { bombs += 1; expect(f.gone.filter(([c, y]) => f.grid[c][y] === f.bomb).length).toBe(f.grid.flat().filter((s) => s === f.bomb).length); } if (f.gone && r.frames[i + 1]) expect(r.frames[i + 1].drop.reduce((a, b) => a + b, 0)).toBe(f.gone.length); }); expect([0, 10]).toContain(r.freeSpins); });
+    expect(rows).toBeGreaterThan(50); expect(bombs).toBeGreaterThan(5);
+  });
+  it('empire: four wins lead to the throne, the lightning goes up to x100, the giant wild is a full square', () => {
+    let giant = 0; let top = 0; let bonus = 0; each(one('empire'), 3000, (r) => { const won = r.frames.filter((f) => !f.free && f.wins.length).length; expect(r.freeSpins).toBe(won >= 4 ? 5 : 0); if (r.freeSpins) bonus += 1; r.frames.forEach((f) => { expect(f.level).toBe(f.free ? 2 : Math.min(2, Math.floor(f.meter.got / 2))); if (f.giant) { giant += 1; const { c, r: y, size } = f.giant; for (let a = 0; a < size; a += 1) for (let b = 0; b < size; b += 1) expect(f.grid[c + a][y + b]).toBe('WILD'); } (f.bubbles || []).forEach((b) => { top = Math.max(top, b.x); }); }); });
+    expect(giant).toBeGreaterThan(100); expect(bonus).toBeGreaterThan(5); expect(top).toBeLessThanOrEqual(100);
+  });
+  it('amounts are scaled everywhere in a frame', () => { expect(scaleFrame({ kind: 'wheel', index: 1, segments: [1, 2.5], win: 2.5 }, 10)).toMatchObject({ segments: [10, 25], win: 25 }); expect(scaleFrame({ kind: 'step', path: [1, 3], at: 1, win: 3 }, 10)).toMatchObject({ path: [10, 30], win: 30 }); });
 });

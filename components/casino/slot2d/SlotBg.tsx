@@ -13,9 +13,9 @@ const SlotBg: React.FC<{ src: string; soft?: number; night?: boolean }> = ({ src
         const t = document.createElement('canvas'); t.width = soft; t.height = Math.max(1, Math.round((soft * h) / w)); const q = t.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(i, 0, 0, t.width, t.height);
         const m = document.createElement('canvas'); m.width = soft * 4; m.height = t.height * 4; const e = m.getContext('2d')!; e.imageSmoothingQuality = 'high'; e.drawImage(t, 0, 0, m.width, m.height); g.drawImage(m, 0, 0, c.width, c.height);
       } else g.drawImage(i, 0, 0, w, h);
-      if (night) { g.globalCompositeOperation = 'color'; g.fillStyle = '#5a28b8'; g.globalAlpha = 0.75; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
-      g.fillStyle = `rgba(0,0,0,${night ? 0.38 : soft ? 0.16 : 0.1})`; g.fillRect(0, 0, c.width, c.height);
-      const s = g.createRadialGradient(c.width / 2, c.height * 0.45, c.height * 0.3, c.width / 2, c.height * 0.45, c.width * 0.66); s.addColorStop(0, 'rgba(8,1,3,0)'); s.addColorStop(1, 'rgba(8,1,3,.6)'); g.fillStyle = s; g.fillRect(0, 0, c.width, c.height);
+      if (night) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = '#8a3cff'; g.globalAlpha = 0.85; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+      g.fillStyle = `rgba(20,4,50,${night ? 0.12 : 0})`; g.fillRect(0, 0, c.width, c.height);
+      const s = g.createRadialGradient(c.width / 2, c.height * 0.45, c.height * 0.3, c.width / 2, c.height * 0.45, c.width * 0.66); s.addColorStop(0, 'rgba(8,1,3,0)'); s.addColorStop(1, 'rgba(8,1,3,.2)'); g.fillStyle = s; g.fillRect(0, 0, c.width, c.height);
     };
     i.src = src; return () => { live = false; };
   }, [src, soft, night]);

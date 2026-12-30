@@ -17,8 +17,8 @@ const MAP: Record<string, SlotTheme> = {
 };
 export const slotTheme = (id: string): SlotTheme => MAP[id] || 'classic';
 // Spin button colour + the two shades of the cabinet frame, per theme.
-export const THEME_LOOK: Record<SlotTheme, { button: string; body: [string, string] }> = {
-  classic: { button: '#d3202b', body: ['#4a0b10', '#2c0609'] }, egypt: { button: '#1f5fc4', body: ['#4a3410', '#231704'] }, gems: { button: '#6a3bd6', body: ['#2a1a5c', '#130a33'] },
+export const THEME_LOOK: Record<SlotTheme, { button: string; body: [string, string]; reel?: [string, string] }> = {
+  classic: { button: '#d3202b', body: ['#7a1018', '#4a0a10'], reel: ['#16349c', '#3f7ef2'] }, egypt: { button: '#1f5fc4', body: ['#4a3410', '#231704'] }, gems: { button: '#6a3bd6', body: ['#2a1a5c', '#130a33'] },
   western: { button: '#b8551b', body: ['#4d260c', '#241004'] }, asia: { button: '#c4231d', body: ['#5a120c', '#2a0705'] }, nordic: { button: '#2a7fb8', body: ['#173a57', '#0a1b2b'] },
   space: { button: '#7a2bd6', body: ['#24124f', '#0b0626'] }, candy: { button: '#e0468f', body: ['#6b1f4c', '#340d27'] }, aztec: { button: '#12876a', body: ['#13463a', '#07211b'] },
   ocean: { button: '#0f8f9c', body: ['#0c4350', '#052028'] }, magic: { button: '#6b34b8', body: ['#33184f', '#170a27'] }, sport: { button: '#2b9a3b', body: ['#144a20', '#08240e'] },

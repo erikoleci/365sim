@@ -1,14 +1,16 @@
-// The slots that are not "reels with lines": eleven ways to play (list: ./modelGames.js).
+// The slots that are not "reels with lines": twenty-six ways to play, fifteen of them in ./models2.js (list: ./modelGames.js).
 // Pure: randomness is injected (`rng(n)` -> integer in [0, n)). A round is a list of FRAMES in the order they are played; every
 // frame has a `win`, and together they are the round's total. All amounts are multiples of the TOTAL stake.
 //   kind 'spin'   new symbols on every reel          kind 'fall'   the winners went away, the rest fell, new ones dropped in
 //   kind 'walk'   respin, the wilds moved one reel to the left     kind 'hold'  coins stay, the other places turn again
 //   kind 'wheel'  the multiplier wheel               kind 'pick'   hidden prizes: `prizes` in the order they are opened
 import { smoothLines, PAYLINES, WILD, SCATTER } from './engine.js';
+import * as more from './models2.js';
 
 export const PAY = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'];
 export const COIN = SCATTER; // the special symbol of the coin games is a coin with a price
-const GUARD = 60; // no chain of falls / respins is ever longer
+export { WILD, SCATTER };
+export const GUARD = 60; // no chain of falls / respins is ever longer
 
 const pickWeighted = (table, rng) => { // table: [[value, weight], ...]
   const total = table.reduce((a, [, w]) => a + w, 0);
@@ -17,7 +19,7 @@ const pickWeighted = (table, rng) => { // table: [[value, weight], ...]
   return table[0][0];
 };
 // One symbol for reel `c`. The wild never lands where the game does not allow it (`wildReels`).
-const draw = (g, c, rng, noSpecial) => {
+export const draw = (g, c, rng, noSpecial) => {
   const w = g.weights;
   const table = PAY.map((s, i) => [s, w[i]]);
   if (g.wild && (!g.wildReels || g.wildReels.includes(c))) table.push([WILD, g.wild]);
@@ -25,10 +27,10 @@ const draw = (g, c, rng, noSpecial) => {
   return pickWeighted(table, rng);
 };
 const heights = (g, rng) => (g.shape ? g.shape : Array.from({ length: g.reels }, () => 2 + rng(5))); // no shape = 2 to 6 rows, new every spin
-const fresh = (g, rng, noSpecial) => heights(g, rng).map((h, c) => Array.from({ length: h }, () => draw(g, c, rng, noSpecial)));
+export const fresh = (g, rng, noSpecial) => heights(g, rng).map((h, c) => Array.from({ length: h }, () => draw(g, c, rng, noSpecial)));
 export const countSpecial = (grid) => grid.reduce((n, col) => n + col.filter((s) => s === SCATTER).length, 0);
-const sum = (l) => l.reduce((a, w) => a + w.pay, 0);
-const freeCount = (g, n) => g.freeSpins?.[Math.min(n, 5)] ?? 0;
+export const sum = (l) => l.reduce((a, w) => a + w.pay, 0);
+export const freeCount = (g, n) => g.freeSpins?.[Math.min(n, 5)] ?? 0;
 
 // ---- what pays ------------------------------------------------------------------------------------------------
 /** Groups of 5+ equal symbols that touch by a side; a wild belongs to every group it touches (not in the bomb games, where it is a bomb). */
@@ -45,12 +47,12 @@ export function clusterWins(g, grid) {
         if (t !== undefined && !seen.has(k) && (t === s || (t === WILD && g.model !== 'blast'))) { seen.add(k); todo.push([a, b]); }
       }
     }
-    if (cells.length >= 5) wins.push({ symbol: s, count: cells.length, pay: g.paytable[s][tierOf(cells.length)], cells });
+    if (cells.length >= (g.tiers ?? TIERS)[0]) wins.push({ symbol: s, count: cells.length, pay: g.paytable[s][tierOf(cells.length, g.tiers)], cells });
   }));
   return wins;
 }
 export const TIERS = [5, 7, 9, 12, 16];
-const tierOf = (n) => { let t = TIERS[0]; for (const x of TIERS) if (n >= x) t = x; return t; };
+const tierOf = (n, tiers = TIERS) => { let t = tiers[0]; for (const x of tiers) if (n >= x) t = x; return t; };
 
 /** Equal symbols on neighbouring reels from the left, any row: every combination pays. */
 export function waysWins(g, grid) {
@@ -85,16 +87,16 @@ export function lineWins(g, grid) {
   });
   return wins;
 }
-const winsOf = (g, grid) => (g.pays === 'cluster' ? clusterWins : g.pays === 'ways' ? waysWins : lineWins)(g, grid);
+export const winsOf = (g, grid) => (g.pays === 'cluster' ? clusterWins : g.pays === 'ways' ? waysWins : lineWins)(g, grid);
 
-const spinFrame = (g, grid, { mult = 1, free, ...more } = {}) => {
+export const spinFrame = (g, grid, { mult = 1, free, ...more } = {}) => {
   const wins = winsOf(g, grid); const wm = g.wildDouble && free ? wins.map((w) => (w.cells.some(([c, r]) => grid[c][r] === WILD) ? { ...w, pay: w.pay * 2 } : w)) : wins;
   return { kind: 'spin', grid, wins: wm, win: sum(wm) * mult, mult, specials: countSpecial(grid), ...(free ? { free } : {}), ...more };
 };
 
 // ---- the ten models: each returns the frames of one round -------------------------------------------------------
 // 1. Groups that fall. Every fall of a free spin raises the multiplier, which stays until the round ends.
-function falling(g, rng, free, start) {
+export function falling(g, rng, free, start) {
   let grid = fresh(g, rng); let mult = start; const out = [spinFrame(g, grid, { mult, free })];
   while (out[out.length - 1].wins.length && out.length < GUARD) {
     const gone = new Set(out[out.length - 1].wins.flatMap((w) => w.cells.map(([c, r]) => `${c}-${r}`)));
@@ -235,7 +237,9 @@ function blastRound(g, rng) {
   return { frames, freeSpins: 0 };
 }
 
-const PLAY = { cluster: clusterRound, ways: simpleRound, diamond: simpleRound, coins: coinRound, shifting: simpleRound, wheel: wheelRound, walking: walkRound, both: simpleRound, collect: collectRound, pick: pickRound, blast: blastRound };
+const PLAY = { cluster: clusterRound, ways: simpleRound, diamond: simpleRound, coins: coinRound, shifting: simpleRound, wheel: wheelRound, walking: walkRound, both: simpleRound, collect: collectRound, pick: pickRound, blast: blastRound,
+  heads: more.headsRound, flight: more.flightRound, bubbles: more.bubblesRound, castle: more.castleRound, hole: more.holeRound, forge: more.forgeRound, ages: more.agesRound, glass: more.glassRound,
+  twin: more.twinRound, monster: more.monsterRound, map: more.mapRound, magnet: more.magnetRound, sky: more.skyRound, storm: more.stormRound, empire: more.empireRound };
 export const MODELS = Object.keys(PLAY);
 
 /** One round: { frames, freeSpins, totalMultiplier }. */
@@ -251,7 +255,7 @@ export function scaleFrame(f, k) {
     ...f, win: r2(f.win),
     ...(f.wins ? { wins: f.wins.map((w) => ({ ...w, pay: r2(w.pay * (f.mult ?? 1)) })) } : {}),
     ...(f.coins ? { coins: f.coins.map((x) => ({ ...x, value: r2(x.value) })) } : {}),
-    ...(f.grand ? { grand: r2(f.grand) } : {}), ...(f.segments ? { segments: f.segments.map(r2) } : {}), ...(f.prizes ? { prizes: f.prizes.map(r2) } : {}),
+    ...(f.grand ? { grand: r2(f.grand) } : {}), ...(f.segments ? { segments: f.segments.map(r2) } : {}), ...(f.prizes ? { prizes: f.prizes.map(r2) } : {}), ...(f.path ? { path: f.path.map(r2) } : {}),
   };
 }
 export { smoothLines, PAYLINES };
