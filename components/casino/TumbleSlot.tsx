@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '../../services/api';
 import { winTier } from './BigWin';
 import { sfx } from './slotSound';
+import { loadPicture } from './slot2d/pictures';
 import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './slot2d/SlotFrame';
 import './casino.css';
 
@@ -35,7 +36,7 @@ const TumbleSlot: React.FC<Props> = ({ balance = 0, balanceEur = 0, accountCurre
   const wait = (ms: number) => sleep(ms * pace.current);
   useEffect(() => {
     alive.current = true; let n = 0;
-    const pics = NAMES.map((k) => new Promise<void>((ok) => { const i = new Image(); i.onload = i.onerror = () => { n += 1; if (alive.current) setLoaded(n / (NAMES.length + 1)); ok(); }; i.src = pic(k); }));
+    const pics = NAMES.map((k) => loadPicture(pic(k), () => alive.current).catch(() => null).then(() => { n += 1; if (alive.current) setLoaded(n / (NAMES.length + 1)); }));
     Promise.all([api.casinoTumbleInfo(), ...pics]).then(([i]) => {
       if (!alive.current) return;
       setInfo(i); setStake(i.stakes[startCur][3]); setLoaded(1);

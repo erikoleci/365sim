@@ -6,6 +6,7 @@ import { useLiteMode } from '../../../utils/liteMode';
 import { slotArtInfo, type ArtInfo } from '../slotArt';
 import { slotTheme, THEME_LOOK, captionsOf, zoomOf, isFree, hasWideBg } from '../slotThemes';
 import { artUrl } from '../artUrl';
+import { loadPicture } from './pictures';
 import { SlotReels } from './reelEngine';
 import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './SlotFrame';
 
@@ -15,7 +16,7 @@ const idleGrid = (game: api.VideoSlotInfo) => { const base = Object.keys(game.sy
 // Lines of the classic 5 x 10 layout, for a game that does not send its own.
 const PAYLINES = [[1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2], [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [0, 1, 1, 1, 0]];
 
-const loadImages = (names: string[], url: (n: string) => string, onOne: () => void) => Promise.all(names.map((n) => new Promise<[string, HTMLImageElement]>((ok, bad) => { const i = new Image(); i.onload = () => { onOne(); ok([n, i]); }; i.onerror = () => bad(new Error('The pictures of the game did not load. Please open it again.')); i.src = url(n); }))).then((l) => Object.fromEntries(l));
+const loadImages = (names: string[], url: (n: string) => string, onOne: () => void, live: () => boolean) => Promise.all(names.map(async (n): Promise<[string, HTMLImageElement]> => { const i = await loadPicture(url(n), live); onOne(); return [n, i]; })).then((l) => Object.fromEntries(l));
 
 interface Props {
   game: api.VideoSlotInfo; stakes: { ALL: number[]; EUR: number[] }; balance: number; balanceEur: number;
@@ -31,7 +32,7 @@ interface Props {
 const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCurrency = 'BOTH', onBalances, play, pictures, note, maxStake }) => {
   const [currency, setCurrency] = useState<Cur>(accountCurrency === 'EUR' ? 'EUR' : 'ALL');
   const [stake, setStake] = useState(stakes[currency][3] ?? stakes[currency][0]);
-  const [loaded, setLoaded] = useState(0);
+  const [loaded, setLoaded] = useState(0); const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState<number | null>(null); // the balance on screen while a round plays (stake already off, prize not on yet)
   const [win, setWin] = useState(0);
@@ -56,7 +57,7 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
     const names = Object.keys(game.symbols);
     (pictures ? Promise.resolve(null) : slotArtInfo(game.id)).then((info) => {
       if (!off) setArt(info);
-      return loadImages(names, pictures?.url ?? ((k) => artUrl(`/slots/sym/${game.id}/${k}.${info?.ext ?? 'webp'}`)), () => { n += 1; if (!off) setLoaded((n / (names.length + 1))); });
+      return loadImages(names, pictures?.url ?? ((k) => artUrl(`/slots/sym/${game.id}/${k}.${info?.ext ?? 'webp'}`)), () => { n += 1; if (!off) setLoaded((n / (names.length + 1))); }, () => !off);
     }).then((img) => {
       if (off || !canvas.current) return;
       const e = new SlotReels(canvas.current, img, shown.current, lines, lite, { body: look.body, button: look.button, reel: look.reel, zoom: zoomOf(game.id), captions: captionsOf(game.id), free: !!pictures || isFree(game.id), boost: game.boost }, {
@@ -64,10 +65,10 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
         onTease: () => { for (let i = 0; i < 14; i += 1) tone(240 + i * 34, 0.1, 'sawtooth', 0.025, i * 0.12); },
       });
       engine.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); void e.warm().then(() => { if (!off) setLoaded(1); });
-    }).catch((e) => setMsg(e.message));
+    }).catch((e) => { if (!off) setMsg(e.message); });
     return () => { off = true; alive.current = false; ro?.disconnect(); engine.current?.destroy(); engine.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game, lite]);
+  }, [game, lite, tries]);
 
   const wallet = currency === 'EUR' ? balanceEur : balance;
 
@@ -142,7 +143,7 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
   );
 
   return (
-    <SlotFrame name={game.name} logo={pictures?.logo ?? (art?.logo ? url('logo') : undefined)} bg={pictures?.bg ?? (art?.bg ? url('bg') : artUrl(`/slots/${game.id}.jpg`))} softBg={!pictures && !art?.bg} wideBg={hasWideBg(game.id)}
+    <SlotFrame onRetry={() => { setMsg(''); setLoaded(0); setTries((x) => x + 1); }} name={game.name} logo={pictures?.logo ?? (art?.logo ? url('logo') : undefined)} bg={pictures?.bg ?? (art?.bg ? url('bg') : artUrl(`/slots/${game.id}.jpg`))} softBg={!pictures && !art?.bg} wideBg={hasWideBg(game.id)}
       button={look.button} base={game.color[1]} night={!!free} counter={free && free.n > 0 ? `Free spin ${free.n} / ${free.of} · ×${game.freeSpinMultiplier}` : undefined}
       loaded={loaded} icons={[plain[1], has('WILD') ? 'WILD' : plain[4], plain[0], has('SCATTER') ? 'SCATTER' : plain[3], plain[2]].map(url)} facts={facts}
       currency={currency} onCurrency={accountCurrency === 'BOTH' && !play ? (c) => { setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); } : undefined}

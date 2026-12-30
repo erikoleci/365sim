@@ -7,6 +7,7 @@ import { holdMusic } from '../casinoMusic';
 import { useLiteMode } from '../../../utils/liteMode';
 import Sparks from './Sparks';
 import SlotBg from './SlotBg';
+import { Pic } from './pictures';
 import './slot2d.css';
 
 // The page every slot shares: first page with a loading bar, title, the reels (children), spin / turbo / autoplay, balance, win and bet,
@@ -58,7 +59,7 @@ interface Props {
   icons: string[]; facts: string[];
   currency: Cur; onCurrency?: (c: Cur) => void;
   wallet: number; shown: number; stake: number; onStake: (n: number) => void; stakes: number[]; maxStake: number;
-  win: number; msg: string; onMsg: (m: string) => void; busy: boolean;
+  win: number; msg: string; /** The pictures did not come: load them again. */ onRetry?: () => void; onMsg: (m: string) => void; busy: boolean;
   spin: (quick: boolean) => Promise<boolean>; hurry: () => void;
   banner: Banner | null; skipBanner: React.MutableRefObject<(() => void) | null>;
   burst: { id: number; power: number };
@@ -89,7 +90,7 @@ const SlotFrame: React.FC<Props> = (p) => {
     const t = window.setInterval(() => { const v = Math.min(100, Math.round(Math.min(loaded.current, (Date.now() - t0) / LOAD_MS) * 100)); setBar(v); if (v >= 100) window.clearInterval(t); }, 50);
     return () => { alive.current = false; window.clearInterval(t); if (wentFull.current && document.fullscreenElement) { try { window.screen.orientation.unlock(); } catch { /* ignore */ } void document.exitFullscreen().catch(() => {}); } };
   }, []);
-  const begin = () => { if (!ready || started) return; sfx.click(); setStarted(true); if (soundOn()) startSlotMusic(p.name); void goLandscape().then((on) => { wentFull.current = on; if (on && !alive.current) void document.exitFullscreen().catch(() => {}); }); };
+  const begin = () => { if (!started && !ready && msg && p.onRetry) { p.onRetry(); return; } if (!ready || started) return; sfx.click(); setStarted(true); if (soundOn()) startSlotMusic(p.name); void goLandscape().then((on) => { wentFull.current = on; if (on && !alive.current) void document.exitFullscreen().catch(() => {}); }); };
 
   const go = async (quick: boolean) => {
     if (busy || !started) return;
@@ -127,8 +128,7 @@ const SlotFrame: React.FC<Props> = (p) => {
   // five quick bets around the current one
   const near = Math.max(0, stakes.findIndex((v) => v >= stake)); const from = Math.max(0, Math.min(stakes.length - 5, near - 2));
   const quick = stakes.slice(from, from + 5);
-  const logo = (cls: string) => (p.logo ? <img src={p.logo} alt={p.name} draggable={false} className={cls} /> : <span className={`${cls} s2-name`}>{p.name}</span>);
-  const bg = { backgroundImage: `url(${p.bg})` };
+  const logo = (cls: string) => (p.logo ? <Pic src={p.logo} alt={p.name} draggable={false} className={cls} /> : <span className={`${cls} s2-name`}>{p.name}</span>);
 
   return (
     <div className="s2-frame"><div style={{ ['--btn' as string]: p.button, background: p.base }} className={`s2${p.night ? ' s2-night' : ''}${lite ? ' s2-lite' : ''}${banner ? ' s2-celebrate' : ''}`}>
@@ -189,10 +189,10 @@ const SlotFrame: React.FC<Props> = (p) => {
       )}
 
       {!started && (
-        <button type="button" className="s2-intro" aria-disabled={!ready} onClick={begin}>
-          {p.softBg ? <SlotBg src={p.bg} soft={30} /> : <span className="s2-intro-bg" style={bg} />}<span className="s2-rays" aria-hidden />
+        <button type="button" className="s2-intro" aria-disabled={!ready && !msg} onClick={begin}>
+          <SlotBg src={p.bg} soft={p.softBg ? 30 : 0} /><span className="s2-rays" aria-hidden />
           {logo('s2-intro-logo')}
-          <span className="s2-intro-row" aria-hidden>{p.icons.map((s, i) => <img key={i} src={s} alt="" draggable={false} />)}</span>
+          <span className="s2-intro-row" aria-hidden>{p.icons.map((s, i) => <Pic key={i} src={s} alt="" draggable={false} />)}</span>
           <span className="s2-intro-facts">{p.facts.map((f) => <i key={f}>{f}</i>)}</span>
           {msg ? <span className="s2-intro-err">{msg}</span> : ready ? <span className="s2-intro-go">Tap to start</span>
             : <span className="s2-intro-bar" role="progressbar" aria-valuenow={bar} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${bar}%` }} /><b>{bar}%</b></span>}

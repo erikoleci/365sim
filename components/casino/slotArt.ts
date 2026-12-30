@@ -12,8 +12,9 @@ export const registerSlotArt = (pictures: Record<string, string>) => { for (cons
 
 /** What pictures a slot has (null = none, or the list could not be read). */
 export async function slotArtInfo(id: string): Promise<ArtInfo | null> {
-  try {
-    if (!manifest) { const r = await fetch('/slots/sym/manifest.json', { cache: 'no-cache' }); manifest = r.ok ? await r.json() : null; }
-  } catch { manifest = null; }
+  for (let n = 0; !manifest && n < 6; n += 1) { // the site may be starting again, or the phone lost the signal for a moment
+    if (n) await new Promise((ok) => setTimeout(ok, 700 * 2 ** (n - 1)));
+    try { const r = await fetch('/slots/sym/manifest.json', { cache: 'no-cache' }); if (r.ok) manifest = await r.json(); } catch { manifest = null; }
+  }
   return manifest?.[id] ?? null;
 }

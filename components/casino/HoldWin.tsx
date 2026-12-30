@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { winTier } from './BigWin';
 import { casinoHoldWinInfo, casinoHoldWinPlay, type HoldWinRound } from '../../services/api';
 import { sfx } from './slotSound';
+import { loadPicture } from './slot2d/pictures';
 import SlotFrame, { BIG, sleep, useBanner } from './slot2d/SlotFrame';
 import './casino.css';
 
@@ -34,7 +35,7 @@ const HoldWin: React.FC<Props> = ({ onSetBalance, userBalance }) => {
   const wait = (ms: number) => sleep(ms * pace.current);
   useEffect(() => {
     alive.current = true;
-    const coin = new Promise<void>((ok) => { const i = new Image(); i.onload = i.onerror = () => ok(); i.src = COIN; });
+    const coin = loadPicture(COIN, () => alive.current).then(() => {}, () => {});
     Promise.all([casinoHoldWinInfo(), coin]).then(([i]) => { if (alive.current) { setInfo(i); setLoaded(1); } }).catch((e) => setMsg(e?.message || 'Error'));
     return () => { alive.current = false; };
   }, []);

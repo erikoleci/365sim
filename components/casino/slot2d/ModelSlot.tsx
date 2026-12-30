@@ -7,6 +7,7 @@ import { slotArtInfo, type ArtInfo } from '../slotArt';
 import { artUrl } from '../artUrl';
 import { Board, mix, type BoardStyle, type Coin } from './boardEngine';
 import { freeNoteOf, howItPlays, modelFacts } from './modelText';
+import { loadPicture } from './pictures';
 import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './SlotFrame';
 
 // The slots with another way to play (server/slots/models.js): falling groups, ways, coins, wheel, walking wilds, hidden prizes...
@@ -26,7 +27,6 @@ const drawn = (text: string) => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256; const k = c.getContext('2d')!; k.font = '190px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle';
   k.shadowColor = 'rgba(0,0,0,.55)'; k.shadowBlur = 14; k.shadowOffsetY = 6; k.fillStyle = '#fff'; k.fillText(text, 128, 140); return c;
 };
-const picture = (src: string) => new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('The pictures of the game did not load. Please open it again.')); i.src = src; });
 
 // The wheel: the server has already said where it stops.
 const Wheel: React.FC<{ segments: number[]; turn: { index: number; id: number } | null; color: string; label: (n: number) => string }> = ({ segments, turn, color, label }) => {
@@ -48,7 +48,7 @@ interface Props { game: api.VideoSlotInfo; stakes: { ALL: number[]; EUR: number[
 const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCurrency = 'BOTH', onBalances }) => {
   const [currency, setCurrency] = useState<Cur>(accountCurrency === 'EUR' ? 'EUR' : 'ALL');
   const [stake, setStake] = useState(stakes[currency][3] ?? stakes[currency][0]);
-  const [loaded, setLoaded] = useState(0);
+  const [loaded, setLoaded] = useState(0); const [tries, setTries] = useState(0);
   const [icons, setIcons] = useState<Record<string, string>>({});
   const [art, setArt] = useState<ArtInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +79,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
   useEffect(() => {
     alive.current = true; let off = false; let ro: ResizeObserver | undefined; let n = 0; const names = Object.keys(game.symbols);
     slotArtInfo(game.id).then(async (info) => {
-      const extra = (info?.keys ?? []).filter((k) => /^A\d/.test(k)); const pics = Object.fromEntries(await Promise.all([...names, ...extra].map(async (k): Promise<[string, HTMLImageElement | HTMLCanvasElement]> => { const p = info?.keys.includes(k) ? await picture(artUrl(`/slots/sym/${game.id}/${k}.${info.ext}`)) : drawn(game.symbols[k]); n += 1; if (!off) setLoaded(n / (names.length + 1)); return [k, p]; })));
+      const extra = (info?.keys ?? []).filter((k) => /^A\d/.test(k)); const pics = Object.fromEntries(await Promise.all([...names, ...extra].map(async (k): Promise<[string, HTMLImageElement | HTMLCanvasElement]> => { const p = info?.keys.includes(k) ? await loadPicture(artUrl(`/slots/sym/${game.id}/${k}.${info.ext}`), () => !off) : drawn(game.symbols[k]); n += 1; if (!off) setLoaded(n / (names.length + 1)); return [k, p]; })));
       if (off || !canvas.current) return;
       setArt(info); setIcons(Object.fromEntries(Object.entries(pics).map(([k, p]) => [k, p instanceof HTMLCanvasElement ? p.toDataURL() : p.src])));
       const e = new Board(canvas.current, pics, last.current, {
@@ -87,10 +87,10 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
         onStop: (_, col) => { if (col.includes('SCATTER')) tone(880, 0.22, 'triangle', 0.08); else sfx.stop(); },
       });
       board.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); void e.warm().then(() => { if (!off) setLoaded(1); });
-    }).catch((e) => setMsg(e.message));
+    }).catch((e) => { if (!off) setMsg(e.message); });
     return () => { off = true; alive.current = false; ro?.disconnect(); board.current?.destroy(); board.current = null; pickAt.current?.(-1); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game, lite]);
+  }, [game, lite, tries]);
 
   const wallet = currency === 'EUR' ? balanceEur : balance;
   const wait = (ms: number) => sleep(ms / speed.current);
@@ -205,7 +205,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
   const plainBg = useMemo(() => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none"><defs><radialGradient id="a" cx=".5" cy=".38" r=".8"><stop offset="0" stop-color="${mix(a, '#ffffff', 0.12)}"/><stop offset=".45" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs><rect width="1600" height="900" fill="url(#a)"/></svg>`)}`, [a, b]);
   const wheel = rules.wheel?.map((v) => Math.round(v * stake * 100) / 100);
   return (
-    <SlotFrame name={game.name} logo={art?.logo ? artUrl(`/slots/sym/${game.id}/logo.${art.ext}`) : undefined} bg={art?.bg ? artUrl(`/slots/sym/${game.id}/bg${scene && art.keys.includes(`bg${scene}`) ? scene : ''}.${art.ext}`) : plainBg} wideBg button={a} base={b} night={!!free}
+    <SlotFrame onRetry={() => { setMsg(''); setLoaded(0); setTries((x) => x + 1); }} name={game.name} logo={art?.logo ? artUrl(`/slots/sym/${game.id}/logo.${art.ext}`) : undefined} bg={art?.bg ? artUrl(`/slots/sym/${game.id}/bg${scene && art.keys.includes(`bg${scene}`) ? scene : ''}.${art.ext}`) : plainBg} wideBg button={a} base={b} night={!!free}
       counter={lives !== null ? `Respins ${lives}` : free ? `Free spin ${free.n} / ${free.of}` : undefined} loaded={loaded} icons={['S6', 'WILD', 'S7', 'SCATTER', 'S5'].map(pic).filter(Boolean)} facts={modelFacts(game)}
       currency={currency} onCurrency={accountCurrency === 'BOTH' ? (c) => { setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); } : undefined}
       wallet={wallet} shown={held ?? wallet} stake={stake} onStake={setStake} stakes={stakes[currency]} maxStake={currency === 'EUR' ? 10000000 : 100000000}

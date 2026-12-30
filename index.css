@@ -109,3 +109,6 @@ body {
 }
 .event-banner { animation: event-banner-in 3s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .event-banner { animation: none; } }
+
+/* Dark mode of the browser (Chrome on Android) repaints pages by itself; this page keeps its colours. */
+:root { color-scheme: only light; }

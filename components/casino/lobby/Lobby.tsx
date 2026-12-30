@@ -29,12 +29,12 @@ const Icon: React.FC<{ d: string; fill?: boolean }> = ({ d, fill }) => <svg view
 const HEART = 'M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z';
 
 const Card = React.memo<{ e: Entry; fav: boolean; onOpen: (e: Entry) => void; onFav: (id: string) => void }>(({ e, fav, onOpen, onFav }) => {
-  const [broken, setBroken] = useState(false);
+  const [broken, setBroken] = useState(false); const tries = useRef(0); // a cover that did not come is asked for again
   return (
     <article className="cz-card" style={{ ['--acc' as string]: e.accent } as React.CSSProperties}>
       <button type="button" className="cz-open" onClick={() => onOpen(e)} aria-label={`Play ${e.name}`}>
         <span className="cz-pic">
-          {e.img && !broken ? <>{e.wide && <i className="cz-blur" style={{ backgroundImage: `url(${e.img})` }} />}<img className={e.wide ? 'fit' : ''} src={e.img} alt="" loading="lazy" decoding="async" draggable={false} onError={(ev) => { const i = ev.currentTarget; if (i.src.includes('/sm/')) i.src = i.src.replace('/sm/', '/').replace('.webp', '.jpg'); else setBroken(true); }} /></>
+          {e.img && !broken ? <>{e.wide && <i className="cz-blur" style={{ backgroundImage: `url(${e.img})` }} />}<img className={e.wide ? 'fit' : ''} src={e.img} alt="" loading="lazy" decoding="async" draggable={false} onError={(ev) => { const i = ev.currentTarget; if (i.src.includes('/sm/')) i.src = i.src.replace('/sm/', '/').replace('.webp', '.jpg'); else { setBroken(true); if (tries.current < 6) { tries.current += 1; window.setTimeout(() => setBroken(false), 3000 * tries.current); } } }} /></>
             : e.tile?.art ? <span className="cz-art">{ART[e.tile.art]}</span> : <span className="cz-none">{e.name}</span>}
           <span className="cz-go" aria-hidden><Icon d="M8 5.5v13l10.5-6.5z" fill /></span>
         </span>
