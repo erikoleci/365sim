@@ -56,13 +56,13 @@ export async function requireAuth(req, res, next) {
   // more days on an old token -- checking the DB on every request closes
   // that gap. This is one indexed primary-key lookup, so the cost is small.
   try {
-    const { rows } = await pool.query('SELECT id, role, is_active FROM users WHERE id = $1', [payload.id]);
+    const { rows } = await pool.query('SELECT id, role, is_active, admin_id FROM users WHERE id = $1', [payload.id]);
     const user = rows[0];
     if (!user) return res.status(401).json({ error: 'Account no longer exists' });
     if (user.is_active === false) return res.status(403).json({ error: 'Account is disabled' });
     // Trust the DB for role/is_active (source of truth, can change after
     // the token was issued); keep id/username from the verified payload.
-    req.user = { id: payload.id, username: payload.username, role: user.role };
+    req.user = { id: payload.id, username: payload.username, role: user.role, adminId: user.admin_id ?? null };
     next();
   } catch (err) {
     console.error('[auth] requireAuth DB check failed:', err.message);

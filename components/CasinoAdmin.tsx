@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import * as api from '../services/api';
 import CasinoHub from './CasinoHub';
 import CasinoProfilesPanel from './CasinoProfilesPanel';
+import SiteRtpPanel from './SiteRtpPanel';
 import AgAdminPanel from './casino/ag/AgAdminPanel';
 import HzuraAdminPanel from './casino/ag/HzuraAdminPanel';
 import DemoAdminPanel from './casino/demo/DemoAdminPanel';
@@ -120,6 +121,8 @@ const CasinoAdmin: React.FC<CasinoAdminProps> = ({ userBalance, userBalanceEur =
       <AgAdminPanel />
       <HzuraAdminPanel />
       <DemoAdminPanel />
+
+      <SiteRtpPanel />
 
       <CasinoProfilesPanel />
 

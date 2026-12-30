@@ -21,6 +21,8 @@ export class SlotReels {
   private blurred = new Map<string, HTMLCanvasElement>();
   private glows = new Map<string, HTMLCanvasElement>();
   private under: HTMLCanvasElement | null = null; private over: HTMLCanvasElement | null = null; // the cabinet behind and the shading in front of the symbols: drawn once
+  private big = new Map<string, HTMLCanvasElement>(); private refit: string[] = []; // full-size symbols, and the ones that still wait for their copy in the new size
+  private trying: (() => void) | null = null;
   private pace = new Pace(); private bakedAt = 0; private active: boolean[] = []; private half = false;
   private raf = 0; private last = 0; private clock = 0; private dpr = 1; private dirty = true; private dead = false;
   private wins: Win[] = []; private scatterCells: string[] = []; private winAt = 0;
@@ -84,7 +86,7 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
       const gold = k.createLinearGradient(0, px - 74, 0, px - 22); gold.addColorStop(0, '#fff6c8'); gold.addColorStop(0.5, '#ffcf4a'); gold.addColorStop(1, '#c77d10');
       k.fillStyle = gold; k.font = `900 ${label.length > 5 ? 50 : 64}px Georgia, 'Times New Roman', serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; if (this.look.free) { k.lineJoin = 'round'; k.strokeStyle = '#1a0408'; k.lineWidth = 20; k.strokeText(label, pw / 2, px - 46); } k.fillText(label, pw / 2, px - 46);
     }
-    this.smear(name, c, sw);
+    this.smear(name, c);
   }
 
   /** The medal of a multiplier on the boost reel. */
@@ -99,9 +101,12 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
     k.font = `900 ${value === 1 ? 92 : value > 9 ? 112 : 136}px Georgia, 'Times New Roman', serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.lineJoin = 'round';
     k.strokeStyle = 'rgba(20,4,8,.85)'; k.lineWidth = 16; k.strokeText(`×${value}`, x, y + 6);
     const g = k.createLinearGradient(0, y - 60, 0, y + 60); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, '#ffd257'); g.addColorStop(0.58, '#d08a18'); g.addColorStop(1, '#ffe8a0'); k.fillStyle = g; k.fillText(`×${value}`, x, y + 6);
-    this.smear(`x${value}`, c, BOOST_W - 8);
+    this.smear(`x${value}`, c);
   }
-  private smear(name: string, c: HTMLCanvasElement, w: number) {
+  private smear(name: string, c: HTMLCanvasElement) { this.big.set(name, c); this.copy(name); }
+  /** The copies of a symbol in the size of the screen: plain, turning, shining. */
+  private copy(name: string) {
+    const c = this.big.get(name)!; const w = (name.startsWith('x') && this.boostNames.includes(name) ? BOOST_W : this.ws[0]) - 8;
     const k = this.scale; const pic = fit(c, c.width, c.height, w * k, SYM * k); this.sprites.set(name, pic);
     const b = makeCanvas(w * k, 330 * k); const g = b.getContext('2d')!; const n = 16; g.globalAlpha = 0.14;
     for (let i = 0; i < n; i += 1) g.drawImage(pic, 0, (i / (n - 1)) * 98 * k, b.width, SYM * k);
@@ -128,8 +133,9 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
       if (this.boostNames.length) { this.xs.push(this.xs[this.n - 1] + cw + BOOST_GAP); this.ws.push(BOOST_W); }
     }
     this.scale = Math.min(pw / this.W, ph / this.H); this.ox = (pw - this.W * this.scale) / 2; this.oy = (ph - this.H * this.scale) / 2;
-    if (wider || Math.abs(this.scale / this.bakedAt - 1) > 0.01) {
-      this.bakedAt = this.scale;
+    if (!wider && Math.abs(this.scale / this.bakedAt - 1) > 0.01) { this.bakedAt = this.scale; this.refit = [...this.big.keys()]; } // one per frame, see frame()
+    if (wider) {
+      this.bakedAt = this.scale; this.refit = [];
       for (const [k, img] of Object.entries(this.images)) this.bake(k, img);
       this.look.boost?.forEach((b, i) => this.bakeBoost(b, i));
     }
@@ -139,6 +145,12 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
 
   get turning() { return this.reels.some((r) => r.phase !== 'idle'); }
   setNight(on: boolean) { this.night = on; this.layers(); this.dirty = true; }
+  /** Turns the reels behind the loading screen to see how fast this phone is (Pace.trial). */
+  warm(): Promise<void> { return new Promise((ok) => { const seq = this.reels.map((r) => new Map(r.seq)); this.waiters.push(ok); this.trying = () => { this.trying = null; this.reels.forEach((r, i) => { r.pos = 0; r.v = 0; r.phase = 'idle'; r.seq = seq[i]; }); while (this.refit.length) this.copy(this.refit.pop()!); this.dirty = true; this.flush(); }; }); }
+  private tryOut(ms: number) {
+    this.reels.forEach((r, i) => { r.phase = 'spin'; r.v = 24; r.pos -= 0.4; for (const k of r.seq.keys()) if (k > r.pos + this.rows + 2) r.seq.delete(k); this.drawReel(r, i, null, false); });
+    const what = this.pace.trial(ms); if (what === 'size') this.resize(); else if (what === 'done') this.trying?.();
+  }
   setFast(on: boolean) { this.fast = on; }
 
   start() {
@@ -218,9 +230,11 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
   }
 
   private frame = (now: number) => {
-    if (this.dead) return;
+    if (this.dead) return; this.raf = requestAnimationFrame(this.frame); // asked for first: a frame that fails never stops the reels
     const ms = this.last ? now - this.last : 0; const dt = Math.min(0.05, ms / 1000); this.last = now; this.clock += dt;
+    if (this.trying) { this.tryOut(ms); return; }
     const moving = this.turning;
+    if (!moving && this.refit.length) { this.copy(this.refit.pop()!); this.dirty = true; }
     if (moving) this.pace.frame(ms); else if (this.pace.settle()) this.resize();
     this.reels.forEach((r, i) => this.step(r, i, dt));
     const shining = this.wins.length > 0 || this.scatterCells.length > 0; this.half = !this.half;
@@ -229,7 +243,6 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
       const now2 = this.reels.map((r) => r.phase !== 'idle'); const g = this.g;
       this.reels.forEach((r, i) => { if (now2[i] || this.active[i]) this.drawReel(r, i, null, false); }); this.active = now2; g.setTransform(1, 0, 0, 1, 0, 0);
     } else if (this.active.some(Boolean)) { this.active = []; this.draw(); }
-    this.raf = requestAnimationFrame(this.frame);
   };
 
   /** One reel: what stands behind it, its symbols, the shading of the drum. */

@@ -14,6 +14,7 @@ import { settleMatch, recomputeBetStatus, creditWithLedger, refundAdminForWin, s
 import { missedLiveCycles } from '../london365/liveState.js';
 import { logAudit } from '../auditLog.js';
 import { reopenMatch } from '../matchReopen.js';
+import { getSiteRtp, setSiteRtp, reopenSiteRtp, listSiteRtp } from '../casinoSiteRtp.js';
 import { getAllProfiles, saveProfile, resetProfile, getGlobalProfile, saveGlobalProfile, PROFILE_KEYS, slotKey } from '../casinoProfiles.js';
 import { ALL_SLOTS } from '../slots/all.js';
 import { computeMarketCoverage } from '../marketCoverageScan.js';
@@ -1834,6 +1835,28 @@ router.post('/self-credit', requireSuperAdmin, async (req, res) => {
   const w = await readWallet(req.user.id);
   res.json({ balance: w.balance, balanceEur: w.balanceEur });
 });
+// The RTP of an admin's own site: he sets it once (casinoSiteRtp.js), the super admin sees all of them and can open one again.
+router.get('/casino/my-rtp', async (req, res) => {
+  if (isSuperAdmin(req.user.role)) return res.json({ needed: false, rtp: null, locked: false });
+  const s = await getSiteRtp(req.user.id);
+  res.json({ needed: (await getCasinoAccess()) === 'all' && (!s || s.open), rtp: s?.rtp ?? null, locked: !!s && !s.open });
+});
+router.put('/casino/my-rtp', async (req, res) => {
+  if (isSuperAdmin(req.user.role)) return res.status(400).json({ error: 'Super admini e vendos te Game maths' });
+  const before = await getSiteRtp(req.user.id);
+  let saved;
+  try { saved = await setSiteRtp(req.user.id, req.body?.percent); } catch (e) { if (/^RTP /.test(e.message)) return res.status(400).json({ error: e.message }); throw e; }
+  if (!saved) return res.status(409).json({ error: 'RTP është vendosur një herë dhe është mbyllur. Vetëm super admini mund ta rihapë.', code: 'RTP_LOCKED' });
+  await logAudit(req.user, 'CASINO_SITE_RTP', req.user.id, { before: before?.rtp ?? null, after: saved.rtp });
+  res.json({ needed: false, rtp: saved.rtp, locked: true });
+});
+router.get('/casino/site-rtp', requireSuperAdmin, async (_req, res) => { res.json({ admins: await listSiteRtp() }); });
+router.post('/casino/site-rtp/:adminId/reopen', requireSuperAdmin, async (req, res) => {
+  const s = await reopenSiteRtp(req.params.adminId);
+  if (!s) return res.status(404).json({ error: 'Ky admin nuk e ka vendosur ende RTP-në' });
+  await logAudit(req.user, 'CASINO_SITE_RTP_REOPEN', req.params.adminId, { rtp: s.rtp });
+  res.json({ admins: await listSiteRtp() });
+});
 router.get('/casino/global', requireSuperAdmin, async (req, res) => { res.json(await getGlobalProfile()); });
 router.put('/casino/global', requireSuperAdmin, async (req, res) => {
   try {
@@ -1857,7 +1880,7 @@ router.post('/casino/profiles/:key/reset', requireSuperAdmin, async (req, res) =
   res.json({ profiles: await withMeasured(await getAllProfiles()) });
 });
 router.get('/casino/profiles-audit', requireSuperAdmin, async (req, res) => {
-  const { rows } = await pool.query(`SELECT actor_username, action, target, details, created_at FROM audit_log WHERE action IN ('CASINO_PROFILE','CASINO_PROFILE_RESET','CASINO_GLOBAL') ORDER BY created_at DESC LIMIT 40`);
+  const { rows } = await pool.query(`SELECT actor_username, action, target, details, created_at FROM audit_log WHERE action IN ('CASINO_PROFILE','CASINO_PROFILE_RESET','CASINO_GLOBAL','CASINO_SITE_RTP','CASINO_SITE_RTP_REOPEN') ORDER BY created_at DESC LIMIT 40`);
   res.json({ entries: rows });
 });
 // Everything that was played in the casino starts again from zero (server/casinoHistory.js): nothing is deleted, no balance changes.

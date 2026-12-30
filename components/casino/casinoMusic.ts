@@ -1,6 +1,6 @@
 // Relaxed lounge music for the casino, synthesised live with the Web Audio API (no audio files, nothing to license).
 // A warm pad plays a slow chord loop, with a soft bass and a gentle pluck melody on top. It starts after the first
-// tap/click inside the casino (browsers block autoplay) unless the player turned it off; the choice is remembered.
+// tap/click inside the casino (browsers block autoplay) only if the player turned it on; the choice is remembered.
 const KEY = 'casinoMusic';
 const BPM = 76;
 const BEAT = 60 / BPM;
@@ -17,7 +17,7 @@ let nextBar = 0;
 let bar = 0;
 let running = false;
 
-export const musicPref = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
+export const musicPref = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 export const setMusicPref = (v: boolean) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* ignore */ } };
 
 function note(c: AudioContext, dest: AudioNode, freq: number, t: number, dur: number, type: OscillatorType, vol: number, attack: number) {
@@ -53,8 +53,12 @@ function pump() {
   while (nextBar < ctx.currentTime + 1.2) { scheduleBar(ctx, nextBar); nextBar += BEAT * 4; }
 }
 
+let held = false;
+/** A slot has its own music: the lounge is silent while one is open. */
+export function holdMusic(on: boolean) { const was = running || held; held = on; if (on) stopMusic(); else if (was && musicPref()) startMusic(); }
+
 export function startMusic() {
-  if (running) return;
+  if (running || held) return;
   const C = (window as any).AudioContext || (window as any).webkitAudioContext;
   if (!C) return;
   if (!ctx) ctx = new C();

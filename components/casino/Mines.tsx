@@ -22,7 +22,7 @@ const Mines: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
   const playing = roundId !== null;
 
   const start = async () => {
-    if (busy || stake < 1) return;
+    if (busy || stake < 10) return;
     if (userBalance < stake) { setMessage('Insufficient Funds'); return; }
     setBusy(true);
     try {

@@ -126,7 +126,7 @@ const CasinoProfilesPanel: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead><tr className="text-brand-textMuted text-left">
-                <th className="pr-2">Game</th><th className="pr-2">Hit %</th><th className="pr-2">RTP %</th><th className="pr-2" title="1 = flat payouts (few big wins), 5 = the game's own shape (rare, huge big wins)">Volatility 1-5</th><th className="pr-2">Min</th><th className="pr-2">Max</th><th className="pr-2">Max win x</th>
+                <th className="pr-2">Game</th><th className="pr-2">Hit %</th><th className="pr-2">RTP %</th><th className="pr-2" title="1 = flat payouts (few big wins), 5 = the game's own shape (rare, huge big wins)">Volatility 1-5</th><th className="pr-2" title="In lek. A bet in euro starts at 0.20 €">Min (L)</th><th className="pr-2">Max</th><th className="pr-2">Max win x</th>
                 <th className="pr-2">Natural hit / RTP / volatility</th><th />
               </tr></thead>
               <tbody>

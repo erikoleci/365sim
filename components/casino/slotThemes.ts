@@ -31,7 +31,7 @@ export const captionsOf = (id: string): Record<string, string> => ({ ...(WILD_TE
 // Aztec Sun's tiles are wide pictures inside a square file: only the middle is used.
 export const zoomOf = (id: string): number | undefined => (id === 'aztec-sun' ? 0.52 : undefined);
 // Games whose symbols are cut out pictures: they stand free on dark reels instead of on tiles.
-const FREE = says('boost-sevens royal-fruits neon-fruits fruit-tower clover-cash emerald-vault wild-kingdom hall-of-legends');
+const FREE = says('fire-fruits-40 boost-sevens royal-fruits neon-fruits fruit-tower clover-cash emerald-vault wild-kingdom hall-of-legends');
 export const isFree = (id: string) => FREE.has(id);
 // Games with a landscape backdrop made for a full page: shown sharp. The older backdrops are narrow pictures and stay soft.
 const WIDE_BG = says('boost-sevens royal-fruits neon-fruits fruit-tower clover-cash emerald-vault wild-kingdom hall-of-legends');

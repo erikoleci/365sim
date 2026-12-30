@@ -33,7 +33,7 @@ const DragonTiger: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) =>
   const [burst, setBurst] = useState(0);
 
   const deal = async () => {
-    if (busy || stake < 1) return;
+    if (busy || stake < 10) return;
     if (userBalance < stake) { setMessage('Insufficient Funds'); return; }
     setBusy(true); setMood('spinning');
     try {

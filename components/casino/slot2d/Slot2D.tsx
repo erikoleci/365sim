@@ -63,7 +63,7 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
         onReelStop: (_, col) => { if (col.includes('SCATTER')) { tone(880, 0.25, 'triangle', 0.09); tone(1320, 0.3, 'triangle', 0.07, 0.08); } else sfx.stop(); },
         onTease: () => { for (let i = 0; i < 14; i += 1) tone(240 + i * 34, 0.1, 'sawtooth', 0.025, i * 0.12); },
       });
-      engine.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); setLoaded(1);
+      engine.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); void e.warm().then(() => { if (!off) setLoaded(1); });
     }).catch((e) => setMsg(e.message));
     return () => { off = true; alive.current = false; ro?.disconnect(); engine.current?.destroy(); engine.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

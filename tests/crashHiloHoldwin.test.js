@@ -170,17 +170,6 @@ describe('live feed privacy', () => {
   });
 });
 
-import { simulatedFeed } from '../server/liveSim.js';
-describe('live preview simulation', () => {
-  it('is deterministic per moment, recent, and flagged as simulated', () => {
-    const now = 1_800_000_000_000;
-    const a = simulatedFeed(now); const b = simulatedFeed(now);
-    expect(a).toEqual(b);
-    expect(a.length).toBeGreaterThan(10);
-    a.forEach((f) => { expect(f.simulated).toBe(true); expect(f.at).toBeLessThanOrEqual(now); });
-  });
-});
-
 import * as lr from '../server/liveRoulette.js';
 describe('live roulette', () => {
   it('phases follow the clock', () => {
@@ -201,17 +190,6 @@ describe('live roulette', () => {
   it('settles several bets at once', () => {
     expect(lr.settleBets({ RED: 10, '7': 5, EVEN: 10 }, 7)).toBe(20 + 180);
     expect(lr.settleBets({ RED: 10, ODD: 10 }, 0)).toBe(0);
-  });
-});
-
-import { simulatedPlaying } from '../server/liveSim.js';
-describe('slot player counts', () => {
-  it('are stable, positive and drift over time', () => {
-    const ids = ['hot-fruits', 'lucky-dragon'];
-    const a = simulatedPlaying(ids, 1_800_000_000_000);
-    expect(simulatedPlaying(ids, 1_800_000_000_000)).toEqual(a);
-    ids.forEach((i) => expect(a[i]).toBeGreaterThan(1));
-    expect(simulatedPlaying(ids, 1_800_000_000_000 + 300000)).not.toEqual(a);
   });
 });
 

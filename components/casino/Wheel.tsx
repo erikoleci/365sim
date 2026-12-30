@@ -62,29 +62,32 @@ const Wheel: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
         <button onClick={() => { setSound(!snd); setSnd(!snd); }} className="text-sm px-2 py-1 rounded bg-white/10">{snd ? '🔊' : '🔇'}</button>
       </div>
       <div className="relative mt-4 w-full max-w-[380px] aspect-square">
-        <div className="absolute left-1/2 -top-1 z-20 -translate-x-1/2 w-0 h-0 border-l-[14px] border-r-[14px] border-t-[28px] border-l-transparent border-r-transparent border-t-yellow-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-        <svg viewBox="-170 -170 340 340" className="w-full h-full">
+        <div className="absolute left-1/2 -top-1 z-20 -translate-x-1/2 w-0 h-0 border-l-[14px] border-r-[14px] border-t-[28px] border-l-transparent border-r-transparent border-t-yellow-300" />
+        <svg viewBox="-170 -170 340 340" className="absolute inset-0 w-full h-full">
           <defs>
             <radialGradient id="hub"><stop offset="0" stopColor="#fde68a" /><stop offset="1" stopColor="#b45309" /></radialGradient>
             {Object.entries(COLORS).map(([k, [a, b]]) => (<radialGradient key={k} id={`s${String(k).replace('.', '_')}`} cx="0" cy="0" r={R} gradientUnits="userSpaceOnUse"><stop offset="0.15" stopColor={b} /><stop offset="1" stopColor={a} /></radialGradient>))}
           </defs>
           <circle r="166" fill="#111" stroke="#facc15" strokeWidth="5" />
           {Array.from({ length: 24 }, (_, i) => { const a = (i * 15 * Math.PI) / 180; return <circle key={i} cx={158 * Math.cos(a)} cy={158 * Math.sin(a)} r="3" fill={spinning && i % 2 ? '#fff7b0' : '#fde047'} />; })}
-          <g style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 5.1s cubic-bezier(0.12, 0.62, 0.12, 1)' : 'none' }}>
+        </svg>
+        {/* its own layer: turned by the graphics chip, never drawn again while it spins */}
+        <svg viewBox="-170 -170 340 340" className="absolute inset-0 w-full h-full" style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 5.1s cubic-bezier(0.12, 0.62, 0.12, 1)' : 'none', willChange: 'transform' }}>
             {paths.map((p, i) => (
               <g key={i}>
                 <path d={p.d} fill={`url(#s${String(p.m).replace('.', '_')})`} stroke="#facc15" strokeWidth="1.2" />
                 <text x={p.tx} y={p.ty} transform={`rotate(${p.rot} ${p.tx} ${p.ty})`} textAnchor="middle" dominantBaseline="middle" fill={p.m === 0 ? '#6b7280' : '#fff'} fontSize={p.m >= 3 ? 17 : 14} fontWeight="800">{p.m === 0 ? '✕' : `${p.m}x`}</text>
               </g>
             ))}
-          </g>
+        </svg>
+        <svg viewBox="-170 -170 340 340" className="absolute inset-0 w-full h-full">
           <circle r="26" fill="url(#hub)" stroke="#fff7b0" strokeWidth="3" />
         </svg>
       </div>
       <div className="h-14 flex flex-col items-center justify-center text-center">
         {win > 0 ? <div className="text-2xl font-extrabold text-brand-yellow win-pop">{msg} · You won <CountUp value={win} format={(v) => `${v.toFixed(2)} L`} /></div> : <div className="text-lg font-bold text-gray-100">{msg}</div>}
       </div>
-      <div className="mb-3"><StakeInput value={stake} onChange={setStake} min={1} max={100000000} presets={STAKES} unit="L" balance={userBalance} disabled={spinning} /></div>
+      <div className="mb-3"><StakeInput value={stake} onChange={setStake} min={10} max={100000000} presets={STAKES} unit="L" balance={userBalance} disabled={spinning} /></div>
       <button onClick={spin} disabled={spinning || userBalance < stake} className="w-full max-w-sm py-3 rounded-xl font-extrabold text-lg bg-gradient-to-b from-green-500 to-green-700 hover:from-green-400 text-white disabled:opacity-50 shadow-lg">{spinning ? '...' : `SPIN · ${stake} L`}</button>
       <div className="text-[11px] text-gray-400 mt-2">Balance: <b className="tabular-nums text-white">{userBalance.toFixed(2)} L</b> · every segment has the same chance</div>
     </div>

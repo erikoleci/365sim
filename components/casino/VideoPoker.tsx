@@ -135,9 +135,9 @@ const VideoPoker: React.FC<VideoPokerProps> = ({ onSetBalance, userBalance, onCl
           {gameStage === 'BET' || gameStage === 'OVER' ? (
               <div className="flex gap-4 items-center">
                   <div className="flex items-center gap-2">
-                       <button onClick={() => setStake(Math.max(1, stake - 5))} className="w-8 h-8 bg-blue-800 text-white rounded font-bold">-</button>
+                       <button onClick={() => setStake(Math.max(10, stake - 10))} className="w-8 h-8 bg-blue-800 text-white rounded font-bold">-</button>
                        <span className="text-white font-bold w-8 text-center">{stake}</span>
-                       <button onClick={() => setStake(stake + 5)} className="w-8 h-8 bg-blue-800 text-white rounded font-bold">+</button>
+                       <button onClick={() => setStake(stake + 10)} className="w-8 h-8 bg-blue-800 text-white rounded font-bold">+</button>
                   </div>
                   <button 
                     onClick={gameStage === 'OVER' ? reset : deal}

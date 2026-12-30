@@ -918,6 +918,14 @@ export async function adminSetCasinoAccess(mode: CasinoMode) {
 }
 export interface CasinoReportRow { game: string; currency: 'ALL' | 'EUR'; rounds: number; staked: number; paid: number; houseResult: number }
 export interface CasinoHistory { from: number | null; canUndo: boolean }
+export interface MyCasinoRtp { needed: boolean; rtp: number | null; locked: boolean }
+export const adminMyCasinoRtp = () => request<MyCasinoRtp>('/admin/casino/my-rtp');
+export const adminSetMyCasinoRtp = (percent: number) => request<MyCasinoRtp>('/admin/casino/my-rtp', { method: 'PUT', body: JSON.stringify({ percent }) });
+export interface SiteRtp { id: string; name: string; username: string; rtp: number | null; at: number | null; open: boolean }
+export const adminSiteRtps = () => request<{ admins: SiteRtp[] }>('/admin/casino/site-rtp');
+export const adminReopenSiteRtp = (id: string) => request<{ admins: SiteRtp[] }>(`/admin/casino/site-rtp/${encodeURIComponent(id)}/reopen`, { method: 'POST' });
+export interface LiveTable { table: number; demo: true; player: string; game: string; name: string; currency: 'ALL' | 'EUR'; stake: number; round: number; grid: string[][]; payout: number; multiplier: number }
+export const casinoLiveSlots = () => request<{ tables: LiveTable[] }>('/casino/live-slots');
 export async function adminCasinoReport() { return request<{ rows: CasinoReportRow[]; history: CasinoHistory }>('/admin/casino/report'); }
 export async function adminResetCasinoHistory() { return request<{ history: CasinoHistory }>('/admin/casino/history/reset', { method: 'POST' }); }
 export async function adminUndoCasinoHistory() { return request<{ history: CasinoHistory }>('/admin/casino/history/undo', { method: 'POST' }); }
@@ -942,7 +950,7 @@ export interface SlotModelRound { frames: SlotFrameData[]; payout: number; freeS
 export interface SlotSpin { grid: string[][]; wins: { line: number; symbol: string; count: number; pay: number }[]; scatters: number; free: boolean; win: number; boost?: number }
 export interface SlotRound { spins: SlotSpin[]; payout: number; freeSpins: number; demo: boolean; balance?: number; balanceEur?: number }
 export async function casinoSlotGames() {
-  return request<{ games: VideoSlotInfo[]; stakes: { ALL: number[]; EUR: number[] }; demo: boolean; playing?: Record<string, number>; popular?: string[]; simulatedPlayers?: boolean }>('/casino/slot-games');
+  return request<{ games: VideoSlotInfo[]; stakes: { ALL: number[]; EUR: number[] }; demo: boolean; playing?: Record<string, number>; popular?: string[] }>('/casino/slot-games');
 }
 export async function casinoSlotModelSpin(id: string, stake: number, currency: 'ALL' | 'EUR') {
   return request<SlotModelRound>(`/casino/slot-games/${id}/spin`, { method: 'POST', body: JSON.stringify({ stake, currency }) });
@@ -1102,15 +1110,15 @@ export async function casinoCupsPlay(stake: number, cup: number) {
   return request<{ start: number; swaps: [number, number][]; final: number; won: boolean; payout: number; multiplier: number; balance: number }>('/casino/cups/play', { method: 'POST', body: JSON.stringify({ stake, cup }) });
 }
 
-export type LiveWin = { simulated?: boolean; game: string; currency: 'ALL' | 'EUR'; stake: number; payout: number; multiplier: number; at: number; player: string };
+export type LiveWin = { game: string; currency: 'ALL' | 'EUR'; stake: number; payout: number; multiplier: number; at: number; player: string };
 export async function casinoLive() {
-  return request<{ feed: LiveWin[]; playersLastHour: number; roundsLastHour: number; preview?: boolean }>('/casino/live');
+  return request<{ feed: LiveWin[]; playersLastHour: number; roundsLastHour: number }>('/casino/live');
 }
 
 // ---- Live Roulette ----
 export type LiveRouletteState = {
   serverNow: number; round: number; phase: 'betting' | 'spin'; msLeft: number; cycleMs: number; betMs: number; result: number | null; history: number[];
-  myBets: Record<string, number>; settled: { round: number; result: number; staked: number; payout: number }[]; balance: number; tablePlayers?: number; simulatedPlayers?: boolean;
+  myBets: Record<string, number>; settled: { round: number; result: number; staked: number; payout: number }[]; balance: number;
 };
 export async function casinoLiveRouletteState() { return request<LiveRouletteState>('/casino/live-roulette/state'); }
 export async function casinoLiveRouletteBet(round: number, bets: Record<string, number>) {
@@ -1120,7 +1128,7 @@ export async function casinoLiveRouletteBet(round: number, bets: Record<string, 
 // ---- Live Horse Race ----
 export type LiveHorsesState = {
   serverNow: number; round: number; phase: 'betting' | 'race'; msLeft: number; cycleMs: number; betMs: number; order: number[] | null; winners: number[];
-  myBets: Record<string, number>; settled: { round: number; order: number[]; staked: number; payout: number }[]; balance: number; tablePlayers?: number; simulatedPlayers?: boolean; horses: Horse[];
+  myBets: Record<string, number>; settled: { round: number; order: number[]; staked: number; payout: number }[]; balance: number; horses: Horse[];
 };
 export async function casinoLiveHorsesState() { return request<LiveHorsesState>('/casino/live-horses/state'); }
 export async function casinoLiveHorsesBet(round: number, bets: Record<string, number>) {
@@ -1135,7 +1143,7 @@ export async function casinoDogsRace(stake: number, dog: number, token?: string)
 }
 export type LiveDogsState = {
   serverNow: number; round: number; phase: 'betting' | 'race'; msLeft: number; cycleMs: number; betMs: number; order: number[] | null; winners: number[];
-  myBets: Record<string, number>; settled: { round: number; order: number[]; staked: number; payout: number }[]; balance: number; tablePlayers?: number; simulatedPlayers?: boolean; runners: Dog[]; forecast?: (number | null)[][];
+  myBets: Record<string, number>; settled: { round: number; order: number[]; staked: number; payout: number }[]; balance: number; runners: Dog[]; forecast?: (number | null)[][];
 };
 export async function casinoLiveDogsState() { return request<LiveDogsState>('/casino/live-dogs/state'); }
 export async function casinoLiveDogsBet(round: number, bets: Record<string, number>) {
@@ -1146,7 +1154,7 @@ export async function casinoLiveDogsBet(round: number, bets: Record<string, numb
 export type LiveCrashState = {
   serverNow: number; round: number; phase: 'betting' | 'flight' | 'crashed'; msLeft: number; t: number; cycleMs: number; betMs: number; growth: number; crashPoint: number | null;
   history: number[]; my: { round: number; auto: number | null; stake: number } | null;
-  settled: { round: number; crashPoint: number; staked: number; payout: number; multiplier: number }[]; balance: number; tablePlayers?: number; simulatedPlayers?: boolean;
+  settled: { round: number; crashPoint: number; staked: number; payout: number; multiplier: number }[]; balance: number;
 };
 export async function casinoLiveCrashState() { return request<LiveCrashState>('/casino/live-crash/state'); }
 export async function casinoLiveCrashBet(round: number, stake: number, autoCashout?: number | null) {
@@ -1157,7 +1165,7 @@ export async function casinoLiveCrashCashout() {
 }
 export type LiveKenoState = {
   serverNow: number; round: number; phase: 'betting' | 'draw'; msLeft: number; cycleMs: number; betMs: number; drawn: number[] | null; tickets: { round: number; picks: number[]; stake: number }[];
-  settled: { round: number; drawn: number[]; hits: number; staked: number; payout: number; multiplier: number }[]; balance: number; tablePlayers?: number; simulatedPlayers?: boolean;
+  settled: { round: number; drawn: number[]; hits: number; staked: number; payout: number; multiplier: number }[]; balance: number;
 };
 export async function casinoLiveKenoState() { return request<LiveKenoState>('/casino/live-keno/state'); }
 export async function casinoLiveKenoBet(round: number, stake: number, picks: number[]) {

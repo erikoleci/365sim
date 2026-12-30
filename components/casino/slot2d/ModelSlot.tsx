@@ -86,7 +86,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
         style: STYLE[model], color: game.color, lite, coinText: (c: Coin) => c.jackpot ?? short(c.value), captions: model === 'blast' ? {} : { WILD: 'WILD', ...(model === 'coins' ? {} : { SCATTER: model === 'wheel' ? 'WHEEL' : 'BONUS' }) },
         onStop: (_, col) => { if (col.includes('SCATTER')) tone(880, 0.22, 'triangle', 0.08); else sfx.stop(); },
       });
-      board.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); setLoaded(1);
+      board.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); void e.warm().then(() => { if (!off) setLoaded(1); });
     }).catch((e) => setMsg(e.message));
     return () => { off = true; alive.current = false; ro?.disconnect(); board.current?.destroy(); board.current = null; pickAt.current?.(-1); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

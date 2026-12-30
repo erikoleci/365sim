@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import CountUp from '../CountUp';
 import StakeInput from '../StakeInput';
-import { soundOn, setSound, sfx } from '../slotSound';
+import { inSlot, soundOn, setSound, sfx } from '../slotSound';
+import { startSlotMusic, stopSlotMusic } from '../slotMusic';
+import { holdMusic } from '../casinoMusic';
 import { useLiteMode } from '../../../utils/liteMode';
 import Sparks from './Sparks';
 import SlotBg from './SlotBg';
@@ -71,7 +73,8 @@ const SlotFrame: React.FC<Props> = (p) => {
   const [holding, setHolding] = useState(false);
   const [auto, setAuto] = useState(0);
   const [panel, setPanel] = useState<'' | 'pay' | 'bet' | 'auto'>('');
-  const [snd, setSnd] = useState(soundOn());
+  const [snd, setSnd] = useState(() => { inSlot(true); return soundOn(); });
+  useEffect(() => { inSlot(true); holdMusic(true); return () => { stopSlotMusic(); inSlot(false); holdMusic(false); }; }, []);
   const lite = useLiteMode();
   const holdTimer = useRef(0);
   const heldSpin = useRef(false);
@@ -86,7 +89,7 @@ const SlotFrame: React.FC<Props> = (p) => {
     const t = window.setInterval(() => { const v = Math.min(100, Math.round(Math.min(loaded.current, (Date.now() - t0) / LOAD_MS) * 100)); setBar(v); if (v >= 100) window.clearInterval(t); }, 50);
     return () => { alive.current = false; window.clearInterval(t); if (wentFull.current && document.fullscreenElement) { try { window.screen.orientation.unlock(); } catch { /* ignore */ } void document.exitFullscreen().catch(() => {}); } };
   }, []);
-  const begin = () => { if (!ready || started) return; sfx.click(); setStarted(true); void goLandscape().then((on) => { wentFull.current = on; if (on && !alive.current) void document.exitFullscreen().catch(() => {}); }); };
+  const begin = () => { if (!ready || started) return; sfx.click(); setStarted(true); if (soundOn()) startSlotMusic(p.name); void goLandscape().then((on) => { wentFull.current = on; if (on && !alive.current) void document.exitFullscreen().catch(() => {}); }); };
 
   const go = async (quick: boolean) => {
     if (busy || !started) return;
@@ -138,7 +141,7 @@ const SlotFrame: React.FC<Props> = (p) => {
 
       <div className="s2-bar">
         <div className="s2-tools">
-          <button type="button" className="s2-sq" aria-label={snd ? 'Sound off' : 'Sound on'} onClick={() => { setSound(!snd); setSnd(!snd); }}><Icon d={snd ? I.on : I.off} /></button>
+          <button type="button" className="s2-sq" aria-label={snd ? 'Sound off' : 'Sound on'} onClick={() => { setSound(!snd); setSnd(!snd); if (snd) stopSlotMusic(); else startSlotMusic(p.name); }}><Icon d={snd ? I.on : I.off} /></button>
           <button type="button" className="s2-sq" aria-label="Paytable and rules" onClick={() => toggle('pay')}><Icon d={I.menu} /></button>
         </div>
         <div className="s2-left">

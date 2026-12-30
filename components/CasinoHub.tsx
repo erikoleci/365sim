@@ -1,5 +1,4 @@
 import { startMusic, stopMusic, musicPref, setMusicPref } from './casino/casinoMusic';
-import LiveWins from './casino/LiveWins';
 import GameBoundary from './casino/GameBoundary';
 import DogRace from './casino/DogRace';
 import LiveDogs from './casino/LiveDogs';
@@ -74,6 +73,8 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   const [hz, setHz] = useState<AgStatus | null>(null); // HZURA GAME, a section of its own
   const [section, setSection] = useState<'own' | 'ag' | 'hz' | 'demo' | 'soft'>('own');
   const [providerGame, setProviderGame] = useState<AgGame | null>(null); // a provider's game picked in our lobby: its section opens it, through its own launch
+  const [slotsPage, setSlotsPage] = useState(false); // "Slots" of the top bar: a page with nothing but the slots
+  useEffect(() => { const on = (e: Event) => { setSlotsPage((e as CustomEvent).detail === 'slots'); setProviderGame(null); setSection('own'); window.scrollTo(0, 0); }; window.addEventListener('casino-page', on); return () => window.removeEventListener('casino-page', on); }, []);
   const goTo = (s: typeof section, g: AgGame | null = null) => { setProviderGame(g); setSection(s); window.scrollTo(0, 0); };
   const [soft, setSoft] = useState<SoftStatus | null>(null);
   useEffect(() => { softStatus().then((s) => setSoft(s.visible ? s : null)).catch(() => setSoft(null)); }, []); // super admin only: others get 403 and see nothing
@@ -133,7 +134,7 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
       <Entrance />
       {musicBtn}
       {loadingTile && <GameLoader name={loadingTile.name} img={loadingTile.img} art={loadingTile.art} onDone={() => { setActiveGame(loadingTile.game); setLoadingTile(null); }} />}
-      {(ag || hz || demo || soft) && (
+      {(ag || hz || demo || soft) && !slotsPage && (
         <div className="ag-switch" role="group" aria-label={t('Kazino')}>
           {ownShown && <button type="button" aria-pressed={section === 'own'} onClick={() => goTo('own')}>{t('Lojërat tona')}</button>}
           {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => goTo('ag')}>{'AG GAME'}</button>}
@@ -143,7 +144,7 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
         </div>
       )}
       {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} />   : hz && section === 'hz' ? <AgCasino key="hz" startWith={providerGame} api={hzuraApi} title="HZURA GAME" status={hz} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ag && section === 'ag' ? <AgCasino key="ag" startWith={providerGame} status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ownShown ? <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
-        onBalances={onSetBalance} providers={[
+        onBalances={onSetBalance} slotsPage={slotsPage} providers={[
           ...(ag ? [{ id: 'ag' as const, name: 'AG GAME', lobby: agLobby, games: agGames, open: (g: AgGame | null) => goTo('ag', g) }] : []),
           ...(hz ? [{ id: 'hz' as const, name: 'HZURA GAME', lobby: hzuraApi.lobby, games: hzuraApi.games, open: (g: AgGame | null) => goTo('hz', g) }] : []),
         ]} /> : <div className="text-center text-gray-400 py-16 text-sm">{t('Kazinoja nuk është e hapur tani.')}</div>}

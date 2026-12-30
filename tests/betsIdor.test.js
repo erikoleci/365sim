@@ -33,7 +33,7 @@ const mocks = vi.hoisted(function () {
 
   function query(sql, params = []) {
     const s = String(sql);
-    if (s.startsWith('SELECT id, role, is_active FROM users WHERE id = $1')) {
+    if (s.startsWith('SELECT id, role, is_active, admin_id FROM users WHERE id = $1')) {
       const row = users.get(params[0]);
       return Promise.resolve({ rows: row ? [row] : [] });
     }

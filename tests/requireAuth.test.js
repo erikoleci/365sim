@@ -12,7 +12,7 @@ const mocks = vi.hoisted(function () {
   reset();
   function query(sql, params = []) {
     const s = String(sql);
-    if (s.startsWith('SELECT id, role, is_active FROM users WHERE id = $1')) {
+    if (s.startsWith('SELECT id, role, is_active, admin_id FROM users WHERE id = $1')) {
       const row = users.get(params[0]);
       return Promise.resolve({ rows: row ? [row] : [] });
     }
@@ -50,7 +50,7 @@ describe('requireAuth - re-validates against the DB on every request', () => {
     const { req, res, next } = fakeReqRes(token);
     await requireAuth(req, res, next);
     expect(next).toHaveBeenCalledOnce();
-    expect(req.user).toEqual({ id: 'user-1', username: 'alice', role: 'USER' });
+    expect(req.user).toEqual({ id: 'user-1', username: 'alice', role: 'USER', adminId: null });
   });
 
   it('rejects a token for an account that has since been disabled (does not wait for token expiry)', async () => {

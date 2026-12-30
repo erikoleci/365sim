@@ -8,6 +8,7 @@ import SupportInbox from './SupportInbox';
 import HierarchyPanel from './HierarchyPanel';
 import CommissionReport from './CommissionReport';
 import CasinoResults, { useCasinoVisible } from './CasinoResults';
+import SiteRtpPrompt from './SiteRtpPrompt';
 import CasinoAdmin from './CasinoAdmin';
 import AdminCreditLedger from './AdminCreditLedger';
 import MyCredits from './MyCredits';
@@ -219,6 +220,7 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
         </button>
       </header>
 
+      {!isSuper && <SiteRtpPrompt />}
       <nav className="flex gap-1 px-2 sm:px-4 pt-3 border-b border-[#333] overflow-x-auto whitespace-nowrap">
         {(isSuper ? ['reports', 'admins', 'credit', 'agentcredit', 'hierarchy', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'cancels', 'oddstrim', 'vc', 'feed', 'casino'] as const : ['reports', 'mycredit', 'agentcredit', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'oddstrim'] as const).filter((k) => (k !== 'casinoresults' || casinoVisible) && (k !== 'oddstrim' || isSuper || trimAllowed)).map((tabKey) => (
           <button

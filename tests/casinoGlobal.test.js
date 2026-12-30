@@ -25,10 +25,10 @@ describe('global casino setting', () => {
   });
   it('replaces what was saved per game before, but keeps limits and max win', async () => {
     const m = await mod();
-    await m.saveProfile('slot:hot-fruits', { hitFrequency: 0.5, rtp: 0.9, minBet: 5, maxWinMultiplier: 3000 });
+    await m.saveProfile('slot:hot-fruits', { hitFrequency: 0.5, rtp: 0.9, minBet: 20, maxWinMultiplier: 3000 });
     await m.saveGlobalProfile({ hitFrequency: 0.2, rtp: 0.4 });
     const p = await m.getProfile('slot:hot-fruits');
-    expect(p.hitFrequency).toBe(0.2); expect(p.rtp).toBe(0.4); expect(p.minBet).toBe(5); expect(p.maxWinMultiplier).toBe(3000);
+    expect(p.hitFrequency).toBe(0.2); expect(p.rtp).toBe(0.4); expect(p.minBet).toBe(20); expect(p.maxWinMultiplier).toBe(3000);
   });
   it('one game can still be tuned apart afterwards', async () => {
     const m = await mod();

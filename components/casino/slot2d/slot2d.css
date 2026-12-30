@@ -46,7 +46,7 @@
 .s2-mid { min-width: 0; display: grid; justify-items: center; gap: 6px; }
 .s2-win { padding: 0; } .s2-win label { font-size: 13px; line-height: 1; min-height: 13px; } .s2-win b { font-size: 27px; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .8); } .s2-win.on b { color: #ffe45c; font-size: 32px; } .s2-win b i { font-style: normal; font-size: 21px; }
 .s2-win em { font-style: normal; font-size: 16px; white-space: normal; color: #ffc9c9; }
-.s2-chips { display: flex; gap: 7px; max-width: 100%; }
+.s2-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 100%; height: 46px; overflow: hidden; /* the amounts that do not fit in the row stay out instead of lying under the buttons */ }
 .s2-chips button { min-width: 74px; height: 46px; padding: 0 10px; border: 2px solid rgba(255, 255, 255, .85); border-radius: 9px; background: rgba(5, 1, 2, .55); color: #fff; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .s2-chips button[aria-pressed=true] { background: var(--btn); }
 
@@ -86,7 +86,7 @@
 
 
 /* windows that are not very wide */
-@container s2 (max-width: 1250px) { .s2-bar { padding-right: 296px; gap: 10px; } .s2-spin { width: 124px; height: 124px; } .s2-spin svg { width: 106px; height: 106px; } .s2-spin small { font-size: 21px; } .s2-controls { gap: 9px; right: 14px; } .s2-chips button { min-width: 54px; height: 40px; font-size: 16px; padding: 0 6px; } .s2-balance, .s2-bet .s2-box { min-width: 128px; padding: 4px 8px; } .s2-box b { font-size: 20px; } }
+@container s2 (max-width: 1250px) { .s2-bar { padding-right: 296px; gap: 10px; } .s2-spin { width: 124px; height: 124px; } .s2-spin svg { width: 106px; height: 106px; } .s2-spin small { font-size: 21px; } .s2-controls { gap: 9px; right: 14px; } .s2-chips { height: 40px; } .s2-chips button { min-width: 54px; height: 40px; font-size: 16px; padding: 0 6px; } .s2-balance, .s2-bet .s2-box { min-width: 128px; padding: 4px 8px; } .s2-box b { font-size: 20px; } }
 /* narrow windows (phones get the turned landscape page instead) */
 @container s2 (max-aspect-ratio: 1/1) {
   .s2 { grid-template-rows: 15% minmax(0, 1fr) auto; }

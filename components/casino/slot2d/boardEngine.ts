@@ -27,6 +27,7 @@ export class Board {
   private wins: WinShown[] = []; private marked = new Set<string>(); private winAt = 0;
   private speed = 1; private rings: { c: number; r: number; u: number }[] = [];
   private names: string[];
+  private trying: (() => void) | null = null;
   private pace = new Pace(); private active: boolean[] = []; private half = false;
   private ready = new Map<string, HTMLCanvasElement>(); // symbols at the size they are shown, with their caption: plain, turning (smeared) and shining
   private labels = new Map<string, HTMLCanvasElement>(); private plate: { key: string; pic: HTMLCanvasElement } | null = null; // the board behind the symbols
@@ -36,7 +37,7 @@ export class Board {
     this.g = canvas.getContext('2d')!; this.grid = grid; this.names = Object.keys(pics).filter((n) => n !== 'WILD' && n !== 'SCATTER');
     this.resize(); this.raf = requestAnimationFrame(this.tick);
   }
-  destroy() { this.dead = true; cancelAnimationFrame(this.raf); this.anims.splice(0).forEach((a) => a.done()); }
+  destroy() { this.dead = true; this.trying?.(); cancelAnimationFrame(this.raf); this.anims.splice(0).forEach((a) => a.done()); }
   setSpeed(s: number) { this.speed = s; }
   resize() {
     const k = Math.min(this.o.lite ? 1.25 : 2, window.devicePixelRatio || 1) * this.pace.quality; const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450; const f = Math.min(1, 2400 / (w * k));
@@ -85,6 +86,8 @@ export class Board {
   /** Every column starts to turn (`keep` = columns that stay). */
   start() { this.clear(); this.coins.clear(); this.hold = false; this.reel = this.grid.map((col) => ({ pos: 0, v: 0, strip: [...Array.from({ length: 14 }, () => this.any()), ...col] })); }
   private any() { return this.names[Math.floor(Math.random() * this.names.length)]; }
+  /** Turns the columns behind the loading screen to see how fast this phone is (Pace.trial). */
+  warm(): Promise<void> { return new Promise((ok) => { this.start(); this.trying = () => { this.trying = null; this.reel = []; this.dirty = true; ok(); }; }); }
   get turning() { return this.reel.some(Boolean); }
 
   /** Lands the columns on `grid`, one after the other. `over` = pictures that glide on top meanwhile (walking wilds). */
@@ -134,9 +137,10 @@ export class Board {
 
   // ---- drawing --------------------------------------------------------------------------------------------------------
   private tick = (now: number) => {
-    if (this.dead) return;
+    if (this.dead) return; this.raf = requestAnimationFrame(this.tick); // asked for first: a frame that fails never stops the board
     const ms = this.last ? now - this.last : 0; const dt = Math.min(0.05, ms / 1000); this.last = now; this.clock += dt;
-    if (this.turning || this.anims.length) this.pace.frame(ms); else if (this.pace.settle()) this.resize();
+    if (this.trying) { const what = this.pace.trial(ms); if (what === 'size') { this.resize(); } else if (what === 'done') this.trying(); }
+    else if (this.turning || this.anims.length) this.pace.frame(ms); else if (this.pace.settle()) this.resize();
     const list = this.anims; this.anims = []; const ended: Anim[] = [];
     for (const a of list) { a.t += dt; a.draw(Math.min(1, a.t / a.d)); if (a.t >= a.d) ended.push(a); else this.anims.push(a); }
     this.reel.forEach((r) => { if (r) { r.v = Math.min(26, r.v + dt * 120); r.pos += r.v * dt * this.speed; } });
@@ -147,7 +151,6 @@ export class Board {
       this.draw(now2.map((x, c) => x || !!this.active[c])); this.active = now2;
     } else if (list.length || this.turning || this.dirty || (this.marked.size && this.half)) { this.dirty = false; this.active = this.grid.map(() => true); this.draw(); }
     ended.forEach((a) => a.done());
-    this.raf = requestAnimationFrame(this.tick);
   };
 
   private back() {

@@ -15,23 +15,33 @@ export function glowOf(pic: HTMLCanvasElement, color: string): HTMLCanvasElement
 }
 
 const KEY = 'slotQuality'; const STEPS = [1, 0.75, 0.55];
-const load = () => { try { const v = Number(localStorage.getItem(KEY)); return v >= 1 && v <= 2 ? v : 0; } catch { return 0; } };
+const load = () => { try { const v = localStorage.getItem(KEY); return v !== null && STEPS[Number(v)] ? Number(v) : null; } catch { return null; } };
 /**
- * Watches the frames while reels turn. A phone that cannot keep up gets fewer pixels (never a slower or different game). If fewer
- * pixels do not help (a screen that only shows 30 frames, for example) the full picture comes back.
+ * Finds out how many pixels this phone can move. It is tried behind the loading screen, with real frames of the game, so already the
+ * first spin runs well; later it is still watched. A slow phone gets fewer pixels, never a slower or different game. If fewer pixels
+ * do not help (a screen that only shows 30 frames, for example) the full picture comes back.
  */
 export class Pace {
-  private step = load(); private sum = 0; private n = 0; private before = 0; private fixed = false; private want: number | null = null;
+  private step = load() ?? 0; private known = load() !== null; private sum = 0; private n = 0; private before = 0; private fixed = false; private want: number | null = null;
   get quality() { return STEPS[this.step]; }
+  private save() { this.known = true; try { localStorage.setItem(KEY, String(this.step)); } catch { /* private mode */ } }
+  /** One frame of the trial. 'size' = the canvas has to change, 'done' = the trial is over. */
+  trial(ms: number): 'go' | 'size' | 'done' {
+    this.n += 1; if (this.n > 3 && ms < 250) this.sum += ms; if (this.known) return this.n > 6 ? this.end() : 'go'; if (this.n < 16) return 'go';
+    const avg = this.sum / (this.n - 3); this.sum = 0; this.n = 0;
+    if (this.before && avg > this.before * 0.9) { this.step -= 1; this.fixed = true; this.save(); this.known = true; return 'size'; }
+    if (avg > 19.5 && this.step < STEPS.length - 1) { this.before = avg; this.step += 1; return 'size'; }
+    this.save(); return this.end();
+  }
+  private end(): 'done' { this.sum = 0; this.n = 0; this.before = 0; return 'done'; }
   frame(ms: number) {
-    if (this.fixed || ms > 250) return; this.sum += ms; this.n += 1; if (this.n < 40) return;
+    if (this.fixed || ms > 250) return; this.sum += ms; this.n += 1; if (this.n < 90) return;
     const avg = this.sum / this.n; this.sum = 0; this.n = 0;
     if (this.before && avg > this.before * 0.9) { this.want = this.step - 1; this.fixed = true; return; }
-    if (avg > 21 && this.step < STEPS.length - 1) { this.before = avg; this.want = this.step + 1; } else this.before = 0;
+    if (avg > 23 && this.step < STEPS.length - 1) { this.before = avg; this.want = this.step + 1; } else this.before = 0;
   }
   /** Called while everything stands still: true = the size has to change. */
   settle() {
-    if (this.want === null) return false; this.step = Math.max(0, this.want); this.want = null; this.sum = 0; this.n = 0;
-    try { localStorage.setItem(KEY, String(this.step)); } catch { /* private mode */ } return true;
+    if (this.want === null) return false; this.step = Math.max(0, this.want); this.want = null; this.sum = 0; this.n = 0; this.save(); return true;
   }
 }

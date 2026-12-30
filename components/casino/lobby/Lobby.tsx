@@ -5,9 +5,9 @@ import type { AgGame, AgLobbyData, AgPage } from '../../../services/agCasino';
 import { artUrl } from '../artUrl';
 import { WheelCover, KenoCover, ScratchCover, TumbleCover } from '../CasinoCovers';
 import GameCover from '../ag/GameCover';
-import LiveWins from '../LiveWins';
+import SlotsLive from '../SlotsLive';
 import SlotRoom from '../SlotRoom';
-import type { Tile } from './catalog';
+import { SLOTS_ONLY, type Tile } from './catalog';
 import { addRecent, buildEntries, CATS, favourites, filterEntries, PROVIDER, recents, recommend, saveFavourites, type CatId, type Entry } from './games';
 
 export interface LobbyProvider { id: string; name: string; lobby: () => Promise<AgLobbyData>; games: (p: { q?: string; page?: number }) => Promise<AgPage>; open: (g: AgGame | null) => void }
@@ -16,6 +16,8 @@ export interface LobbyProps {
   isOpen: (key: string) => boolean; onPlay: (t: Tile) => void; onBalances?: (lek: number, eur: number) => void;
   /** External providers this account may see; their games open in their own section, through their own launch. */
   providers: LobbyProvider[];
+  /** Only the slots: no big picture on top, no other rows. */
+  slotsPage?: boolean;
 }
 
 const ART: Record<string, React.ReactNode> = { wheel: <WheelCover />, keno: <KenoCover />, scratch: <ScratchCover />, tumble: <TumbleCover /> };
@@ -62,7 +64,7 @@ const Row: React.FC<{ title: string; note?: string; onAll?: () => void; children
   );
 };
 
-const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, onPlay, onBalances, providers }) => {
+const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, onPlay, onBalances, providers, slotsPage }) => {
   const [data, setData] = useState<Awaited<ReturnType<typeof api.casinoSlotGames>> | null>(null);
   const [failed, setFailed] = useState('');
   const [cat, setCatOnly] = useState<CatId>(last.cat); const [q, setQOnly] = useState(last.q);
@@ -71,6 +73,8 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
   const [slot, setSlot] = useState<api.VideoSlotInfo | null>(null);
   const [ext, setExt] = useState<Record<string, AgGame[]>>({});
   const listRef = useRef<HTMLDivElement>(null);
+  const wasSlots = useRef(slotsPage);
+  useEffect(() => { if (wasSlots.current === slotsPage) return; wasSlots.current = slotsPage; last = { cat: 'all', q: '' }; setCatOnly('all'); setQOnly(''); setFrom(''); }, [slotsPage]);
   const setCat = (c: CatId) => { last.cat = c; setCatOnly(c); }; const setQ = (v: string) => { last.q = v; setQOnly(v); };
   const slotsOpen = isOpen('slots');
 
@@ -86,8 +90,9 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
   }, [names, query]);
 
   const popular = useMemo(() => data?.popular ?? [], [data]);
-  const all = useMemo(() => buildEntries(data?.games ?? [], data?.playing ?? {}, popular, isOpen), [data, popular, isOpen]);
+  const all = useMemo(() => buildEntries(data?.games ?? [], data?.playing ?? {}, popular, isOpen).filter((e) => !slotsPage || e.slot || e.tile?.cat === 'slots'), [data, popular, isOpen, slotsPage]);
   const byId = useMemo(() => new Map(all.map((e) => [e.id, e])), [all]);
+  const slotIds = useMemo(() => new Set(['tumble', 'holdwin', 'sugar-cascade', ...(data?.games ?? []).map((g) => g.id)]), [data]);
   const pick = (ids: string[]) => ids.map((id) => byId.get(id)).filter((e): e is Entry => !!e);
 
   const open = useCallback((e: Entry) => { setRecent(addRecent(e.id)); if (e.slot) setSlot(e.slot); else if (e.tile) onPlay(e.tile); }, [onPlay]);
@@ -98,24 +103,25 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
 
   const home = cat === 'all' && !query && !from;
   const shown = from ? [] : filterEntries(all, cat, q, popular, favs);
-  const extShown = providers.filter((p) => (from ? p.id === from : cat === 'providers' || (cat === 'all' && query.length > 1)));
+  const extShown = providers.filter((p) => (from ? p.id === from : cat === 'providers' || (cat === 'all' && query.length > 1 && !slotsPage)));
   const first = byId.get(FIRST); const known = [...recent, ...favs]; const tips = recommend(all, known).slice(0, 16);
   const title = from ? providers.find((p) => p.id === from)?.name : query ? `Results for “${query}”` : cat === 'favorites' ? 'Favourites' : CATS.find((c) => c.id === cat)?.label;
-  const cats = CATS.filter((c) => c.id !== 'providers' || providers.length);
+  const themes = new Set<string>(all.flatMap((e) => e.themes));
+  const cats = CATS.filter((c) => (c.id === 'providers' ? providers.length > 0 && !slotsPage : ['all', 'originals', 'popular', 'new'].includes(c.id) || themes.has(c.id))); // a category without a game is not shown
 
   return (
     <div className="cz" style={slot ? { visibility: 'hidden' } : undefined /* nothing is drawn behind an open game */}>
-      <div className="cz-hero" style={{ ['--hero' as string]: `url(${artUrl('/casino/hall/hero.webp')})` } as React.CSSProperties}>
+      {slotsPage ? <div className="cz-top"><h2>Slots</h2><div className="cz-wallet" aria-label="Balance"><span>Balance</span><b>{currency === 'EUR' ? `${fmt(balanceEur)} €` : `${fmt(balance)} L`}</b>{currency === 'BOTH' && balanceEur > 0 && <b>{fmt(balanceEur)} €</b>}</div></div> : <div className="cz-hero" style={{ ['--hero' as string]: `url(${artUrl('/casino/hall/hero.webp')})` } as React.CSSProperties}>
         <div className="cz-wallet" aria-label="Balance"><span>Balance</span><b>{currency === 'EUR' ? `${fmt(balanceEur)} €` : `${fmt(balance)} L`}</b>{currency === 'BOTH' && balanceEur > 0 && <b>{fmt(balanceEur)} €</b>}</div>
         <div className="cz-hero-t"><h2><small>Casino</small>365SIM</h2><p>Enter the experience</p>
           <div>{first && <button type="button" className="cz-cta" onClick={() => open(first)}>Play {first.name}</button>}<button type="button" className="cz-cta ghost" onClick={() => go('all')}>See all {all.length || ''} games</button></div></div>
         <span className="cz-credit">Demo credits · no real money</span>
-      </div>
+      </div>}
 
       <div className="cz-bar" ref={listRef}>
         <div className="cz-tools">
           <input className="cz-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />
-          {providers.length > 0 && <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Provider"><option value="">All providers</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+          {providers.length > 0 && !slotsPage && <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Provider"><option value="">All providers</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
           <button type="button" className="cz-heart" aria-pressed={cat === 'favorites'} onClick={() => { setFrom(''); setCat(cat === 'favorites' ? 'all' : 'favorites'); }}><Icon d={HEART} fill={cat === 'favorites'} />Favourites{favs.length ? ` ${pick(favs).length}` : ''}</button>
         </div>
         <nav className="cz-cats" aria-label="Categories">{cats.map((c) => <button key={c.id} type="button" aria-pressed={cat === c.id && !from} onClick={() => { setFrom(''); setCat(c.id); }}>{c.label}</button>)}</nav>
@@ -125,12 +131,13 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
       {slotsOpen && !data && !failed && <div className="cz-grid" aria-busy="true">{Array.from({ length: 12 }, (_, i) => <div key={i} className="cz-skel" />)}</div>}
 
       {home && (data || !slotsOpen) && <>
-        <section className="cz-list"><header><h3>All games</h3><span>{all.length} games</span></header><div className="cz-grid">{cards(all)}</div></section>
+        <section className="cz-list"><header><h3>{slotsPage ? 'All slots' : 'All games'}</h3><span>{all.length} games</span></header><div className="cz-grid">{cards(all)}</div></section>
+        {!slotsPage && <>
         {pick(recent).length > 0 && <Row title="Recently played">{cards(pick(recent))}</Row>}
         {tips.length > 0 && <Row title="Recommended for you" note="Like the games you open">{cards(tips)}</Row>}
         {providers.map((p) => (ext[p.id]?.length ? <Row key={p.id} title={p.name} note="Provider games" onAll={() => p.open(null)}>{ext[p.id].slice(0, 16).map((g) => <ProviderCard key={g.code} g={g} by={p.name} onOpen={() => p.open(g)} />)}</Row> : null))}
-        <div className="cz-wins"><LiveWins /></div>
-        {data?.simulatedPlayers && <p className="cz-foot">Credits only. The live feed includes simulated players.</p>}
+        {slotsOpen && <SlotsLive onOpen={(id) => { const e = byId.get(id); if (e) open(e); }} only={SLOTS_ONLY ? slotIds : undefined} />}
+        </>}
       </>}
 
       {!home && <section className={`cz-list${cat === 'originals' && !query && !from ? ' vip' : ''}`} style={{ ['--vip' as string]: `url(${artUrl('/casino/hall/vip.webp')})` } as React.CSSProperties}>

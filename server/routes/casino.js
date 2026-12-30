@@ -4,12 +4,15 @@ import pool from '../db.js';
 import { requireAuth, JWT_SECRET } from './auth.js';
 import { historyFrom } from '../casinoHistory.js';
 import { getProfile, getCalibration, drawProfiled, outcomeScale, realRtp, validBet, slotKey, rtpFactor, betTotalOf } from '../casinoProfiles.js';
+import { siteOf } from '../casinoSiteRtp.js';
+import { liveTables } from '../liveSlots.js';
+const siteOfReq = (req) => siteOf({ id: req.user.id, role: req.user.role, admin_id: req.user.adminId });
 const RI = (n) => randomInt(n);
 const randFloat = () => randomInt(0, 1_000_000_000) / 1_000_000_000;
 // One round of a game with a math profile (server/casinoProfiles.js): decided here, before anything is shown.
 // `scale` multiplies the paid amounts and everything that shows them; `win` is whether the round pays.
-async function profiledRound(key, drawOnce, multiplierOf) {
-  const profile = await getProfile(key);
+async function profiledRound(req, key, drawOnce, multiplierOf) {
+  const profile = await getProfile(key, siteOfReq(req));
   const cal = getCalibration(key);
   const r = drawProfiled({ profile, cal, drawOnce, multiplierOf, randFloat });
   return { round: r.round, win: r.win, profile, scale: outcomeScale(profile, cal) };
@@ -23,7 +26,7 @@ const settleSpins = (spins, payout) => { if (spins.length) { const diff = round2
 const settleFrames = (frames, payout) => { const last = [...frames].reverse().find((f) => f.win > 0); if (last) last.win = round2(last.win + payout - frames.reduce((a, f) => a + f.win, 0)); return frames; };
 // What the screens show (paytables) is scaled by the same factor as what is paid.
 const scaleNumbers = (v, k) => (typeof v === 'number' ? Number((v * k).toFixed(4)) : Array.isArray(v) ? v.map((x) => scaleNumbers(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, scaleNumbers(b, k)])) : v);
-const scaleOf = async (key) => { const profile = await getProfile(key); const cal = getCalibration(key); return { profile, k: outcomeScale(profile, cal), rtp: realRtp(profile, cal) }; };
+const scaleOf = async (req, key) => { const profile = await getProfile(key, siteOfReq(req)); const cal = getCalibration(key); return { profile, k: outcomeScale(profile, cal), rtp: realRtp(profile, cal) }; };
 import { makeRaceToken, readRaceToken } from '../raceOdds.js';
 import { getCasinoAccess, canOpenCasino, getDisabledGames, gameKeyForPath, getOwnGamesOpen } from '../casinoAccess.js';
 import { PLINKO_ROWS, PLINKO_RISKS, plinkoMultipliers, minesMultiplier, MINES_TILES, dragonTigerPayout, DT_PAYOUT } from '../casinoMath.js';
@@ -44,7 +47,6 @@ import * as dogEngine from '../dogs.js';
 import * as liveDogs from '../liveDogs.js';
 import * as liveCrash from '../liveCrash.js';
 import * as liveKeno from '../liveKeno.js';
-import { simulatedFeed, simulatedPlayers, simulatedPlaying } from '../liveSim.js';
 import { normalizeCurrency, walletColumn, accountCurrencyOf, allowsCurrency, accountCurrencyError } from '../ledger.js';
 import { ALL_SLOTS, getAnySlot, playAnySlot, publicSlot, mayOpenSlot } from '../slots/all.js';
 import { scaleFrame } from '../slots/models.js';
@@ -86,13 +88,16 @@ router.use(async (req, res, next) => {
   const parts = String(req.path).split('/');
   const key = parts[1] === 'slot-games' ? slotKey(parts[2]) : gameKeyForPath(req.path);
   const profile = key ? await getProfile(key) : null;
+  // the profile's minimum is in lek; a bet in euro has the euro minimum of the slots instead
+  const euro = (parts[1] === 'slot-games' || parts[1] === 'tumble') && (req.body?.currency === 'EUR' || (req.body?.currency === undefined && (await accountCurrencyOf(req.user.id)) === 'EUR'));
+  if (profile && euro && total <= profile.maxBet) return next();
   if (profile && !validBet(profile, total)) return res.status(400).json({ error: `Bet must be between ${profile.minBet} and ${profile.maxBet}` });
   return next();
 });
 
 // --- Shared house rules (kept simple & proportional to a play-money
 // simulator, not a full enterprise risk-limits system) ---
-const MIN_STAKE = 1;
+const MIN_STAKE = 10; // lek; the games that also take euro have their own minimum (SLOT_LIMITS)
 // No game limit: the player's balance is the limit. This is only a sanity ceiling so amount x max win stays inside NUMERIC(14,2).
 const MAX_STAKE = 100_000_000;
 // Fair play: every round is decided by the real draw (shuffled cards, real wheel, real dice) and pays the
@@ -153,9 +158,9 @@ async function getBalance(userId) {
 // =====================================================================
 export const SLOT_STAKES = {
   ALL: [10, 20, 50, 100, 200, 500, 1000, 2000, 5000],
-  EUR: [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50],
+  EUR: [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100],
 };
-export const SLOT_LIMITS = { ALL: { min: 10, max: 100_000_000 }, EUR: { min: 0.1, max: 10_000_000 } };
+export const SLOT_LIMITS = { ALL: { min: 10, max: 100_000_000 }, EUR: { min: 0.2, max: 10_000_000 } };
 // Players type any stake they like (max 2 decimals) inside the currency's limits; the preset chips are only shortcuts.
 export function validSlotStake(currency, stake) {
   const lim = SLOT_LIMITS[currency];
@@ -176,7 +181,7 @@ async function popularGames() {
 
 router.get('/slot-games', async (req, res) => {
   const VIDEO_SLOTS = ALL_SLOTS.filter((g) => mayOpenSlot(g, isSuperAdmin(req.user.role)));
-  // "playing now": real players of the last 5 minutes per game, topped up with simulated ones (LIVE_SIM_ENABLED=0 switches that off)
+  // "playing now": real players of the last 5 minutes per game
   const ids = VIDEO_SLOTS.map((g) => g.id);
   const playing = {};
   try {
@@ -188,13 +193,11 @@ router.get('/slot-games', async (req, res) => {
   // The most played games of the last 7 days: real rounds of real players only, for the "Popular" marks of the lobby.
   let popular = [];
   try { popular = await popularGames(); } catch { /* cosmetic */ }
-  const sim = process.env.LIVE_SIM_ENABLED !== '0';
-  if (sim) { const extra = simulatedPlaying(ids); for (const id of ids) playing[id] = (playing[id] || 0) + extra[id]; }
   const games = await Promise.all(VIDEO_SLOTS.map(async (g) => {
-    const pg = publicSlot(g); const { rtp, k } = await scaleOf(slotKey(g.id));
+    const pg = publicSlot(g); const { rtp, k } = await scaleOf(req, slotKey(g.id));
     return { ...pg, rtp: Number((rtp * 100).toFixed(2)), paytable: scaleNumbers(pg.paytable, k), scatterPay: scaleNumbers(pg.scatterPay, k), ...(pg.rules ? { rules: { ...pg.rules, jackpots: scaleNumbers(pg.rules.jackpots, k), wheel: scaleNumbers(pg.rules.wheel, k), prizes: scaleNumbers(pg.rules.prizes, k) } } : {}) };
   }));
-  res.json({ games, stakes: SLOT_STAKES, limits: SLOT_LIMITS, demo: false, playing, popular, simulatedPlayers: sim });
+  res.json({ games, stakes: SLOT_STAKES, limits: SLOT_LIMITS, demo: false, playing, popular });
 });
 
 // Shared by every slot-like game: everybody (the super admin too) is debited / credited on his own wallet in one transaction.
@@ -236,7 +239,7 @@ router.post('/slot-games/:id/spin', async (req, res) => {
   const stake = req.body?.stake;
   if (!validSlotStake(currency, stake)) return res.status(400).json({ error: 'Invalid stake' });
 
-  const pr = await profiledRound(slotKey(game.id), () => playAnySlot(game, RI), (x) => x.totalMultiplier);
+  const pr = await profiledRound(req, slotKey(game.id), () => playAnySlot(game, RI), (x) => x.totalMultiplier);
   const draw = () => {
     const r = pr.round;
     const multiplier = capMult(r.totalMultiplier * pr.scale, pr.profile);
@@ -263,7 +266,7 @@ router.post('/slot-games/:id/spin', async (req, res) => {
 // balance, apply stake - payout and write the round, so a crash can never leave a debited stake with no result.
 // =====================================================================
 router.get('/slots/games', async (req, res) => {
-  const { profile, k, rtp } = await scaleOf('slots');
+  const { profile, k, rtp } = await scaleOf(req, 'slots');
   res.json({ games: Object.values(SLOT_GAMES).map((g) => { const d = describeSlotGame(g); return { ...d, paytable: scaleNumbers(d.paytable, k), twoCherries: scaleNumbers(d.twoCherries, k), maxMultiplier: Number((d.maxMultiplier * k).toFixed(2)), rtp: Number((rtp * 100).toFixed(2)), hitFrequency: Number((profile.hitFrequency * 100).toFixed(2)) }; }) });
 });
 
@@ -275,7 +278,7 @@ router.post('/slots/spin', async (req, res) => {
   const game = getSlotGame(gameId);
   if (!game) return res.status(400).json({ error: 'Unknown slot game' });
 
-  const pr = await profiledRound('slots', () => { const rl = spinSlotReels(game); return { reels: rl, multiplier: slotMultiplier(game, rl) }; }, (x) => x.multiplier);
+  const pr = await profiledRound(req, 'slots', () => { const rl = spinSlotReels(game); return { reels: rl, multiplier: slotMultiplier(game, rl) }; }, (x) => x.multiplier);
   const { reels } = pr.round;
   const multiplier = Number(capMult(pr.round.multiplier * pr.scale, pr.profile).toFixed(4));
   const payout = slotPayout(stake, multiplier);
@@ -660,7 +663,7 @@ router.post('/dice/roll', async (req, res) => {
 
   const dice = [rollDie(), rollDie()];
   const result = diceOutcome(dice[0], dice[1]);
-  const payout = result === selectedBet ? roundMoney(stake * PAYOUT.DICE[selectedBet] * rtpFactor('dice', await getProfile('dice'))) : 0;
+  const payout = result === selectedBet ? roundMoney(stake * PAYOUT.DICE[selectedBet] * rtpFactor('dice', await getProfile('dice', siteOfReq(req)))) : 0;
   await creditPayout(req.user.id, payout);
   await logRound(req.user.id, 'dice', stake, payout, { selectedBet, dice, result });
   const balance = await getBalance(req.user.id);
@@ -682,7 +685,7 @@ async function logRound(userId, game, stake, payout, extra = {}) {
 }
 
 router.get('/plinko/config', async (req, res) => {
-  const { rtp } = await getProfile('plinko');
+  const { rtp } = await getProfile('plinko', siteOfReq(req));
   const tables = {};
   for (const rows of PLINKO_ROWS) for (const risk of PLINKO_RISKS) tables[`${rows}-${risk}`] = plinkoMultipliers(rows, risk, rtp);
   res.json({ rows: PLINKO_ROWS, risks: PLINKO_RISKS, tables });
@@ -695,7 +698,7 @@ router.post('/plinko/drop', async (req, res) => {
   const ok = await deductStake(req.user.id, stake);
   if (!ok) return res.status(400).json({ error: 'Insufficient balance' });
 
-  const mults = plinkoMultipliers(rows, risk, (await getProfile('plinko')).rtp);
+  const mults = plinkoMultipliers(rows, risk, (await getProfile('plinko', siteOfReq(req))).rtp);
   const path = Array.from({ length: rows }, () => randomInt(0, 2)); // 1 = right
   const bucket = path.reduce((a, b) => a + b, 0);
   const multiplier = mults[bucket];
@@ -802,7 +805,7 @@ router.post('/dragon-tiger/deal', async (req, res) => {
 
 // WHEEL OF FORTUNE ("Rrota e Fatit"): one spin, 24 equal segments (server/wheel.js), pays stake x the segment multiplier.
 router.get('/wheel/segments', async (req, res) => {
-  const profile = await getProfile('wheel');
+  const profile = await getProfile('wheel', siteOfReq(req));
   const scale = outcomeScale(profile, getCalibration('wheel'));
   res.json({ segments: WHEEL_SEGMENTS.map((m) => (m > 0 ? Number(capMult(m * scale, profile).toFixed(2)) : 0)) });
 });
@@ -811,7 +814,7 @@ router.post('/wheel/spin', async (req, res) => {
   if (!validateStake(stake)) return res.status(400).json({ error: `Stake must be between ${MIN_STAKE} and ${MAX_STAKE}` });
   const ok = await deductStake(req.user.id, stake);
   if (!ok) return res.status(400).json({ error: 'Insufficient balance' });
-  const pr = await profiledRound('wheel', () => wheelSpin((n) => randomInt(0, n)), (x) => x.multiplier);
+  const pr = await profiledRound(req, 'wheel', () => wheelSpin((n) => randomInt(0, n)), (x) => x.multiplier);
   const { index } = pr.round;
   const multiplier = Number(capMult(pr.round.multiplier * pr.scale, pr.profile).toFixed(2));
   const payout = roundMoney(stake * multiplier);
@@ -822,7 +825,7 @@ router.post('/wheel/spin', async (req, res) => {
 
 // SUGAR CASCADE: 6x5 scatter-pays slot with tumbles (server/slots/tumble.js). Same wallet / demo rules as the other slots.
 router.get('/tumble/info', async (req, res) => {
-  const { profile, k } = await scaleOf('tumble');
+  const { profile, k } = await scaleOf(req, 'tumble');
   res.json({
     stakes: SLOT_STAKES, limits: SLOT_LIMITS, demo: false, cols: tumbleEngine.COLS, rows: tumbleEngine.ROWS, minCluster: tumbleEngine.MIN_CLUSTER,
     paytable: scaleNumbers(tumbleEngine.PAYTABLE, k), scatterPay: scaleNumbers(tumbleEngine.SCATTER_PAY, k), freeSpins: tumbleEngine.FREE_SPINS, maxWin: profile.maxWinMultiplier,
@@ -834,7 +837,7 @@ router.post('/tumble/spin', async (req, res) => {
   if (!allowsCurrency(acct, currency)) return res.status(400).json({ error: accountCurrencyError(acct) });
   const stake = req.body?.stake;
   if (!validSlotStake(currency, stake)) return res.status(400).json({ error: 'Invalid stake' });
-  const pr = await profiledRound('tumble', () => tumbleEngine.playRound(RI), (x) => x.totalMultiplier);
+  const pr = await profiledRound(req, 'tumble', () => tumbleEngine.playRound(RI), (x) => x.totalMultiplier);
   const draw = () => {
     const r = pr.round; const paidMult = capMult(r.totalMultiplier * pr.scale, pr.profile);
     const natSum = r.spins.reduce((a, sp) => a + sp.win + sp.scatterWin, 0); // what the spins add up to (the engine's own 5000x cap may cut the total)
@@ -876,7 +879,7 @@ router.post('/scratch/play', async (req, res) => {
   if (!validateStake(stake)) return res.status(400).json({ error: `Stake must be between ${MIN_STAKE} and ${MAX_STAKE}` });
   const paid = await deductStake(req.user.id, stake);
   if (!paid) return res.status(400).json({ error: 'Insufficient balance' });
-  const pr = await profiledRound('scratch', () => scratchCard((n) => randomInt(0, n)), (x) => x.multiplier);
+  const pr = await profiledRound(req, 'scratch', () => scratchCard((n) => randomInt(0, n)), (x) => x.multiplier);
   // every printed prize is scaled by the same factor, so "three equal prizes" still reads as the win it pays
   const cells = pr.round.cells.map((v) => Number((v * pr.scale * capRatio(pr.round.multiplier, pr.scale, pr.profile)).toFixed(2)));
   const multiplier = Number(capMult(pr.round.multiplier * pr.scale, pr.profile).toFixed(2));
@@ -1031,7 +1034,7 @@ router.post('/hilo/:id/cashout', async (req, res) => {
 // HOLD & WIN: the whole bonus is drawn at once (server/holdwin.js); the browser plays it back step by step.
 // =====================================================================
 router.get('/holdwin/info', async (req, res) => {
-  const { profile, k } = await scaleOf('holdwin');
+  const { profile, k } = await scaleOf(req, 'holdwin');
   res.json({
     cols: holdWinEngine.COLS, rows: holdWinEngine.ROWS, minTrigger: holdWinEngine.MIN_TRIGGER, lives: holdWinEngine.START_LIVES,
     coinTable: holdWinEngine.COIN_TABLE.map((c) => Number((c.v * k).toFixed(2))), fullBoardBonus: Number((holdWinEngine.FULL_BOARD_BONUS * k).toFixed(2)), maxWin: profile.maxWinMultiplier,
@@ -1042,7 +1045,7 @@ router.post('/holdwin/play', async (req, res) => {
   if (!validateStake(stake)) return res.status(400).json({ error: `Stake must be between ${MIN_STAKE} and ${MAX_STAKE}` });
   const ok = await deductStake(req.user.id, stake);
   if (!ok) return res.status(400).json({ error: 'Insufficient balance' });
-  const pr = await profiledRound('holdwin', () => holdWinEngine.playRound(RI), (x) => x.multiplier);
+  const pr = await profiledRound(req, 'holdwin', () => holdWinEngine.playRound(RI), (x) => x.multiplier);
   const coinK = pr.scale * capRatio(pr.round.multiplier, pr.scale, pr.profile);
   const scaleCoin = (c) => ({ ...c, value: Number((c.value * coinK).toFixed(2)) });
   const round = {
@@ -1122,7 +1125,7 @@ router.get('/tower/levels', (req, res) => res.json({ levels: Object.fromEntries(
 // HORSE RACE
 // =====================================================================
 router.get('/horses/info', async (req, res) => {
-  const { rtp } = await getProfile('horses');
+  const { rtp } = await getProfile('horses', siteOfReq(req));
   const { seed, token } = makeRaceToken(JWT_SECRET, Date.now(), undefined, rtp);
   res.json({ horses: horseEngine.horsesFor(seed, rtp), token });
 });
@@ -1156,7 +1159,7 @@ router.post('/cups/play', async (req, res) => {
   if (!ok) return res.status(400).json({ error: 'Insufficient balance' });
   const shuffle = cupsEngine.drawShuffle((n) => randomInt(n));
   const won = shuffle.final === cup;
-  const cupsMult = roundMoney(cupsEngine.CUPS_PAYOUT * rtpFactor('cups', await getProfile('cups')));
+  const cupsMult = roundMoney(cupsEngine.CUPS_PAYOUT * rtpFactor('cups', await getProfile('cups', siteOfReq(req))));
   const payout = won ? roundMoney(stake * cupsMult) : 0;
   await creditPayout(req.user.id, payout);
   await logRound(req.user.id, 'cups', stake, payout, { cup, final: shuffle.final });
@@ -1181,16 +1184,16 @@ router.get('/live', async (req, res) => {
   const { rows: cnt } = await pool.query(
     `SELECT COUNT(DISTINCT user_id)::int AS players, COUNT(*)::int AS rounds FROM casino_rounds r JOIN users u ON u.id = r.user_id
       WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN'`, [Math.max(from, Date.now() - 3600 * 1000)]);
-  // This is a demo-money simulator, so the Live strip is topped up with simulated players (flagged `simulated`).
-  // Set LIVE_SIM_ENABLED=0 in the server env to switch the simulation off and show real rounds only.
-  const preview = process.env.LIVE_SIM_ENABLED !== '0';
-  let all = feed; let players = cnt[0]?.players || 0; let rounds = cnt[0]?.rounds || 0;
-  if (preview) {
-    const sim = simulatedFeed();
-    all = [...feed, ...sim].sort((a, b) => b.at - a.at).slice(0, 40);
-    players += simulatedPlayers(); rounds += sim.filter((f) => f.at > Date.now() - 3600 * 1000).length * 6;
-  }
-  res.json({ feed: all, playersLastHour: players, roundsLastHour: rounds, preview });
+  res.json({ feed, playersLastHour: cnt[0]?.players || 0, roundsLastHour: cnt[0]?.rounds || 0 });
+});
+
+// =====================================================================
+// SLOTS LIVE: demo tables, marked as demo (server/liveSlots.js). LIVE_TABLES_ENABLED=0 switches them off.
+// =====================================================================
+router.get('/live-slots', async (req, res) => {
+  if (process.env.LIVE_TABLES_ENABLED === '0') return res.json({ tables: [] });
+  const currency = (await accountCurrencyOf(req.user.id)) === 'EUR' ? 'EUR' : 'ALL';
+  return res.json({ tables: await liveTables(siteOfReq(req), currency) });
 });
 
 // =====================================================================
@@ -1232,9 +1235,8 @@ router.get('/live-roulette/state', async (req, res) => {
   const { rows: mine } = await pool.query(`SELECT state FROM casino_rounds WHERE user_id = $1 AND game = 'liveroulette' AND status = 'PLAYING'`, [req.user.id]);
   const myBets = {};
   for (const r of mine) { const st = JSON.parse(r.state); if (st.round === round) for (const [k, v] of Object.entries(st.bets)) myBets[k] = (myBets[k] || 0) + v; }
-  const sim = process.env.LIVE_SIM_ENABLED !== '0';
   res.json({ serverNow: now, round, phase, msLeft, cycleMs: liveRoulette.CYCLE_MS, betMs: liveRoulette.BET_MS, result, history: await liveRouletteHistory(round), myBets, settled,
-    balance: await getBalance(req.user.id), tablePlayers: sim ? 14 + ((round * 7) % 29) : undefined, simulatedPlayers: sim });
+    balance: await getBalance(req.user.id), });
 });
 router.post('/live-roulette/bet', async (req, res) => {
   const { bets, round } = req.body || {};
@@ -1292,9 +1294,8 @@ router.get('/live-horses/state', async (req, res) => {
   const myBets = {};
   for (const r of mine) { const st = JSON.parse(r.state); if (st.round === round) for (const [k, v] of Object.entries(st.bets)) myBets[k] = (myBets[k] || 0) + v; }
   const prev = []; for (let i = 1; i <= 8; i += 1) { const { rows } = await pool.query('SELECT value FROM kv_store WHERE key = $1', [`livehorses_${round - i}`]); if (rows[0]) prev.push(Number(rows[0].value.split(',')[0])); }
-  const sim = process.env.LIVE_SIM_ENABLED !== '0';
   res.json({ serverNow: now, round, phase, msLeft, cycleMs: liveHorses.CYCLE_MS, betMs: liveHorses.BET_MS, order, winners: prev, myBets, settled, balance: await getBalance(req.user.id),
-    tablePlayers: sim ? 11 + ((round * 5) % 23) : undefined, simulatedPlayers: sim, horses: liveHorses.horsesForRound(round) });
+    horses: liveHorses.horsesForRound(round) });
 });
 router.post('/live-horses/bet', async (req, res) => {
   const { bets, round } = req.body || {};
@@ -1322,7 +1323,7 @@ router.post('/live-horses/bet', async (req, res) => {
 // DOG RACE (single) and LIVE DOG RACE (shared, every 40 s)
 // =====================================================================
 router.get('/dogs/info', async (req, res) => {
-  const { rtp } = await getProfile('dogs');
+  const { rtp } = await getProfile('dogs', siteOfReq(req));
   const { seed, token } = makeRaceToken(JWT_SECRET, Date.now(), undefined, rtp);
   res.json({ dogs: dogEngine.dogsFor(seed, rtp), token });
 });
@@ -1382,9 +1383,8 @@ function registerLiveRace({ path, game, engine }) {
     const { rows: prev } = await pool.query('SELECT key, value FROM kv_store WHERE key = ANY($1)', [keys]);
     const pm = new Map(prev.map((r) => [r.key, Number(r.value.split(',')[0])]));
     const winners = keys.map((k) => pm.get(k)).filter((v) => v !== undefined);
-    const sim = process.env.LIVE_SIM_ENABLED !== '0';
     res.json({ serverNow: now, round, phase, msLeft, cycleMs: engine.CYCLE_MS, betMs: engine.BET_MS, order, winners, myBets, settled, balance: await getBalance(req.user.id),
-      tablePlayers: sim ? 12 + ((round * 5) % 27) : undefined, simulatedPlayers: sim, runners: engine.runnersFor ? engine.runnersFor(round) : engine.RUNNERS, ...(engine.FORECAST ? { forecast: engine.forecastFor(engine.runnersFor(round)) } : {}) });
+      runners: engine.runnersFor ? engine.runnersFor(round) : engine.RUNNERS, ...(engine.FORECAST ? { forecast: engine.forecastFor(engine.runnersFor(round)) } : {}) });
   });
   router.post(`/${path}/bet`, async (req, res) => {
     const { bets, round } = req.body || {};
@@ -1449,10 +1449,9 @@ router.get('/live-crash/state', async (req, res) => {
   const keys = Array.from({ length: 12 }, (_, i) => `livecrash_${round - 1 - i}`);
   const { rows: prev } = await pool.query('SELECT key, value FROM kv_store WHERE key = ANY($1)', [keys]);
   const pm = new Map(prev.map((r) => [r.key, Number(r.value)]));
-  const sim = process.env.LIVE_SIM_ENABLED !== '0';
   res.json({ serverNow: now, round, phase: info.phase, msLeft: info.msLeft, t: info.t ?? 0, cycleMs: liveCrash.CYCLE_MS, betMs: liveCrash.BET_MS, growth: liveCrash.GROWTH,
     crashPoint: info.phase === 'crashed' ? cp : null, history: keys.map((k) => pm.get(k)).filter((v) => v !== undefined), my, settled, balance: await getBalance(req.user.id),
-    tablePlayers: sim ? 18 + ((round * 11) % 41) : undefined, simulatedPlayers: sim });
+    });
 });
 router.post('/live-crash/bet', async (req, res) => {
   const { stake, round } = req.body || {};
@@ -1523,9 +1522,8 @@ router.get('/live-keno/state', async (req, res) => {
   const drawn = phase === 'betting' ? null : await liveKenoDraw(round);
   const { rows: mine } = await pool.query(`SELECT stake, state FROM casino_rounds WHERE user_id = $1 AND game = 'livekeno' AND status = 'PLAYING'`, [req.user.id]);
   const tickets = mine.map((r) => ({ ...JSON.parse(r.state), stake: Number(r.stake) })).filter((t) => t.round === round);
-  const sim = process.env.LIVE_SIM_ENABLED !== '0';
   res.json({ serverNow: now, round, phase, msLeft, cycleMs: liveKeno.CYCLE_MS, betMs: liveKeno.BET_MS, drawn, tickets, settled, balance: await getBalance(req.user.id),
-    tablePlayers: sim ? 16 + ((round * 9) % 33) : undefined, simulatedPlayers: sim });
+    });
 });
 router.post('/live-keno/bet', async (req, res) => {
   const { stake, picks, round } = req.body || {};

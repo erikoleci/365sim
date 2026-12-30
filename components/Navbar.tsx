@@ -24,6 +24,8 @@ interface NavbarProps {
 
 const Navbar: React.FC<NavbarProps> = ({ currentUser, onLogout, onOpenAdmin, currentView, casinoEnabled = false, onNavigate, onGoHome, onGoLive, onGoResults, onGoSoccer, activeTab, liveCount, resultsCount, onOpenMenu }) => {
   const { t } = useI18n();
+  const [casinoPage, setCasinoPage] = React.useState<'lobby' | 'slots'>('lobby'); // CasinoHub listens to 'casino-page'
+  React.useEffect(() => { if (currentView === 'sports') setCasinoPage('lobby'); }, [currentView]);
   return (
     <nav className="bg-brand-header text-brand-text text-sm sticky top-0 z-50 shadow-md flex flex-col">
       {/* Top Bar */}
@@ -121,10 +123,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentUser, onLogout, onOpenAdmin, cur
              </div>
          ) : (
              <div className="flex gap-3 sm:gap-6 text-[11px] sm:text-xs text-brand-textMuted whitespace-nowrap">
-                 <span className="text-white font-bold cursor-pointer">Lobby</span>
-                 <span className="hover:text-brand-yellow cursor-pointer">Slots</span>
-                 <span className="hover:text-brand-yellow cursor-pointer">Live Casino</span>
-                 <span className="hover:text-brand-yellow cursor-pointer">Table Games</span>
+                 {(['lobby', 'slots'] as const).map((v) => <button key={v} onClick={() => { setCasinoPage(v); window.dispatchEvent(new CustomEvent('casino-page', { detail: v })); }} aria-current={casinoPage === v ? 'page' : undefined} className={`cursor-pointer hover:text-brand-yellow ${casinoPage === v ? 'text-white font-bold' : ''}`}>{v === 'lobby' ? 'Lobby' : 'Slots'}</button>)}
              </div>
          )}
       </div>

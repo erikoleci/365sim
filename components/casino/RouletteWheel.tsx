@@ -36,8 +36,8 @@ const wedge = (r1: number, r2: number, a0: number, a1: number) => {
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const RouletteWheel: React.FC<Props> = ({ phase, result, onLanded, size = 300 }) => {
-  const wheelRef = useRef<SVGGElement>(null);
-  const ballRef = useRef<SVGGElement>(null);
+  const wheelRef = useRef<SVGSVGElement>(null);
+  const ballRef = useRef<HTMLDivElement>(null);
   const onLandedRef = useRef(onLanded);
   onLandedRef.current = onLanded;
 
@@ -99,14 +99,14 @@ const RouletteWheel: React.FC<Props> = ({ phase, result, onLanded, size = 300 })
         s.r += (R_REST - s.r) * Math.min(1, dt * 8);
       }
 
-      wheelRef.current?.setAttribute('transform', `rotate(${s.theta % 360} ${C} ${C})`);
+      if (wheelRef.current) wheelRef.current.style.transform = `rotate(${s.theta % 360}deg)`;
       const ball = ballRef.current;
       if (ball) {
-        if (!s.shown) ball.setAttribute('opacity', '0');
+        if (!s.shown) ball.style.opacity = '0';
         else {
           const p = polar(C, C, s.r, s.ball);
-          ball.setAttribute('opacity', '1');
-          ball.setAttribute('transform', `translate(${p.x} ${p.y})`);
+          ball.style.opacity = '1';
+          ball.style.transform = `translate(${p.x / 3}%, ${p.y / 3}%)`; // the layer is as big as the wheel (300 units)
         }
       }
       raf = requestAnimationFrame(tick);
@@ -115,8 +115,10 @@ const RouletteWheel: React.FC<Props> = ({ phase, result, onLanded, size = 300 })
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // three layers: the bowl stands, the wheel and the ball are only turned and moved by the graphics chip, never drawn again
   return (
-    <svg viewBox="0 0 300 300" width={size} height={size} role="img" aria-label="Roulette wheel" style={{ maxWidth: '100%', height: 'auto' }}>
+    <div role="img" aria-label="Roulette wheel" style={{ position: 'relative', width: size, maxWidth: '100%', aspectRatio: '1' }}>
+    <svg viewBox="0 0 300 300" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
       <defs>
         <radialGradient id="rw-bowl" cx="50%" cy="50%" r="50%">
           <stop offset="0.80" stopColor="#5a3418" /><stop offset="0.93" stopColor="#8a5a2b" /><stop offset="1" stopColor="#2c1808" />
@@ -127,10 +129,6 @@ const RouletteWheel: React.FC<Props> = ({ phase, result, onLanded, size = 300 })
         <radialGradient id="rw-hub" cx="40%" cy="35%" r="70%">
           <stop offset="0" stopColor="#f6e08a" /><stop offset="0.6" stopColor="#d4af37" /><stop offset="1" stopColor="#7a5a10" />
         </radialGradient>
-        <radialGradient id="rw-ball" cx="35%" cy="30%" r="75%">
-          <stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#bfc3c8" />
-        </radialGradient>
-        <filter id="rw-shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="1.5" dy="2" stdDeviation="1.6" floodOpacity="0.55" /></filter>
       </defs>
 
       {/* wooden bowl and the track the ball runs on (do not turn) */}
@@ -138,8 +136,9 @@ const RouletteWheel: React.FC<Props> = ({ phase, result, onLanded, size = 300 })
       <circle cx={C} cy={C} r={R_TRACK_IN + 8} fill="none" stroke="#d4af37" strokeWidth="1.5" opacity="0.8" />
       <circle cx={C} cy={C} r={R_TRACK_IN} fill="url(#rw-track)" />
 
+    </svg>
       {/* the wheel itself */}
-      <g ref={wheelRef}>
+      <svg ref={wheelRef} viewBox="0 0 300 300" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', willChange: 'transform' }}>
         {WHEEL_ORDER.map((n, i) => {
           const a0 = i * SLOT_DEG, a1 = (i + 1) * SLOT_DEG;
           const t = polar(C, C, R_NUM, (a0 + a1) / 2);
@@ -159,13 +158,12 @@ const RouletteWheel: React.FC<Props> = ({ phase, result, onLanded, size = 300 })
         })}
         <circle cx={C} cy={C} r={R_HUB * 0.62} fill="url(#rw-hub)" />
         <circle cx={C} cy={C} r={7} fill="#f6e08a" stroke="#7a5a10" strokeWidth="1" />
-      </g>
-
+      </svg>
       {/* the ball (moves independently of the wheel) */}
-      <g ref={ballRef} opacity="0">
-        <circle r="5.2" fill="url(#rw-ball)" filter="url(#rw-shadow)" />
-      </g>
-    </svg>
+      <div ref={ballRef} style={{ position: 'absolute', inset: 0, opacity: 0, willChange: 'transform', pointerEvents: 'none' }}>
+        <i style={{ position: 'absolute', left: '-1.75%', top: '-1.75%', width: '3.5%', height: '3.5%', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fff, #bfc3c8)', boxShadow: '2px 3px 4px rgba(0,0,0,.55)' }} />
+      </div>
+    </div>
   );
 };
 

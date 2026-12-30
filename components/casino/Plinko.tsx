@@ -26,7 +26,7 @@ const Plinko: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
   const pegY = (r: number) => TOP + (r + 1) * gapY;
 
   const drop = async () => {
-    if (busy || stake < 1) return;
+    if (busy || stake < 10) return;
     if (userBalance < stake) { setMessage('Insufficient Funds'); return; }
     setBusy(true); setLanded(null);
     try {

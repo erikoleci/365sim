@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
   async function query(sql, params = []) {
     const s = String(sql).replace(/\s+/g, ' ').trim(); const u = state.users.get('p1');
     if (s === 'BEGIN' || s === 'COMMIT' || s === 'ROLLBACK') return { rows: [] };
-    if (s.startsWith('SELECT id, role, is_active FROM users')) return { rows: [u] };
+    if (s.startsWith('SELECT id, role, is_active, admin_id FROM users')) return { rows: [u] };
     if (s.startsWith('SELECT account_currency FROM users')) return { rows: [{ account_currency: u.account_currency }] };
     if (/^SELECT balance( AS bal)? FROM users WHERE id = \$1( FOR UPDATE)?$/.test(s)) return { rows: [{ balance: u.balance, bal: u.balance }] };
     if (s.startsWith('SELECT balance, balance_eur FROM users')) return { rows: [{ balance: u.balance, balance_eur: u.balance_eur }] };
@@ -96,7 +96,7 @@ describe('wheel: shown segments = drawn segment = payout = history (with a low m
     setProfile('wheel', { ...base, hitFrequency: 0.4, rtp: 0.6, volatility: 5, maxWinMultiplier: 3 });
     const { body: seg } = await call('GET', '/wheel/segments');
     expect(Math.max(...seg.segments)).toBeLessThanOrEqual(3);
-    await play(150, '/wheel/spin', () => ({ stake: 7 }), (b, stake) => {
+    await play(150, '/wheel/spin', () => ({ stake: 17 }), (b, stake) => {
       expect(seg.segments[b.index]).toBe(b.multiplier);
       expect(b.payout).toBe(cents(stake * b.multiplier));
     });

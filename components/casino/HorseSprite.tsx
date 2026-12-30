@@ -15,7 +15,7 @@ const HorseSprite: React.FC<{ store: ProgressStore; index: number; color: string
   }, []);
   return (
     <div ref={ref} className="absolute left-0 top-1/2 -mt-5 text-3xl select-none leading-none" style={{ transform: `translate3d(${28 + p * 0.82 * W}px, 0, 0)`, willChange: 'transform' }}>
-      <span className="inline-block" style={{ transform: 'scaleX(-1)', filter: `drop-shadow(0 3px 2px rgba(0,0,0,.5)) drop-shadow(0 0 6px ${color})` }}>🏇</span>
+      <span className="inline-block" style={{ transform: 'scaleX(-1)', borderRadius: '50%', background: `radial-gradient(closest-side, ${color}88, transparent)` }}>🏇</span>
     </div>
   );
 };

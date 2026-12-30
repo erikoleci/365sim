@@ -11,6 +11,7 @@
 //   kind 'bets'     the payouts are fixed by the rules of the game (roulette, blackjack...), only the bet limits are set.
 import fs from 'node:fs';
 import pool from './db.js';
+import { getSiteRtp } from './casinoSiteRtp.js';
 import { CASINO_GAME_KEYS } from './casinoAccess.js';
 import { ALL_SLOTS } from './slots/all.js';
 import { CRASH_RTP } from './crash.js';
@@ -25,11 +26,11 @@ let calibration = {};
 try { calibration = JSON.parse(fs.readFileSync(CAL_PATH, 'utf8')); } catch { calibration = {}; }
 export const getCalibration = (key) => calibration[key] || null;
 
-const OUTCOME_DEFAULTS = { hitFrequency: 0.15, rtp: 0.3, volatility: 5, minBet: 1, maxBet: 100_000_000, maxWinMultiplier: 2000 };
-const RTP_DEFAULTS = { rtp: 0.6, minBet: 1, maxBet: 100_000_000 };
+const OUTCOME_DEFAULTS = { hitFrequency: 0.15, rtp: 0.3, volatility: 5, minBet: 10, maxBet: 100_000_000, maxWinMultiplier: 2000 };
+const RTP_DEFAULTS = { rtp: 0.6, minBet: 10, maxBet: 100_000_000 };
 // Fixed-chance games whose payout table is scaled to the RTP. The default is the game's own RTP, so nothing changes until the admin does.
 export const NATURAL_RTP = { dice: 0.95, cups: 0.95 };
-const BETS_DEFAULTS = { minBet: 1, maxBet: 100_000_000 };
+const BETS_DEFAULTS = { minBet: 10, maxBet: 100_000_000 };
 
 const OUTCOME_KEYS = ['slots', 'tumble', 'wheel', 'scratch', 'holdwin'];
 const RTP_KEYS = ['dogs', 'horses', 'plinko', 'dice', 'cups'];
@@ -86,7 +87,7 @@ export const PROFILE_KEYS = Object.keys(REGISTRY);
 // The super admin sets what he wants: any win chance and any RTP above zero, also above 100% (the house then loses). What remains is
 // arithmetic, not policy: a chance ends at 100%, volatility is a scale of 1-5, amounts must fit the money columns of the database.
 const RANGES = {
-  hitFrequency: [0, 1], rtp: [0, 10_000], volatility: [1, 5], minBet: [1, 100_000_000], maxBet: [1, 100_000_000], maxWinMultiplier: [0, 1_000_000],
+  hitFrequency: [0, 1], rtp: [0, 10_000], volatility: [1, 5], minBet: [10, 100_000_000], maxBet: [10, 100_000_000], maxWinMultiplier: [0, 1_000_000],
 };
 const ABOVE_ZERO = new Set(['hitFrequency', 'rtp', 'maxWinMultiplier']); // a game that can never pay is not a game
 function checkRange(field, v) {
@@ -141,12 +142,17 @@ const merge = (entry, overrides) => {
   for (const f of Object.keys(entry.defaults)) if (typeof o[f] === 'number' && Number.isFinite(o[f])) out[f] = o[f];
   // The old default cap (5000) was never a choice of the super admin: there is no bet limit any more, the balance is the limit.
   if (o.maxBet === 5000) out.maxBet = entry.defaults.maxBet;
+  if (out.minBet < 10) out.minBet = 10; // the smallest bet in lek; older saved profiles still say 1
   return out;
 };
-export async function getProfile(key) {
+/** `site` = the admin whose players are playing (casinoSiteRtp.js): the RTP he chose wins over the super admin's for every game that has one. */
+export async function getProfile(key, site = null) {
   const entry = REGISTRY[key];
   if (!entry) return null;
-  return { ...merge(entry, await readOverrides()), key, kind: entry.kind };
+  const p = { ...merge(entry, await readOverrides()), key, kind: entry.kind };
+  const own = entry.kind === 'bets' ? null : await getSiteRtp(site);
+  if (own) p.rtp = own.rtp;
+  return p;
 }
 const slim = (c) => (c ? { rounds: c.rounds, pWin: c.pWin, meanWin: c.meanWin, rtpNat: c.rtpNat, sd: c.sd, max: c.max, method: c.method } : null);
 export async function getAllProfiles() {

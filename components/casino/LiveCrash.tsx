@@ -98,7 +98,7 @@ const LiveCrash: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
         <button onClick={() => { setSound(!snd); setSnd(!snd); }} className="text-sm px-2 py-1 rounded bg-white/10">{snd ? '🔊' : '🔇'}</button>
       </div>
       <div className="flex items-center justify-between text-xs text-gray-300 mb-1">
-        <span>Flight #{st?.round ?? '…'}{st?.simulatedPlayers && st.tablePlayers ? ` · ${st.tablePlayers} players on board` : ''}</span>
+        <span>Flight #{st?.round ?? '…'}</span>
         <span className="font-bold tabular-nums">{betting ? `Takeoff in ${Math.max(0, Math.ceil((betMs - inCycle) / 1000))}s` : flying ? 'In flight' : 'Next flight soon'}</span>
       </div>
       <div className="flex gap-1.5 overflow-x-auto pb-2 mb-1">{(st?.history ?? []).map((h, i) => <span key={i} className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap ${h >= 2 ? 'bg-emerald-600/80' : 'bg-slate-600/80'}`}>{h.toFixed(2)}x</span>)}</div>
@@ -121,7 +121,7 @@ const LiveCrash: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
       {betting && !hasBet && (
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] items-end">
-            <StakeInput value={stake} onChange={setStake} min={1} max={100000000} presets={[10, 50, 100, 500, 1000]} unit="L" balance={userBalance} />
+            <StakeInput value={stake} onChange={setStake} min={10} max={100000000} presets={[10, 50, 100, 500, 1000]} unit="L" balance={userBalance} />
             <label className="text-xs text-gray-300 flex flex-col gap-1">Auto cash-out (optional)
               <input value={auto} onChange={(e) => /^\d{0,3}(\.\d{0,2})?$/.test(e.target.value) && setAuto(e.target.value)} placeholder="e.g. 2.00" inputMode="decimal" className="w-32 rounded-lg bg-black/60 border border-white/20 px-2 py-2 text-center font-bold text-white" />
             </label>
@@ -132,7 +132,7 @@ const LiveCrash: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
       {hasBet && betting && <div className="mt-4 text-center font-bold text-emerald-300">Bet placed: {st?.my?.stake} L{st?.my?.auto ? ` · auto ${st.my.auto}x` : ''} — waiting for takeoff…</div>}
       {myActive && flying && <button onClick={cashout} className="mt-4 w-full py-4 rounded-xl font-black text-xl bg-gradient-to-b from-amber-300 to-orange-600 text-black shadow-lg active:scale-[.98]">CASH OUT · {((st?.my?.stake ?? 0) * mult).toFixed(2)} L</button>}
       {!betting && !myActive && <div className="mt-4 text-center text-sm text-gray-400">{flying ? 'Watching this flight — bet on the next one!' : 'Round over — the next flight starts soon.'}</div>}
-      <div className="text-[11px] text-gray-400 mt-3 text-center">Balance: <b className="tabular-nums text-white">{userBalance.toFixed(2)} L</b> · max 150x · one bet per flight · credit only{st?.simulatedPlayers ? ' · includes simulated players' : ''}</div>
+      <div className="text-[11px] text-gray-400 mt-3 text-center">Balance: <b className="tabular-nums text-white">{userBalance.toFixed(2)} L</b> · max 150x · one bet per flight · credit only</div>
     </div>
   );
 };

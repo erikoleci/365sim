@@ -97,7 +97,7 @@ const LiveRoulette: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) =
 
       <div className="rounded-2xl border-2 border-emerald-600/50 p-3 cabinet-glow" style={{ background: 'radial-gradient(circle at 50% 0%, #065f46, #022c22 75%)' }}>
         <div className="flex items-center justify-between text-xs text-emerald-100/80 mb-1">
-          <span>Spin #{st?.round ?? '…'}{st?.simulatedPlayers && st.tablePlayers ? ` · ${st.tablePlayers} players at the table` : ''}</span>
+          <span>Spin #{st?.round ?? '…'}</span>
           <span className="font-bold tabular-nums">{st?.phase === 'betting' && wheel === 'idle' ? `Bets close in ${Math.ceil(left / 1000)}s` : 'Wheel is spinning'}</span>
         </div>
         <div className="h-1.5 rounded-full bg-black/40 overflow-hidden mb-2"><div className={`h-full ${betting ? 'bg-yellow-300' : 'bg-red-500'}`} style={{ width: `${pct * 100}%`, transition: 'width .2s linear' }} /></div>
@@ -116,12 +116,12 @@ const LiveRoulette: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) =
         </div>
       </div></div>
 
-      <div className="mt-3"><StakeInput value={chip} onChange={setChip} min={1} max={100000000} presets={[10, 50, 100, 500, 1000]} unit="L" balance={userBalance} disabled={!betting} /></div>
+      <div className="mt-3"><StakeInput value={chip} onChange={setChip} min={10} max={100000000} presets={[10, 50, 100, 500, 1000]} unit="L" balance={userBalance} disabled={!betting} /></div>
       <div className="flex gap-2 mt-2">
         <button disabled={!betting || draftTotal === 0} onClick={() => setDraft({})} className="px-4 rounded-xl border border-white/20 text-gray-200 disabled:opacity-40">Clear</button>
         <button onClick={place} disabled={!betting || draftTotal === 0 || draftTotal > userBalance} className="flex-1 py-3.5 rounded-xl font-black text-lg bg-gradient-to-b from-green-400 to-green-700 text-white shadow-lg disabled:opacity-50">{draftTotal ? `PLACE BETS · ${draftTotal.toFixed(2)} L` : 'TAP THE TABLE TO BET'}</button>
       </div>
-      <div className="text-[11px] text-gray-400 mt-2 text-center">Balance: <b className="tabular-nums text-white">{userBalance.toFixed(2)} L</b> · European roulette, single zero · credit only{st?.simulatedPlayers ? ' · table includes simulated players' : ''}</div>
+      <div className="text-[11px] text-gray-400 mt-2 text-center">Balance: <b className="tabular-nums text-white">{userBalance.toFixed(2)} L</b> · European roulette, single zero · credit only</div>
     </div>
   );
 };

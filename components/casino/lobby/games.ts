@@ -1,6 +1,6 @@
 import type { VideoSlotInfo } from '../../../services/api';
 import { artUrl } from '../artUrl';
-import { LIVE_TILES, TILES, type Tile } from './catalog';
+import { LIVE_TILES, SLOTS_ONLY, TILES, type Tile } from './catalog';
 
 // One list for the lobby: the slots the server sends (/casino/slot-games) and the other games of catalog.ts. Nothing is invented here:
 // a game that the server does not send, or that is closed for this account, is not shown.
@@ -38,7 +38,7 @@ export const PROVIDER = '365SIM';
 
 export function buildEntries(slots: VideoSlotInfo[], playing: Record<string, number>, popular: string[], isOpen: (key: string) => boolean): Entry[] {
   const hot = new Set(popular);
-  const tiles = [...TILES, ...LIVE_TILES].filter((t) => isOpen(t.key)).map((t): Entry => ({
+  const tiles = [...TILES, ...LIVE_TILES].filter((t) => isOpen(t.key) && (!SLOTS_ONLY || t.cat === 'slots')).map((t): Entry => ({
     id: `game:${t.key}`, name: t.name, sub: t.tagline, themes: [...(t.cat === 'slots' ? [] : [t.cat]), ...(BY_ID.get(t.key) || [])], accent: t.accent,
     img: t.img && artUrl(`/casino/sm/${t.img}.webp`), wide: t.wide, tile: t, isNew: false, popular: hot.has(t.key), draft: false, live: t.cat === 'live', playing: 0,
   }));

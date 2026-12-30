@@ -86,7 +86,7 @@ const Dice: React.FC<DiceProps> = ({ onSetBalance, userBalance, onClose }) => {
           {winAmount > 0 && <div className="text-xs text-green-300">+<CountUp value={winAmount} format={(n) => n.toFixed(2)} /></div>}
         </div>
         <div className="flex items-center gap-2">
-          <button disabled={busy} onClick={() => setStake((s) => Math.max(5, s - 10))} className="w-8 h-8 rounded bg-black/50">-</button>
+          <button disabled={busy} onClick={() => setStake((s) => Math.max(10, s - 10))} className="w-8 h-8 rounded bg-black/50">-</button>
           <span className="w-12 text-center font-bold">{stake}</span>
           <button disabled={busy} onClick={() => setStake((s) => s + 10)} className="w-8 h-8 rounded bg-black/50">+</button>
         </div>

@@ -8,6 +8,9 @@ export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
   { id: 'table', label: 'Table', icon: '♠' }, { id: 'instant', label: 'Instant', icon: '⚡' }, { id: 'race', label: 'Racing & Sport', icon: '🏁' },
 ];
 
+// Only the slots are shown for now. false = the table, instant, race and live games are back in the lobby.
+export const SLOTS_ONLY = true;
+
 export const TILES: Tile[] = [
   { key: 'slots', game: 'slots', name: 'Super Slots', tagline: 'Classic 3 reels, win up to 300x', cat: 'slots', accent: '#f5c542', img: 'slots', badge: 'HOT' },
   { key: 'tumble', game: 'tumble', name: 'Sugar Cascade', tagline: 'Tumbling candy wins', cat: 'slots', accent: '#ff5fa2', img: 'tumble' },

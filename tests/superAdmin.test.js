@@ -47,7 +47,7 @@ const mocks = vi.hoisted(() => {
     if (s.startsWith('SELECT admin_id FROM users WHERE id = $1')) { const r = users.get(params[0]); return { rows: r ? [{ admin_id: r.admin_id ?? null }] : [] }; }
     if (s.startsWith('UPDATE users SET admin_id = NULL WHERE admin_id = $1')) { for (const u of users.values()) if (u.admin_id === params[0]) u.admin_id = null; return { rows: [] }; }
     if (s.startsWith('UPDATE users SET admin_id = $1 WHERE id = $2 OR agent_id = $2')) { let n = 0; for (const u of users.values()) if (u.id === params[1] || u.agent_id === params[1]) { u.admin_id = params[0]; n++; } return { rows: [], rowCount: n }; }
-    if (s.startsWith('SELECT id, role, is_active FROM users WHERE id = $1')) { const r = users.get(params[0]); return { rows: r ? [r] : [] }; }
+    if (s.startsWith('SELECT id, role, is_active, admin_id FROM users WHERE id = $1')) { const r = users.get(params[0]); return { rows: r ? [r] : [] }; }
     if (s.startsWith('SELECT * FROM users WHERE id = $1 AND role = \'ADMIN\'')) { const r = users.get(params[0]); return { rows: r?.role === 'ADMIN' ? [r] : [] }; }
     if (s.startsWith('SELECT * FROM users WHERE id = $1') || s.startsWith('SELECT id, role FROM users WHERE id = $1')) { const r = users.get(params[0]); return { rows: r ? [r] : [] }; }
     if (s.startsWith('SELECT id FROM users WHERE username = $1')) { const r = [...users.values()].find((u) => u.username === params[0]); return { rows: r ? [{ id: r.id }] : [] }; }

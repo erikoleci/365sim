@@ -16,8 +16,8 @@ afterEach(() => {
 });
 
 describe('validateStake', () => {
-  it('has no game limit: any stake from 1 up to the sanity ceiling is accepted (the balance is the limit)', () => {
-    expect(validateStake(1)).toBe(true);
+  it('has no game limit: any stake from 10 lek up to the sanity ceiling is accepted (the balance is the limit)', () => {
+    expect(validateStake(10)).toBe(true); expect(validateStake(9)).toBe(false); expect(validateStake(1)).toBe(false);
     expect(validateStake(5000)).toBe(true);
     expect(validateStake(5001)).toBe(true);
     expect(validateStake(1_000_000)).toBe(true);
