@@ -77,3 +77,16 @@
 @media (prefers-reduced-motion: reduce) { .lb-hero-art, .lb-hero-art::after, .lb-rise, .lb-card, .lb-play, .lb-media > img, .lb-media > .lb-art, .lb-hero-slide { animation: none !important; transition: none !important; } }
 
 @media (max-width: 639px) { .lb-logo-mark { width: 34px; height: 34px; font-size: 13px; } .lb-balance { padding: 6px 10px; gap: 6px; } .lb-balance-v { font-size: 14px; white-space: nowrap; } .lb-hero-art { right: 4%; width: 38%; } .lb-hero { min-height: 280px; } }
+
+/* slot covers: the picture is the button, the name stands under it */
+.sl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; }
+.sl-card { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.sl-cover { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.03; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px; cursor: pointer; transition: transform .18s, border-color .18s, box-shadow .18s; }
+.sl-cover img { transition: transform .3s; }
+.sl-cover:focus-visible { outline: 3px solid #f3cf6a; outline-offset: 2px; }
+.sl-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -30%); padding: 9px 28px; border-radius: 10px; background: linear-gradient(180deg, #ffe9a8, #e2a83a); color: #201003; font-size: 16px; font-weight: 800; opacity: 0; transition: opacity .18s, transform .18s; }
+@media (hover: hover) { .sl-cover:hover { transform: translateY(-3px); border-color: #f3cf6a; box-shadow: 0 12px 26px rgba(0, 0, 0, .5); } .sl-cover:hover img { transform: scale(1.05); filter: brightness(.6); } .sl-cover:hover .sl-play { opacity: 1; transform: translate(-50%, -50%); } }
+.sl-new { position: absolute; left: 8px; top: 8px; padding: 2px 9px; border-radius: 6px; background: #d3202b; color: #fff; font-size: 11px; font-weight: 800; }
+.sl-live { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; background: rgba(0, 0, 0, .7); color: #a7f3b5; font-size: 11px; font-weight: 700; } .sl-live i { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
+.sl-fav { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; font-size: 22px; line-height: 1; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .9); } .sl-fav[aria-pressed=true] { color: #ffd84f; }
+.sl-name { margin-top: 8px; font-size: 14px; line-height: 1.25; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sl-sub { font-size: 12px; color: #a9a3c2; }

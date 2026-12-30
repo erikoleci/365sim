@@ -60,6 +60,8 @@ const ACCENT: Record<string, string> = {
   wheel: '#d946ef', keno: '#14b8a6', scratch: '#eab308', tumble: '#ec4899', crash: '#22d3ee', hilo: '#84cc16', holdwin: '#fbbf24', penalty: '#4ade80', tower: '#fb923c',
   horses: '#a3e635', cups: '#c084fc', liveroulette: '#ef4444', livehorses: '#a3e635', dogs: '#38bdf8', livedogs: '#38bdf8', livecrash: '#22d3ee', livekeno: '#14b8a6', slots: '#f5c542',
 };
+// Slot type games: they fill the page and have their own first page with a loading bar.
+const FULL_PAGE = new Set<string>(['slots', 'tumble', 'holdwin']);
 const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, accountCurrency = 'BOTH', onSetBalance, showAllGames = false }) => {
   const euroOnly = accountCurrency === 'EUR';
   const [activeGame, setActiveGame] = useState<'slots' | 'blackjack' | 'roulette' | 'poker' | 'baccarat' | 'dice' | 'plinko' | 'mines' | 'dragontiger' | 'wheel' | 'keno' | 'scratch' | 'tumble' | 'crash' | 'hilo' | 'holdwin' | 'penalty' | 'tower' | 'horses' | 'cups' | 'liveroulette' | 'livehorses' | 'dogs' | 'livedogs' | 'livecrash' | 'livekeno' | null>(null);
@@ -95,7 +97,7 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   useEffect(() => () => stopMusic(), []);
   const musicBtn = (
     <button onClick={() => { const v = !music; setMusic(v); setMusicPref(v); if (v) startMusic(); else stopMusic(); }} aria-label={music ? 'Turn music off' : 'Turn music on'}
-      className="fixed bottom-4 right-4 z-[1010] w-11 h-11 rounded-full bg-black/70 border border-yellow-500/50 text-lg shadow-lg hover:bg-black/90 active:scale-95">{music ? '🎵' : '🔇'}</button>
+      className="casino-music fixed bottom-4 right-4 z-[1010] w-11 h-11 rounded-full bg-black/70 border border-yellow-500/50 text-lg shadow-lg hover:bg-black/90 active:scale-95">{music ? '🎵' : '🔇'}</button>
   );
   const close = () => setActiveGame(null);
   const money = (n: number) => Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -115,14 +117,14 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   if (activeGame && gameEl[activeGame]) {
     const tile = [...TILES, ...LIVE_TILES].find((x) => x.game === activeGame);
     return (
-      <GameShell title={tile?.name || 'Casino'} onBack={close} extra={musicBtn} accent={ACCENT[activeGame]}
-        balance={shellBalance}>
+      <GameShell title={tile?.name || 'Casino'} onBack={close} extra={musicBtn} accent={ACCENT[activeGame]} bleed={FULL_PAGE.has(activeGame)}
+        balance={FULL_PAGE.has(activeGame) ? undefined : shellBalance}>
         <GameBoundary key={activeGame} onBack={close}>{gameEl[activeGame]}</GameBoundary>
       </GameShell>
     );
   }
 
-  const play = (t: Tile) => setLoadingTile({ game: t.game, name: t.name, img: t.img ? `/casino/${t.img}.jpg` : undefined, art: t.art === 'wheel' ? <WheelCover /> : t.art === 'keno' ? <KenoCover /> : t.art === 'scratch' ? <ScratchCover /> : t.art === 'tumble' ? <TumbleCover /> : undefined });
+  const play = (t: Tile) => FULL_PAGE.has(t.game) ? setActiveGame(t.game) : setLoadingTile({ game: t.game, name: t.name, img: t.img ? `/casino/${t.img}.jpg` : undefined, art: t.art === 'wheel' ? <WheelCover /> : t.art === 'keno' ? <KenoCover /> : t.art === 'scratch' ? <ScratchCover /> : t.art === 'tumble' ? <TumbleCover /> : undefined });
 
   return (
     <div className="p-2 sm:p-4 text-white min-h-[80vh]">

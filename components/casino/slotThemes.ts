@@ -13,6 +13,7 @@ const MAP: Record<string, SlotTheme> = {
   'ocean-pearls': 'ocean', 'pirate-treasure': 'ocean',
   'merlin-spell': 'magic', 'emerald-clover': 'magic', 'money-rush': 'magic',
   'football-fever': 'sport',
+  'boost-sevens': 'classic', 'royal-fruits': 'nordic', 'neon-fruits': 'space', 'emerald-vault': 'aztec', 'wild-kingdom': 'western', 'hall-of-legends': 'asia', 'fruit-tower': 'western', 'clover-cash': 'sport', 'super-slots': 'magic',
 };
 export const slotTheme = (id: string): SlotTheme => MAP[id] || 'classic';
 // Spin button colour + the two shades of the cabinet frame, per theme.
@@ -24,8 +25,14 @@ export const THEME_LOOK: Record<SlotTheme, { button: string; body: [string, stri
 };
 // Pictures that already say WILD / SCATTER; the others get a caption on the reels.
 const says = (list: string) => new Set(list.split(' '));
-const WILD_TEXT = says('arctic-fortune aztec-sun candy-blast desert-explorer diamond-rush emerald-clover fire-fruits-40 gold-miner golden-lady jester-jackpot jungle-safari lucky-dragon lucky-seven-wheel merlin-spell money-rush mystic-wolf ocean-pearls pirate-treasure royal-gems samurai-blade viking-fortune');
-const SCATTER_TEXT = says('arctic-fortune diamond-rush emerald-clover gold-miner golden-lady jester-jackpot jungle-safari lucky-dragon mystic-wolf night-racer ocean-pearls samurai-blade');
+const WILD_TEXT = says('arctic-fortune aztec-sun candy-blast desert-explorer diamond-rush emerald-clover fire-fruits-40 gold-miner golden-lady jester-jackpot jungle-safari lucky-dragon lucky-seven-wheel merlin-spell money-rush mystic-wolf ocean-pearls pirate-treasure royal-gems samurai-blade viking-fortune emerald-vault');
+const SCATTER_TEXT = says('arctic-fortune diamond-rush emerald-clover gold-miner golden-lady jester-jackpot jungle-safari lucky-dragon mystic-wolf night-racer ocean-pearls samurai-blade emerald-vault');
 export const captionsOf = (id: string): Record<string, string> => ({ ...(WILD_TEXT.has(id) ? {} : { WILD: 'WILD' }), ...(SCATTER_TEXT.has(id) ? {} : { SCATTER: 'FREE SPINS' }) });
 // Aztec Sun's tiles are wide pictures inside a square file: only the middle is used.
 export const zoomOf = (id: string): number | undefined => (id === 'aztec-sun' ? 0.52 : undefined);
+// Games whose symbols are cut out pictures: they stand free on dark reels instead of on tiles.
+const FREE = says('boost-sevens royal-fruits neon-fruits fruit-tower clover-cash emerald-vault wild-kingdom hall-of-legends');
+export const isFree = (id: string) => FREE.has(id);
+// Games with a landscape backdrop made for a full page: shown sharp. The older backdrops are narrow pictures and stay soft.
+const WIDE_BG = says('boost-sevens royal-fruits neon-fruits fruit-tower clover-cash emerald-vault wild-kingdom hall-of-legends');
+export const hasWideBg = (id: string) => WIDE_BG.has(id);

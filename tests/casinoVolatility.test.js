@@ -83,14 +83,14 @@ describe('settings & coverage', () => {
   });
 });
 
-describe('the 30 video slots have their own mathematical identity', () => {
+describe('the 38 video slots have their own mathematical identity', () => {
   it('every slot has a different pay table, different reel strips and a different measured behaviour', () => {
-    expect(SLOT_GAMES).toHaveLength(30);
-    expect(new Set(SLOT_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(30);
-    expect(new Set(SLOT_GAMES.map((g) => JSON.stringify(g.strips))).size).toBe(30);
+    expect(SLOT_GAMES).toHaveLength(38);
+    expect(new Set(SLOT_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(38);
+    expect(new Set(SLOT_GAMES.map((g) => JSON.stringify(g.strips))).size).toBe(38);
     expect(new Set(SLOT_GAMES.map((g) => JSON.stringify(g.scatterPay) + g.freeSpinMultiplier + g.wildExpand)).size).toBeGreaterThan(1);
     const fp = SLOT_GAMES.map((g) => { const c = getCalibration(`slot:${g.id}`); return [c.pWin, c.sd, c.max].map((x) => x.toFixed(3)).join('|'); });
-    expect(new Set(fp).size).toBe(30);
+    expect(new Set(fp).size).toBe(38);
   });
   it('each slot keeps a natural RTP near 95% (exact calculation)', () => {
     for (const g of SLOT_GAMES) expect(g.rtp).toBeGreaterThan(94.5), expect(g.rtp).toBeLessThan(95.6);

@@ -57,9 +57,7 @@ describe('slot engine', () => {
 describe('slot RTP is real and ~95%', () => {
   for (const x of SLOT_GAMES) {
     it(`${x.id}: exact RTP matches the published figure`, () => {
-      // 6- and 7-reel games have too many combinations to enumerate: their figure comes from a 3M-round seeded simulation
-      // (scripts/tuneSlots.mjs), checked below by a fresh simulation.
-      if (x.reels <= 5) { const { rtp } = exactRtp(x); expect(Math.abs(rtp * 100 - x.rtp)).toBeLessThan(0.01); }
+      const { rtp } = exactRtp(x); expect(Math.abs(rtp * 100 - x.rtp)).toBeLessThan(x.reels <= 5 ? 0.01 : 0.6); // the figures of the older 6-7 reel games come from a simulation
       expect(x.rtp).toBeGreaterThan(94);
       expect(x.rtp).toBeLessThan(96);
     }, 60000);
@@ -70,6 +68,14 @@ describe('slot RTP is real and ~95%', () => {
       expect(Math.abs((total / n) * 100 - x.rtp)).toBeLessThan(6);
     }, 60000);
   }
+});
+
+describe('boost reel', () => {
+  it('multiplies the line prizes only, and is told to the browser', () => {
+    const g = game('boost-sevens'); const rng = seeded(5); let seen = 0;
+    for (let i = 0; i < 3000; i += 1) { const sp = playRound(g, rng).spins[0]; expect(g.boost).toContain(sp.boost); const lines = sp.wins.reduce((a, w) => a + w.pay, 0); expect(sp.win).toBeCloseTo((lines * sp.boost) / g.lines + sp.scatterPay, 9); if (sp.boost > 1 && lines) seen += 1; }
+    expect(seen).toBeGreaterThan(20); expect(publicGame(g).boost).toEqual([1, 2, 3, 5, 10]);
+  });
 });
 
 describe('casino access switch', () => {
@@ -90,13 +96,13 @@ describe('slot layouts differ in shape, not only in pictures', () => {
     for (const x of SLOT_GAMES) {
       expect(x.strips).toHaveLength(x.reels);
       expect(x.paylines).toHaveLength(x.lines);
-      x.paylines.forEach((l) => { expect(l).toHaveLength(x.reels); l.forEach((row) => { expect(row >= 0 && row <= 2).toBe(true); }); });
+      x.paylines.forEach((l) => { expect(l).toHaveLength(x.reels); l.forEach((row) => { expect(row >= 0 && row < x.rows).toBe(true); }); });
       expect(new Set(x.paylines.map((l) => l.join(''))).size).toBe(x.lines); // no duplicate line
       expect(Object.keys(x.paytable.WILD).map(Number)).toEqual(Array.from({ length: x.reels - 2 }, (_, i) => i + 3));
     }
   });
   it('a round of every layout produces a grid of the right size', () => {
     const rng = seeded(99);
-    for (const x of SLOT_GAMES) { const r = playRound(x, rng); expect(r.spins[0].grid).toHaveLength(x.reels); r.spins[0].grid.forEach((c) => expect(c).toHaveLength(3)); }
+    for (const x of SLOT_GAMES) { const r = playRound(x, rng); expect(r.spins[0].grid).toHaveLength(x.reels); r.spins[0].grid.forEach((c) => expect(c).toHaveLength(x.rows)); }
   });
 });

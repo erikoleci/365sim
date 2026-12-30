@@ -8,15 +8,15 @@ export const PAYLINES = [
   [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2],
   [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [0, 1, 1, 1, 0],
 ];
-// Paylines for a layout other than the classic one: every path over the 3 rows that moves at most one row between
+// Paylines for a layout other than the classic one: every path over the rows (3, or 4-5 in the tall games) that moves at most one row between
 // neighbouring reels, calmest first, then `count` of them picked evenly (so the set mixes straight and zig-zag lines).
-export function smoothLines(reels, count) {
+export function smoothLines(reels, count, rows = ROWS) {
   const paths = [];
   const walk = (acc) => {
     if (acc.length === reels) { paths.push(acc); return; }
-    for (const d of [0, -1, 1]) { const n = acc[acc.length - 1] + d; if (n >= 0 && n <= 2) walk([...acc, n]); }
+    for (const d of [0, -1, 1]) { const n = acc[acc.length - 1] + d; if (n >= 0 && n < rows) walk([...acc, n]); }
   };
-  [0, 1, 2].forEach((r) => walk([r]));
+  Array.from({ length: rows }, (_, r) => walk([r]));
   const changes = (l) => l.reduce((a, v, i) => a + (i && v !== l[i - 1] ? 1 : 0), 0);
   paths.sort((a, b) => changes(a) - changes(b) || a.join('').localeCompare(b.join('')));
   const n = Math.min(count, paths.length);
@@ -26,15 +26,18 @@ export const linesOf = (game) => game.paylines || PAYLINES;
 export const WILD = 'WILD';
 export const SCATTER = 'SCATTER';
 
-// grid[reel][row]. Each reel shows 3 consecutive symbols of its strip, starting at `stop`.
+// Rows on screen: 3, or `game.rows` (4 and 5) in the tall games.
+export const rowsOf = (game) => game.rows || ROWS;
+
+// grid[reel][row]. Each reel shows consecutive symbols of its strip (one per row), starting at `stop`.
 export function gridFromStops(game, stops) {
-  return game.strips.map((strip, r) => [0, 1, 2].map((row) => strip[(stops[r] + row) % strip.length]));
+  return game.strips.map((strip, r) => Array.from({ length: rowsOf(game) }, (_, row) => strip[(stops[r] + row) % strip.length]));
 }
 
-// Expanding wild: a reel that shows a wild becomes wild on all three rows (games with `wildExpand`).
+// Expanding wild: a reel that shows a wild becomes wild on all its rows (games with `wildExpand`).
 export function expandWilds(game, grid) {
   if (!game.wildExpand) return grid;
-  return grid.map((col) => (col.includes(WILD) ? [WILD, WILD, WILD] : col));
+  return grid.map((col) => (col.includes(WILD) ? col.map(() => WILD) : col));
 }
 
 // Line wins, left to right. A wild substitutes for every symbol except the scatter. Pays are multiples of the
@@ -65,11 +68,13 @@ export function playSpin(game, rng, { free = false } = {}) {
   const grid = expandWilds(game, gridFromStops(game, stops));
   const wins = evaluateLines(game, grid);
   const scatters = countScatters(grid);
-  const mult = free ? game.freeSpinMultiplier : 1;
+  // Boost reel (games with `boost`, a strip of multipliers): one more reel that multiplies the line prizes of this spin.
+  const boost = game.boost ? game.boost[rng(game.boost.length)] : 1;
+  const mult = (free ? game.freeSpinMultiplier : 1) * boost;
   const linePay = wins.reduce((a, w) => a + w.pay, 0) * mult;          // in line bets
   const scatterPay = free ? 0 : (game.scatterPay[scatters] ?? 0);       // in TOTAL bets
   const freeSpinsAwarded = free ? 0 : (game.freeSpins[scatters] ?? 0);
-  return { stops, grid, wins, scatters, linePay, scatterPay, freeSpinsAwarded };
+  return { stops, grid, wins, scatters, linePay, scatterPay, freeSpinsAwarded, ...(game.boost ? { boost } : {}) };
 }
 
 // A whole round: the base spin and, when it triggers them, all of its free spins. Returns the spins in order
@@ -88,24 +93,48 @@ export function playRound(game, rng) {
   return { spins, totalMultiplier: total };
 }
 
-// Exact RTP by enumerating every combination of reel stops (reels are short on purpose, so this is cheap).
-// Free spins use the same reels, so their expected value is closed-form: E[spins] x E[free spin].
+// Exact RTP. The reels stop independently, so the expected pay of a line follows from the symbol probabilities of each reel at the
+// row the line crosses. (Per row: with an expanding wild the rows of a reel differ.) The symbols after the first one that breaks the
+// line do not matter, so the walk stops there. For the scatters, the number each reel can show is combined. Free spins use the same reels.
 export function exactRtp(game) {
-  const lens = game.strips.map((x) => x.length);
-  let lineBase = 0; let lineFree = 0; let scatterPay = 0; let freeSpinsExpected = 0;
-  const total = lens.reduce((a, b) => a * b, 1);
-  const stops = lens.map(() => 0);
-  for (let n = 0; n < total; n += 1) {
-    const grid = expandWilds(game, gridFromStops(game, stops));
-    const lw = evaluateLines(game, grid).reduce((x, w) => x + w.pay, 0);
-    const sc = countScatters(grid);
-    lineBase += lw; scatterPay += game.scatterPay[sc] ?? 0; freeSpinsExpected += game.freeSpins[sc] ?? 0;
-    lineFree += lw * game.freeSpinMultiplier;
-    for (let r = lens.length - 1; r >= 0; r -= 1) { stops[r] += 1; if (stops[r] < lens[r]) break; stops[r] = 0; }
+  const n = game.strips.length;
+  const cols = game.strips.map((strip, r) => strip.map((_, stop) => expandWilds(game, [Array.from({ length: rowsOf(game) }, (_x, row) => strip[(stop + row) % strip.length])])[0]));
+  const share = cols.map((list) => Array.from({ length: rowsOf(game) }, (_, row) => {
+    const m = new Map(); for (const c of list) m.set(c[row], (m.get(c[row]) || 0) + 1);
+    return [...m].map(([s, k]) => [s, k / list.length]);
+  }));
+  const one = { ...game, paylines: [Array(n).fill(0)] };
+  const pays = new Map();
+  const payOf = (syms) => { // syms: the line up to and including the symbol that breaks it
+    const key = syms.join(); let v = pays.get(key);
+    if (v === undefined) { v = evaluateLines(one, Array.from({ length: n }, (_, i) => [syms[i] ?? syms[syms.length - 1]])).reduce((a, w) => a + w.pay, 0); pays.set(key, v); }
+    return v;
+  };
+  const lines = linesOf(game);
+  let line = 0;
+  for (const path of lines) {
+    const walk = (r, p, syms, target) => {
+      if (r === n) { line += p * payOf(syms); return; }
+      for (const [s, q] of share[r][path[r]]) {
+        const next = [...syms, s];
+        if (s === SCATTER || (s !== WILD && target && s !== target)) line += p * q * payOf(next);
+        else walk(r + 1, p * q, next, target || (s === WILD ? null : s));
+      }
+    };
+    walk(0, 1, [], null);
   }
-  const L = linesOf(game).length;
-  const baseEv = lineBase / total / L + scatterPay / total;
-  const freeEvPerSpin = lineFree / total / L;
-  const rtp = baseEv + (freeSpinsExpected / total) * freeEvPerSpin;
-  return { rtp, baseEv, freeShare: ((freeSpinsExpected / total) * freeEvPerSpin) / rtp, freeTriggerPerSpin: undefined, combos: total };
+  line /= lines.length;
+  let dist = [1]; // dist[k] = chance of k scatters on the screen
+  for (const list of cols) {
+    const next = [];
+    for (const c of list) { const k = countScatters([c]); dist.forEach((p, i) => { next[i + k] = (next[i + k] || 0) + p / list.length; }); }
+    dist = Array.from(next, (x) => x || 0);
+  }
+  const scatterPay = dist.reduce((a, p, k) => a + p * (game.scatterPay[k] ?? 0), 0);
+  const freeSpins = dist.reduce((a, p, k) => a + p * (game.freeSpins[k] ?? 0), 0);
+  const boostMean = game.boost ? game.boost.reduce((a, b) => a + b, 0) / game.boost.length : 1; // independent of the other reels
+  const baseEv = line * boostMean + scatterPay;
+  const freeEv = freeSpins * line * boostMean * game.freeSpinMultiplier;
+  const rtp = baseEv + freeEv;
+  return { rtp, baseEv, freeShare: freeEv / rtp, freeTriggerPerSpin: undefined, combos: game.strips.reduce((a, x) => a * x.length, 1) };
 }

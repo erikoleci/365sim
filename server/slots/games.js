@@ -29,11 +29,12 @@ function strip(counts, seed) {
 }
 
 // Reels 1 and 5 carry no wild (a wild there would make 5-of-a-kind far too common); reels 2-4 carry one.
-const reelCounts = (s, wild) => ({
-  [s[0]]: wild ? 4 : 5, [s[1]]: 4, [s[2]]: 3, [s[3]]: 3, [s[4]]: 2, [s[5]]: 1, [s[6]]: 1,
+// Tall games (4-5 rows) have strips of double length, still with one wild and one scatter, so that more rows do not mean more bonuses.
+const reelCounts = (s, wild, x = 1) => ({
+  [s[0]]: (wild ? 4 : 5) * x, [s[1]]: 4 * x, [s[2]]: 3 * x, [s[3]]: 3 * x, [s[4]]: 2 * x, [s[5]]: x, [s[6]]: x,
   ...(wild ? { [WILD]: 1 } : {}), [SCATTER]: 1,
 });
-const strips = (s, seed, reels = 5) => Array.from({ length: reels }, (_, r) => strip(reelCounts(s, r >= 1 && r <= reels - 2), seed + r * 101));
+const strips = (s, seed, reels = 5, x = 1) => Array.from({ length: reels }, (_, r) => strip(reelCounts(s, r >= 1 && r <= reels - 2, x), seed + r * 101));
 
 // payShape: raw pays for [3, 4, 5] of a kind per symbol (low1..low4, high1..high3) before scaling.
 // The pay for 6 and 7 of a kind (only the 6- and 7-reel games have them) doubles with every extra reel.
@@ -82,6 +83,14 @@ const TUNE = {
   'gold-miner': { scale: 0.8585, rtp: 95.03 },
   'lucky-seven-wheel': { scale: 7.8284, rtp: 95.1 },
   'night-racer': { scale: 2.7869, rtp: 94.98 },
+  'boost-sevens': { scale: 2.3236, rtp: 94.78 },
+  'emerald-vault': { scale: 1.5996, rtp: 95.05 },
+  'royal-fruits': { scale: 2.4198, rtp: 94.93 },
+  'neon-fruits': { scale: 1.5888, rtp: 95.16 },
+  'wild-kingdom': { scale: 4.362, rtp: 95.03 },
+  'hall-of-legends': { scale: 2.1049, rtp: 95.11 },
+  'fruit-tower': { scale: 6.0009, rtp: 94.99 },
+  'clover-cash': { scale: 2.344, rtp: 94.96 },
 };
 
 // Games that would otherwise share a pay shape with another game get their own: every pay is nudged by a fixed pseudo-random
@@ -98,14 +107,14 @@ function perturb(shape, variant) {
 // `reels` (3-7, default 5) and `lineCount` (default 10) make the games differ in shape, not only in pictures.
 const def = (id, o) => {
   const { scale, rtp } = TUNE[id];
-  const { symbolIds, shape: baseShape, variant, reels = 5, lineCount = 10, ...rest } = o;
+  const { symbolIds, shape: baseShape, variant, reels = 5, lineCount = 10, rows = 3, ...rest } = o;
   const shape = variant ? perturb(baseShape, variant) : baseShape;
-  const paylines = reels === 5 && lineCount === 10 ? PAYLINES : smoothLines(reels, lineCount);
+  const paylines = reels === 5 && rows === 3 && lineCount === 10 ? PAYLINES : smoothLines(reels, lineCount, rows);
   return {
     id, ...rest,
-    reels, paylines,
+    reels, rows, paylines,
     lines: paylines.length,
-    strips: strips(symbolIds, rest.seed, reels),
+    strips: strips(symbolIds, rest.seed, reels, rows > 3 ? 2 : 1),
     paytable: { ...pays(shape, scale, reels), [WILD]: pays({ w: shape[symbolIds[6]] }, scale, reels).w },
     scatterPay: SCATTER_PAY(scale),
     freeSpins: FREE_SPINS,
@@ -313,6 +322,55 @@ export const SLOT_GAMES = [
     symbols: { S1: "⛽", S2: "🔧", S3: "🚦", S4: "🏁", S5: "🚓", S6: "🏎️", S7: "🏆", WILD: "⚡", SCATTER: "🏁" },
     scatterName: "Flamuri", wildName: "Rrufeja",
   }),
+  // --- newer games; `boost` is an extra reel with multipliers for the line prizes ---
+  def('boost-sevens', { reels: 3, lineCount: 5, boost: [1, 1, 1, 1, 2, 2, 2, 3, 5, 10],
+    name: 'Boost Sevens', tagline: 'Sevens with a multiplier reel up to x10', volatility: 'High', color: ['#8a0f1e', '#16040a'], seed: 211, category: 'Classic',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], BALANCED), freeSpinMultiplier: 2, wildExpand: false,
+    symbols: { S1: '🍒', S2: '🍋', S3: '🫐', S4: '🔔', S5: '🎰', S6: '💎', S7: '7️⃣', WILD: '⭐', SCATTER: '🪙' },
+    scatterName: 'Coin', wildName: 'Star',
+  }),
+  def('emerald-vault', { rows: 5, lineCount: 50,
+    name: 'Emerald Vault', tagline: '5 rows, 50 lines of gold and gems', volatility: 'High', color: ['#0b5a45', '#04130f'], seed: 223, category: 'Adventure',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], CLASSIC), freeSpinMultiplier: 2, wildExpand: true,
+    symbols: { S1: '🔑', S2: '🪙', S3: '💰', S4: '📿', S5: '👑', S6: '❇️', S7: '🧰', WILD: '🔐', SCATTER: '🔮' },
+    scatterName: 'Orb', wildName: 'Vault door (expanding)',
+  }),
+  def('royal-fruits', { variant: 9, reels: 4, lineCount: 8, boost: [1, 1, 1, 2, 2, 3],
+    name: 'Royal Fruits', tagline: '4 reels of royal fruit with an x3 reel', volatility: 'Medium', color: ['#1b2f8f', '#070b24'], seed: 227, category: 'Classic',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], STEADY), freeSpinMultiplier: 3, wildExpand: false,
+    symbols: { S1: '🍒', S2: '🍊', S3: '🍇', S4: '🔔', S5: '🍉', S6: '7️⃣', S7: '💎', WILD: '⭐', SCATTER: '🪙' },
+    scatterName: 'Coin', wildName: 'Star',
+  }),
+  def('neon-fruits', { variant: 10, reels: 5, rows: 4, lineCount: 40,
+    name: 'Neon Fruits', tagline: '4 rows, 40 lines of glowing fruit', volatility: 'Medium', color: ['#5b1691', '#0a0418'], seed: 229, category: 'Classic',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], BALANCED), freeSpinMultiplier: 3, wildExpand: true,
+    symbols: { S1: '🍓', S2: '🍋', S3: '🍇', S4: '🍉', S5: '🫐', S6: '💎', S7: '7️⃣', WILD: '⭐', SCATTER: '🪙' },
+    scatterName: 'Coin', wildName: 'Star (expanding)',
+  }),
+  def('wild-kingdom', { variant: 11, reels: 6, rows: 4, lineCount: 30,
+    name: 'Wild Kingdom', tagline: 'The great animals on 6 reels and 4 rows', volatility: 'High', color: ['#6b4310', '#150c03'], seed: 233, category: 'Adventure',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], VOLATILE), freeSpinMultiplier: 2, wildExpand: false,
+    symbols: { S1: '🐾', S2: '🦒', S3: '🐎', S4: '🦅', S5: '🐺', S6: '🐘', S7: '🦁', WILD: '🐅', SCATTER: '🥁' },
+    scatterName: 'Drum', wildName: 'Tiger',
+  }),
+  def('hall-of-legends', { variant: 12, reels: 5, lineCount: 20, boost: [1, 1, 1, 1, 1, 1, 2, 2, 3, 4],
+    name: 'Hall of Legends', tagline: 'Pharaoh, viking, pirate and an x4 reel', volatility: 'High', color: ['#4a1414', '#0f0505'], seed: 239, category: 'Fantasy',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], VOLATILE), freeSpinMultiplier: 2, wildExpand: false,
+    symbols: { S1: '⚔️', S2: '🛡️', S3: '👷', S4: '🕵️', S5: '🏴‍☠️', S6: '🧔', S7: '🤴', WILD: '🐉', SCATTER: '🏮' },
+    scatterName: 'Lantern', wildName: 'Dragon',
+  }),
+  def('fruit-tower', { variant: 13, reels: 3, rows: 5, lineCount: 15,
+    name: 'Fruit Tower', tagline: '3 reels, 5 rows, 15 lines', volatility: 'Low', color: ['#b3470b', '#1c0802'], seed: 241, category: 'Classic',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], CLASSIC), freeSpinMultiplier: 2, wildExpand: true,
+    symbols: { S1: '🍒', S2: '🍋', S3: '🍊', S4: '🫐', S5: '🍉', S6: '🔔', S7: '7️⃣', WILD: '⭐', SCATTER: '🪙' },
+    scatterName: 'Coin', wildName: 'Star (expanding)',
+  }),
+  def('clover-cash', { variant: 14, reels: 4, rows: 4, lineCount: 20, boost: [1, 1, 1, 1, 2, 2, 3, 4],
+    name: 'Clover Cash', tagline: '4 x 4 lucky reels with an x4 reel', volatility: 'Medium', color: ['#0f6b2c', '#03150a'], seed: 251, category: 'Classic',
+    symbolIds: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], shape: shapeOf(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'], BALANCED), freeSpinMultiplier: 2, wildExpand: false,
+    symbols: { S1: '🍋', S2: '🍊', S3: '🍓', S4: '🔔', S5: '🪙', S6: '7️⃣', S7: '💎', WILD: '⭐', SCATTER: '🍀' },
+    scatterName: 'Clover', wildName: 'Star',
+  }),
 ];
 
 export const getSlotGame = (id) => SLOT_GAMES.find((g) => g.id === id) || null;
@@ -320,6 +378,7 @@ export const getSlotGame = (id) => SLOT_GAMES.find((g) => g.id === id) || null;
 // What the browser may know about a game: no reel strips (they are the server's), everything the player is shown.
 export const publicGame = (g) => ({
   id: g.id, name: g.name, tagline: g.tagline, volatility: g.volatility, color: g.color, symbols: g.symbols,
-  rtp: g.rtp, lines: g.lines, reels: g.reels, paylines: g.paylines, paytable: g.paytable, scatterPay: g.scatterPay, freeSpins: g.freeSpins,
+  rtp: g.rtp, lines: g.lines, reels: g.reels, rows: g.rows, paylines: g.paylines, paytable: g.paytable, scatterPay: g.scatterPay, freeSpins: g.freeSpins,
   category: g.category, freeSpinMultiplier: g.freeSpinMultiplier, wildExpand: g.wildExpand, scatterName: g.scatterName, wildName: g.wildName,
+  ...(g.boost ? { boost: [...new Set(g.boost)].sort((a, b) => a - b) } : {}),
 });

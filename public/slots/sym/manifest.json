@@ -13,7 +13,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "aztec-sun": {
   "keys": [
@@ -47,6 +47,22 @@
   "bg": true,
   "logo": true
  },
+ "boost-sevens": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "candy-blast": {
   "keys": [
    "CAKE",
@@ -56,6 +72,22 @@
    "GUMMY",
    "ICECREAM",
    "LOLLI",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "clover-cash": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
    "WILD"
   ],
@@ -77,7 +109,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "diamond-rush": {
   "keys": [
@@ -109,7 +141,23 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
+ },
+ "emerald-vault": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
  },
  "fire-fruits-40": {
   "keys": [
@@ -141,7 +189,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "fruit-carnival": {
   "keys": [
@@ -157,7 +205,23 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
+ },
+ "fruit-tower": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
  },
  "gold-miner": {
   "keys": [
@@ -173,7 +237,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "golden-lady": {
   "keys": [
@@ -189,7 +253,23 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
+ },
+ "hall-of-legends": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
  },
  "hot-fruits": {
   "keys": [
@@ -221,7 +301,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "jungle-safari": {
   "keys": [
@@ -237,7 +317,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "lucky-dragon": {
   "keys": [
@@ -269,7 +349,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "mega-hot-100": {
   "keys": [
@@ -301,7 +381,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "money-rush": {
   "keys": [
@@ -317,7 +397,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "mystic-wolf": {
   "keys": [
@@ -330,6 +410,22 @@
    "TOTEM",
    "WILD",
    "WOLF"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "neon-fruits": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
   ],
   "ext": "webp",
   "bg": true,
@@ -349,7 +445,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "ocean-pearls": {
   "keys": [
@@ -365,7 +461,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "pharaoh-gold": {
   "keys": [
@@ -397,7 +493,23 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
+ },
+ "royal-fruits": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
  },
  "royal-gems": {
   "keys": [
@@ -413,7 +525,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "samurai-blade": {
   "keys": [
@@ -429,7 +541,7 @@
   ],
   "ext": "webp",
   "bg": false,
-  "logo": false
+  "logo": true
  },
  "space-odyssey": {
   "keys": [
@@ -457,6 +569,22 @@
    "SCATTER",
    "SHIELD",
    "SHIP",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "wild-kingdom": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
    "WILD"
   ],
   "ext": "webp",

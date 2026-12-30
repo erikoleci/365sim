@@ -921,10 +921,10 @@ export async function adminCasinoReport() { return request<{ rows: CasinoReportR
 
 export interface VideoSlotInfo {
   id: string; name: string; tagline: string; volatility: string; color: [string, string]; symbols: Record<string, string>;
-  rtp: number; lines: number; reels?: number; paylines?: number[][]; paytable: Record<string, Record<string, number>>; scatterPay: Record<string, number>;
+  rtp: number; lines: number; reels?: number; rows?: number; boost?: number[]; paylines?: number[][]; paytable: Record<string, Record<string, number>>; scatterPay: Record<string, number>;
   freeSpins: Record<string, number>; category?: string; freeSpinMultiplier: number; wildExpand: boolean; scatterName: string; wildName: string;
 }
-export interface SlotSpin { grid: string[][]; wins: { line: number; symbol: string; count: number; pay: number }[]; scatters: number; free: boolean; win: number }
+export interface SlotSpin { grid: string[][]; wins: { line: number; symbol: string; count: number; pay: number }[]; scatters: number; free: boolean; win: number; boost?: number }
 export interface SlotRound { spins: SlotSpin[]; payout: number; freeSpins: number; demo: boolean; balance?: number; balanceEur?: number }
 export async function casinoSlotGames() {
   return request<{ games: VideoSlotInfo[]; stakes: { ALL: number[]; EUR: number[] }; demo: boolean; playing?: Record<string, number>; simulatedPlayers?: boolean }>('/casino/slot-games');

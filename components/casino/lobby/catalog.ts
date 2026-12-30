@@ -9,9 +9,9 @@ export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
 ];
 
 export const TILES: Tile[] = [
-  { key: 'slots', game: 'slots', name: 'Super Slots', tagline: '30 themed slot machines', cat: 'slots', accent: '#f5c542', img: 'slots', badge: 'HOT' },
-  { key: 'tumble', game: 'tumble', name: 'Sugar Cascade', tagline: 'Tumbling candy wins', cat: 'slots', accent: '#ff5fa2', art: 'tumble' },
-  { key: 'holdwin', game: 'holdwin', name: 'Hold & Win', tagline: 'Lock the coins, chase the grid', cat: 'slots', accent: '#ffb02e', img: 'holdwin', wide: true },
+  { key: 'slots', game: 'slots', name: 'Super Slots', tagline: 'Classic 3 reels, win up to 300x', cat: 'slots', accent: '#f5c542', img: 'slots', badge: 'HOT' },
+  { key: 'tumble', game: 'tumble', name: 'Sugar Cascade', tagline: 'Tumbling candy wins', cat: 'slots', accent: '#ff5fa2', img: 'tumble' },
+  { key: 'holdwin', game: 'holdwin', name: 'Hold & Win', tagline: 'Lock the coins, chase the grid', cat: 'slots', accent: '#ffb02e', img: 'holdwin' },
   { key: 'dogs', game: 'dogs', name: 'Dog Race', tagline: 'Pick your greyhound', cat: 'race', accent: '#34d399', img: 'dograce-start-cover', badge: 'HOT' },
   { key: 'horses', game: 'horses', name: 'Horse Race', tagline: 'Back the winner at the line', cat: 'race', accent: '#c08a4a', img: 'horses', wide: true },
   { key: 'penalty', game: 'penalty', name: 'Penalty Shootout', tagline: 'Beat the keeper, cash out', cat: 'race', accent: '#4ade80', img: 'penalty', wide: true },

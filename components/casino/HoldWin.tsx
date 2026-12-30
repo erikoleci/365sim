@@ -1,95 +1,89 @@
 import React, { useEffect, useRef, useState } from 'react';
-import StakeInput from './StakeInput';
-import CoinBurst from './CoinBurst';
-import CountUp from './CountUp';
-import BigWin, { winTier } from './BigWin';
-import { casinoHoldWinInfo, casinoHoldWinPlay, HoldWinRound } from '../../services/api';
-import { sfx, setSound, soundOn } from './slotSound';
+import { winTier } from './BigWin';
+import { casinoHoldWinInfo, casinoHoldWinPlay, type HoldWinRound } from '../../services/api';
+import { sfx } from './slotSound';
+import SlotFrame, { BIG, sleep, useBanner } from './slot2d/SlotFrame';
 import './casino.css';
 
 interface Props { onSetBalance: (balance: number) => void; userBalance: number; onClose: () => void }
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const fmtCoin = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n % 1 ? n.toFixed(2) : String(n));
+const STAKES = [10, 20, 50, 100, 200, 500, 1000];
+const COIN = '/casino/art/coin.webp';
+const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n % 1 ? n.toFixed(2) : String(n));
+const EMPTY = () => Array(15).fill(0) as number[];
 
-// HOLD & WIN: land 6+ coins to lock them in; every new coin resets 3 respins. Fill all 15 cells for the 50x board bonus.
-const HoldWin: React.FC<Props> = ({ onSetBalance, userBalance, onClose }) => {
+// HOLD & WIN: land 6+ coins to lock them in; every new coin resets 3 respins. Fill all 15 cells for the board bonus.
+const HoldWin: React.FC<Props> = ({ onSetBalance, userBalance }) => {
   const [info, setInfo] = useState<{ cols: number; rows: number; minTrigger: number; lives: number; fullBoardBonus: number } | null>(null);
   const [stake, setStake] = useState(100);
-  const [board, setBoard] = useState<number[]>(Array(15).fill(0));
+  const [board, setBoard] = useState<number[]>(() => { const b = EMPTY(); [1, 2, 0.5, 5, 10].forEach((v, i) => { b[i * 3 + 1] = v; }); return b; });
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [lives, setLives] = useState(0);
+  const [bonus, setBonus] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('Land 6 or more coins to start the bonus');
-  const [payout, setPayout] = useState(0);
-  const [burst, setBurst] = useState(0);
-  const [bigWin, setBigWin] = useState<{ tier: 1 | 2 | 3; amount: number } | null>(null);
-  const [snd, setSnd] = useState(soundOn());
+  const [held, setHeld] = useState<number | null>(null);
+  const [msg, setMsg] = useState('');
+  const [note, setNote] = useState('');
+  const [win, setWin] = useState(0);
+  const [burst, setBurst] = useState({ id: 0, power: 0 });
+  const [loaded, setLoaded] = useState(0);
+  const { banner, announce, skip } = useBanner();
   const alive = useRef(true);
   const locked = useRef(100);
-  useEffect(() => { casinoHoldWinInfo().then(setInfo).catch(() => {}); return () => { alive.current = false; }; }, []);
+  const pace = useRef(1);
+  const wait = (ms: number) => sleep(ms * pace.current);
+  useEffect(() => {
+    alive.current = true;
+    const coin = new Promise<void>((ok) => { const i = new Image(); i.onload = i.onerror = () => ok(); i.src = COIN; });
+    Promise.all([casinoHoldWinInfo(), coin]).then(([i]) => { if (alive.current) { setInfo(i); setLoaded(1); } }).catch((e) => setMsg(e?.message || 'Error'));
+    return () => { alive.current = false; };
+  }, []);
+  const min = info?.minTrigger ?? 6; const maxLives = info?.lives ?? 3; const full = info?.fullBoardBonus ?? 50;
 
-  const cols = info?.cols ?? 5;
-  const play = async () => {
-    if (busy) return;
-    if (userBalance < stake) { setMsg('Insufficient balance'); return; }
-    setBusy(true); setPayout(0); setBoard(Array(15).fill(0)); setLives(0); setMsg('Coins are landing…'); sfx.spin();
-    locked.current = stake;
-    try {
-      const r: HoldWinRound = await casinoHoldWinPlay(stake);
-      const b = Array(15).fill(0);
-      for (const c of r.start) { b[c.cell] = c.value; if (!alive.current) return; setBoard([...b]); setFresh(new Set([c.cell])); sfx.click(); await sleep(260); }
-      if (!r.bonus) {
-        setMsg(`Only ${r.start.length} coin${r.start.length === 1 ? '' : 's'} — you need ${info?.minTrigger ?? 6} for the bonus`);
-        onSetBalance(r.balance); setFresh(new Set()); return;
-      }
-      setMsg('HOLD & WIN! Respins…'); sfx.win(true); setLives(info?.lives ?? 3); await sleep(900);
-      for (const rs of r.respins) {
-        if (!alive.current) return;
-        await sleep(650);
-        for (const c of rs.landed) b[c.cell] = c.value;
-        setBoard([...b]); setFresh(new Set(rs.landed.map((c) => c.cell))); setLives(rs.lives);
-        if (rs.landed.length) sfx.win(false); else sfx.stop();
-      }
-      setFresh(new Set()); await sleep(500);
-      setPayout(r.payout); onSetBalance(r.balance);
-      setMsg(r.full ? `FULL BOARD! +${info?.fullBoardBonus ?? 50}x bonus` : 'Bonus complete');
-      if (r.payout > 0) { sfx.win(true); setBurst((n) => n + 1); const tier = winTier(r.payout, locked.current); if (tier > 0) setBigWin({ tier: tier as 1 | 2 | 3, amount: r.payout }); }
-    } catch (e: any) { setMsg(e?.message || 'Error'); } finally { if (alive.current) { setBusy(false); setLives(0); } }
+  const spin = async (quick: boolean): Promise<boolean> => {
+    if (busy) return false;
+    pace.current = quick ? 0.35 : 1; locked.current = stake;
+    setBusy(true); setMsg(''); setWin(0); setBoard(EMPTY()); setFresh(new Set()); setLives(0); setNote(''); setHeld(Math.round((userBalance - stake) * 100) / 100); sfx.spin();
+    let r: HoldWinRound;
+    try { r = await casinoHoldWinPlay(stake); } catch (e: any) { if (alive.current) { setMsg(e?.message || 'Connection problem. Please try again.'); setHeld(null); setBusy(false); } return false; }
+    const b = EMPTY(); const sum = () => Math.round(b.reduce((a, v) => a + v, 0) * stake * 100) / 100;
+    for (const c of r.start) { b[c.cell] = c.value; if (!alive.current) break; setBoard([...b]); setFresh(new Set([c.cell])); sfx.click(); await wait(230); }
+    if (!alive.current) { onSetBalance(r.balance); return false; }
+    if (!r.bonus) { setNote(`${r.start.length} of ${min} coins`); setFresh(new Set()); await wait(350); onSetBalance(r.balance); if (alive.current) { setHeld(null); setBusy(false); } return true; }
+    sfx.win(true); setBonus(true); setLives(maxLives); setWin(sum());
+    await announce({ title: 'Hold & Win', value: r.start.length, money: false, note: 'coins are locked. Every new coin gives the respins back' }, 2400);
+    for (const rs of r.respins) {
+      if (!alive.current) break;
+      await wait(620);
+      for (const c of rs.landed) b[c.cell] = c.value;
+      setBoard([...b]); setFresh(new Set(rs.landed.map((c) => c.cell))); setLives(rs.lives); setWin(sum());
+      if (rs.landed.length) sfx.win(false); else sfx.stop();
+    }
+    onSetBalance(r.balance);
+    if (!alive.current) return false;
+    setFresh(new Set()); setWin(r.payout); setHeld(null); await wait(400);
+    const tier = winTier(r.payout, stake); setBurst((x) => ({ id: x.id + 1, power: 1.5 + tier }));
+    await announce({ title: r.full ? 'Full board' : BIG[tier] || 'You won', value: r.payout, money: true, note: r.full ? `+${full}× board bonus` : '' }, 3000);
+    if (alive.current) { setBonus(false); setLives(0); setBusy(false); }
+    return false;
   };
 
+  const paytable = (
+    <>
+      <h3>How to play</h3>
+      <div className="s2-rule"><img src={COIN} alt="Coin" /><p>Every coin shows its own prize. Land {min} or more coins to start the bonus; with fewer coins the spin pays nothing.</p></div>
+      <p>In the bonus the coins stay locked and you get {maxLives} respins. Every new coin locks too and gives all {maxLives} respins back. When the respins are over, the prizes of all coins are added up.</p>
+      <p>Fill all 15 places for a bonus of {full}× the bet. Maximum win per round: 2000× the bet.</p>
+    </>
+  );
   return (
-    <div className="max-w-2xl mx-auto p-3 sm:p-6 text-white">
-      {burst > 0 && <CoinBurst key={burst} />}
-      {bigWin && <BigWin tier={bigWin.tier} amount={bigWin.amount} format={(v) => `${v.toFixed(2)} L`} onDone={() => setBigWin(null)} />}
-      <div className="flex items-center justify-between mb-3">
-        <button onClick={onClose} disabled={busy} className="text-sm text-gray-300 hover:text-white disabled:opacity-40">← Casino</button>
-        <div className="font-extrabold text-xl text-brand-yellow tracking-wide">HOLD &amp; WIN</div>
-        <button onClick={() => { setSound(!snd); setSnd(!snd); }} className="text-sm px-2 py-1 rounded bg-white/10">{snd ? '🔊' : '🔇'}</button>
+    <SlotFrame name="Hold & Win" logo="/slots/hold-win/logo.webp" bg="/slots/hold-win/bg.webp" wideBg button="#d3202b" base="#12041f" night={bonus}
+      counter={bonus ? `Respins ${lives} / ${maxLives}` : note || undefined} loaded={loaded} icons={[COIN, COIN, COIN]} facts={['5 × 3', `${min}+ coins start the bonus`, `${maxLives} respins`, `Full board +${full}×`]}
+      currency="ALL" wallet={userBalance} shown={held ?? userBalance} stake={stake} onStake={setStake} stakes={STAKES} maxStake={100000000}
+      win={win} msg={msg} onMsg={setMsg} busy={busy} spin={spin} hurry={() => { pace.current = 0.35; }} banner={banner} skipBanner={skip} burst={burst} paytable={paytable}>
+      <div className="s2-board s2-coins" style={{ gridTemplateColumns: `repeat(${info?.cols ?? 5}, minmax(0, 1fr))`, gridTemplateRows: 'repeat(3, minmax(0, 1fr))' }}>
+        {board.map((v, i) => <div key={i} className={`s2-cell${v && bonus ? ' s2-hit' : ''}`}>{v > 0 && <div className={`s2-coin${fresh.has(i) ? ' tumble-drop' : ''}`}><b>{short(Math.round(v * (busy ? locked.current : stake) * 100) / 100)}</b><small>{short(v)}×</small></div>}</div>)}
       </div>
-      <div className="bulbs w-full" />
-      <div className="rounded-2xl border-4 border-yellow-600/70 p-3 cabinet-glow" style={{ background: 'radial-gradient(circle at 50% 0%, #3b0764, #0c0a1f 75%)' }}>
-        <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {board.map((v, i) => (
-            <div key={i} className={`aspect-square rounded-xl flex items-center justify-center border ${v ? 'border-yellow-300/70 bg-black/40' : 'border-white/10 bg-black/50'}`}>
-              {v > 0 && (
-                <div className={`w-[84%] h-[84%] rounded-full flex flex-col items-center justify-center text-black font-black ${fresh.has(i) ? 'tumble-drop' : ''}`}
-                  style={{ background: 'center / contain no-repeat url(/casino/art/coin.webp)', filter: 'drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(250,204,21,.45))' }}>
-                  <span className="text-[11px] sm:text-sm leading-none">{fmtCoin(Math.round(v * locked.current * 100) / 100)}</span>
-                  <span className="text-[8px] sm:text-[10px] opacity-70 leading-none mt-0.5">{fmtCoin(v)}x</span>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center justify-between mt-3 px-1 min-h-[34px]">
-          <div className="flex gap-1.5" aria-label="Respins left">{Array.from({ length: info?.lives ?? 3 }).map((_, i) => <span key={i} className={`w-3.5 h-3.5 rounded-full border ${i < lives ? 'bg-yellow-300 border-yellow-100 shadow-[0_0_8px_#fde047]' : 'bg-black/50 border-white/20'}`} />)}</div>
-          <div className="text-sm font-bold text-gray-100 text-right">{payout > 0 ? <span className="text-brand-yellow win-pop inline-block text-lg">Won <CountUp value={payout} format={(v) => `${v.toFixed(2)} L`} /></span> : msg}</div>
-        </div>
-      </div>
-      <div className="mt-4"><StakeInput value={stake} onChange={setStake} min={1} max={100000000} presets={[10, 50, 100, 500, 1000]} unit="L" balance={userBalance} disabled={busy} /></div>
-      <button onClick={play} disabled={busy || userBalance < stake} className="mt-3 w-full py-4 rounded-xl font-black text-xl bg-gradient-to-b from-green-400 to-green-700 text-white shadow-lg disabled:opacity-50 active:scale-[.98]">{busy ? '…' : `PLAY · ${stake} L`}</button>
-      <div className="text-[11px] text-gray-400 mt-2 text-center">Balance: <b className="tabular-nums text-white">{userBalance.toFixed(2)} L</b> · each coin shows its prize · max win {2000}x</div>
-    </div>
+    </SlotFrame>
   );
 };
 export default HoldWin;

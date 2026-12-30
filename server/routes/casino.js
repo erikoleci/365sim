@@ -226,7 +226,7 @@ router.post('/slot-games/:id/spin', async (req, res) => {
     const k = natSum > 0 ? (multiplier / natSum) * stake : 0;
     const payout = round2(multiplier * stake);
     return {
-      spins: settleSpins(r.spins.map((sp) => ({ grid: sp.grid, wins: sp.wins, scatters: sp.scatters, free: sp.free, win: round2(sp.win * k) })), payout),
+      spins: settleSpins(r.spins.map((sp) => ({ grid: sp.grid, wins: sp.wins, scatters: sp.scatters, free: sp.free, win: round2(sp.win * k), ...(sp.boost ? { boost: sp.boost } : {}) })), payout),
       payout,
       freeSpins: r.spins.length - 1,
     };

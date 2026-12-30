@@ -1,19 +1,16 @@
-// The reel window of the slots: a plain 2D canvas (no libraries), 3 to 7 reels of 3 rows. It only animates: the symbols a spin stops on are always given
+// The reel window of the slots: a plain 2D canvas (no libraries), 3 to 7 reels of 3 to 5 rows, plus an optional boost reel. It only animates: the symbols a spin stops on are always given
 // to it (stop(grid)), they come from the server. Symbols that fly by while a reel turns are decoration.
-export const VIEW_H = 808;
-const ROWS = 3;
 const CELL_H = 240; const GAP = 8; const X0 = 50; const Y0 = 44; const SYM = 232;
 const LINE_COLORS = ['#ffd34d', '#4dd8ff', '#7dff6b', '#d59bff', '#ff9a4d', '#ff6b8f', '#5fffd0', '#fff', '#8fa6ff', '#e0b080'];
-/** Games with few reels get wide tiles, so that every slot fills a landscape screen. */
-const cellWidth = (reels: number) => (reels <= 3 ? 356 : reels === 4 ? 312 : 240);
-/** Width of the drawing for a number of reels (its height is always VIEW_H). */
-export const viewWidth = (reels: number) => 2 * X0 + reels * cellWidth(reels) + (reels - 1) * GAP;
+const BOOST_W = 176; const BOOST_GAP = 22;
+/** Reels are as wide as the screen allows, between these limits (tiles may be stretched less than free standing symbols). */
+const MIN_CELL = 236; const MAX_TILE = 372; const MAX_FREE = 500;
 const cy = (row: number) => Y0 + row * CELL_H + CELL_H / 2;
 
 type Phase = 'idle' | 'spin' | 'bounce';
 interface Reel { pos: number; v: number; phase: Phase; t: number; target: number | null; brake: number; seq: Map<number, string>; tease: boolean }
 interface Win { line: number; count: number }
-export interface Look { body: [string, string]; /** share of the picture (centred) that is used; 1 = all of it */ zoom?: number; captions: Record<string, string> }
+export interface Look { body: [string, string]; /** share of the picture (centred) that is used; 1 = all of it */ zoom?: number; captions: Record<string, string>; /** symbols without a tile: they stand free on dark reels */ free?: boolean; /** multipliers of the boost reel */ boost?: number[] }
 interface Callbacks { onReelStop?: (reel: number, symbols: string[]) => void; onTease?: () => void }
 
 export class SlotReels {
@@ -25,35 +22,42 @@ export class SlotReels {
   private wins: Win[] = []; private scatterCells: string[] = []; private winAt = 0;
   private waiters: (() => void)[] = [];
   private fast = false;
+  private boostLit = false;
   private night = false;
-  private W: number;
-  private cw: number; // width of a reel
-  private sw: number; // width of a tile
-  private cx(r: number) { return X0 + r * (this.cw + GAP) + this.cw / 2; }
+  private names: string[] = [];
+  private boostNames: string[] = [];
+  private W = 0; private H: number;
+  private scale = 1; private ox = 0; private oy = 0; // where the cabinet stands on the canvas
+  private n: number; // reels of the game (the boost reel comes after them)
+  private rows: number;
+  private ws: number[] = []; private xs: number[] = []; // width and left edge of every reel, the boost reel included
+  private cx(r: number) { return this.xs[r] + this.ws[r] / 2; }
 
-  constructor(private canvas: HTMLCanvasElement, images: Record<string, HTMLImageElement>, grid: string[][], private lines: number[][], private lite: boolean, private look: Look, private cb: Callbacks = {}) {
-    this.W = viewWidth(grid.length); this.cw = cellWidth(grid.length); this.sw = this.cw - 8;
+  constructor(private canvas: HTMLCanvasElement, private images: Record<string, HTMLImageElement>, grid: string[][], private lines: number[][], private lite: boolean, private look: Look, private cb: Callbacks = {}) {
+    this.n = grid.length; this.rows = grid[0].length;
+    this.H = 2 * Y0 + this.rows * CELL_H;
+    if (look.boost) { this.boostNames = look.boost.map((b) => `x${b}`); look.boost.forEach((b, i) => this.bakeBoost(b, i)); }
     this.g = canvas.getContext('2d')!;
     this.names = Object.keys(images);
-    for (const [k, img] of Object.entries(images)) this.bake(k, img);
-    this.reels = grid.map((col) => ({ pos: 0, v: 0, phase: 'idle' as Phase, t: 0, target: null, brake: 0, seq: new Map(col.map((s, i) => [i, s])), tease: false }));
+    this.reels = this.full(grid).map((col) => ({ pos: 0, v: 0, phase: 'idle' as Phase, t: 0, target: null, brake: 0, seq: new Map(col.map((s, i) => [i, s])), tease: false }));
     this.resize();
     this.raf = requestAnimationFrame(this.frame);
   }
-  private names: string[] = [];
 
   /** Tile -> bitmap once: its black corners are cut off, the star and the clover get their caption; plus a smeared copy for fast reels. */
   private bake(name: string, img: HTMLImageElement) {
-    const px = 464; const pw = Math.round((px * this.sw) / SYM);
+    const sw = this.ws[0] - 8; const px = 464; const pw = Math.round((px * sw) / SYM);
     const c = document.createElement('canvas'); c.width = pw; c.height = px; const k = c.getContext('2d')!;
     const cut = img.naturalWidth * Math.max(0.028, (1 - (this.look.zoom ?? 1)) / 2); const src = img.naturalWidth - 2 * cut;
-    k.imageSmoothingQuality = 'high'; k.beginPath(); k.roundRect(2, 2, pw - 4, px - 4, pw > px ? 60 : 84); k.clip();
-    if (pw > px) {
+    k.imageSmoothingQuality = 'high';
+    if (!this.look.free) { k.beginPath(); k.roundRect(2, 2, pw - 4, px - 4, pw > px ? 60 : 84); k.clip(); }
+    if (this.look.free) { const f = Math.min((pw - 16) / img.naturalWidth, (px - 16) / img.naturalHeight); k.drawImage(img, (pw - img.naturalWidth * f) / 2, (px - img.naturalHeight * f) / 2, img.naturalWidth * f, img.naturalHeight * f); }
+    else if (pw > px) {
       // wide tile: the picture's own edge colour runs on to both sides, the picture stands in the middle and melts into it
       const e = img.naturalWidth * 0.12; const h = img.naturalHeight;
 const side = document.createElement('canvas'); side.width = 2; side.height = 3; const d = side.getContext('2d')!; d.imageSmoothingQuality = 'high'; // three averaged colours per side: soft, without streaks of leaves
       const col = document.createElement('canvas'); col.width = 2; col.height = 24; const cg = col.getContext('2d')!; cg.imageSmoothingQuality = 'high';
-      cg.drawImage(img, e, h * 0.12, 6, h * 0.76, 0, 0, 1, 24); cg.drawImage(img, img.naturalWidth - e - 6, h * 0.12, 6, h * 0.76, 1, 0, 1, 24);
+      cg.drawImage(img, e, h * 0.12, 6, h * 0.76, 0, 0, 1, 24); cg.drawImage(img, e, h * 0.12, 6, h * 0.76, 1, 0, 1, 24); // the left edge serves both sides: leaves and rinds lean to the right
       const px4 = cg.getImageData(0, 0, 2, 24).data;
       for (let x = 0; x < 2; x += 1) for (let y = 0; y < 3; y += 1) {
         // the median of 8 samples, so that a leaf or a drop near the edge does not colour it
@@ -67,26 +71,60 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
       q.globalCompositeOperation = 'destination-in'; q.fillStyle = fade; q.fillRect(0, 0, px, px);
       k.drawImage(m, (pw - px) / 2, 0);
     } else k.drawImage(img, cut, cut, src, src, 0, 0, pw, px);
-    if (this.look.zoom || pw > px) { k.strokeStyle = '#e2a83a'; k.lineWidth = pw > px ? 8 : 14; k.beginPath(); k.roundRect(7, 7, pw - 14, px - 14, pw > px ? 56 : 78); k.stroke(); }
+    if (!this.look.free && (this.look.zoom || pw > px)) { k.strokeStyle = '#e2a83a'; k.lineWidth = pw > px ? 8 : 14; k.beginPath(); k.roundRect(7, 7, pw - 14, px - 14, pw > px ? 56 : 78); k.stroke(); }
     const label = this.look.captions[name] || '';
     if (label) {
+      if (!this.look.free) {
       const shade = k.createLinearGradient(0, px - 130, 0, px); shade.addColorStop(0, 'rgba(20,0,0,0)'); shade.addColorStop(0.55, 'rgba(20,0,0,.85)'); shade.addColorStop(1, 'rgba(20,0,0,.95)');
-      k.fillStyle = shade; k.fillRect(0, px - 130, pw, 130);
+      k.fillStyle = shade; k.fillRect(0, px - 130, pw, 130); }
       const gold = k.createLinearGradient(0, px - 74, 0, px - 22); gold.addColorStop(0, '#fff6c8'); gold.addColorStop(0.5, '#ffcf4a'); gold.addColorStop(1, '#c77d10');
-      k.fillStyle = gold; k.font = `900 ${label.length > 5 ? 50 : 64}px Georgia, 'Times New Roman', serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(label, pw / 2, px - 46);
+      k.fillStyle = gold; k.font = `900 ${label.length > 5 ? 50 : 64}px Georgia, 'Times New Roman', serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; if (this.look.free) { k.lineJoin = 'round'; k.strokeStyle = '#1a0408'; k.lineWidth = 20; k.strokeText(label, pw / 2, px - 46); } k.fillText(label, pw / 2, px - 46);
     }
-    this.sprites.set(name, c);
-    const b = document.createElement('canvas'); b.width = this.sw; b.height = 330; const bg = b.getContext('2d')!;
-    const n = 16; bg.globalAlpha = 0.14;
-    for (let i = 0; i < n; i += 1) bg.drawImage(c, 0, (i / (n - 1)) * 98, this.sw, SYM);
-    this.blurred.set(name, b);
+    this.smear(name, c, sw);
   }
 
+  /** The medal of a multiplier on the boost reel. */
+  private bakeBoost(value: number, i: number) {
+    const c = document.createElement('canvas'); c.width = 336; c.height = 464; const k = c.getContext('2d')!;
+    const tone = value === 1 ? ['#8d97a8', '#2a303b'] : [['#4fc3ff', '#0b3f8a'], ['#6fe36a', '#0c5a24'], ['#c98bff', '#4a1396'], ['#ff7a5c', '#8f0d1c']][Math.min(3, i - 1)];
+    const x = 168; const y = 232; const r = value === 1 ? 104 : 138;
+    const disc = (rad: number, a: string, b: string) => { const g = k.createLinearGradient(0, y - rad, 0, y + rad); g.addColorStop(0, a); g.addColorStop(1, b); k.fillStyle = g; k.beginPath(); k.arc(x, y, rad, 0, 7); k.fill(); };
+    if (value > 1) { k.shadowColor = tone[0]; k.shadowBlur = 26; }
+    disc(r, '#fff1bd', '#9a5f12'); k.shadowBlur = 0; disc(r - 9, '#7a4a10', '#ffe39a'); disc(r - 17, tone[0], tone[1]);
+    k.fillStyle = 'rgba(255,255,255,.22)'; k.beginPath(); k.ellipse(x, y - r * 0.42, r * 0.66, r * 0.34, 0, 0, 7); k.fill();
+    k.font = `900 ${value === 1 ? 92 : value > 9 ? 112 : 136}px Georgia, 'Times New Roman', serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.lineJoin = 'round';
+    k.strokeStyle = 'rgba(20,4,8,.85)'; k.lineWidth = 16; k.strokeText(`×${value}`, x, y + 6);
+    const g = k.createLinearGradient(0, y - 60, 0, y + 60); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, '#ffd257'); g.addColorStop(0.58, '#d08a18'); g.addColorStop(1, '#ffe8a0'); k.fillStyle = g; k.fillText(`×${value}`, x, y + 6);
+    this.smear(`x${value}`, c, BOOST_W - 8);
+  }
+  private smear(name: string, c: HTMLCanvasElement, w: number) {
+    this.sprites.set(name, c);
+    const b = document.createElement('canvas'); b.width = w; b.height = 330; const g = b.getContext('2d')!;
+    const n = 16; g.globalAlpha = 0.14;
+    for (let i = 0; i < n; i += 1) g.drawImage(c, 0, (i / (n - 1)) * 98, w, SYM);
+    this.blurred.set(name, b);
+  }
+  /** The game's grid + the boost column (its value stands in the middle row). */
+  private full(grid: string[][], boost?: number) {
+    if (!this.boostNames.length) return grid;
+    const mid = Math.floor(this.rows / 2); const other = (i: number) => this.boostNames[(i * 2 + 1) % this.boostNames.length];
+    return [...grid, Array.from({ length: this.rows }, (_, i) => (i === mid ? `x${boost ?? this.look.boost![this.look.boost!.length - 1]}` : other(i)))];
+  }
+
+  /** Fits the cabinet to the canvas: the reels get wider until they fill the page. */
   resize() {
-    const w = this.canvas.clientWidth || 600;
+    const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450;
     this.dpr = Math.min(this.lite ? 1.25 : 2, window.devicePixelRatio || 1);
-    const pw = Math.min(2200, Math.round(w * this.dpr)); const ph = Math.round((pw * VIEW_H) / this.W);
+    const f = Math.min(1, 2400 / (w * this.dpr)); const pw = Math.round(w * this.dpr * f); const ph = Math.round(h * this.dpr * f);
     if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
+    const rest = 2 * X0 + (this.n - 1) * GAP + (this.boostNames.length ? BOOST_GAP + BOOST_W : 0);
+    const cw = Math.round(Math.max(MIN_CELL, Math.min(this.look.free ? MAX_FREE : MAX_TILE, (this.H * (w / h) - rest) / this.n)));
+    if (cw !== this.ws[0]) {
+      this.ws = Array.from({ length: this.n }, () => cw); this.xs = this.ws.map((_, i) => X0 + i * (cw + GAP)); this.W = rest + this.n * cw;
+      if (this.boostNames.length) { this.xs.push(this.xs[this.n - 1] + cw + BOOST_GAP); this.ws.push(BOOST_W); }
+      for (const [k, img] of Object.entries(this.images)) this.bake(k, img);
+    }
+    this.scale = Math.min(pw / this.W, ph / this.H); this.ox = (pw - this.W * this.scale) / 2; this.oy = (ph - this.H * this.scale) / 2;
     this.dirty = true;
   }
 
@@ -100,13 +138,14 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
   }
 
   /** Lands the reels on `grid`, left to right. Resolves when the last one has settled (or the game was closed). */
-  stop(grid: string[][]): Promise<void> {
+  stop(result: string[][], boost?: number): Promise<void> {
     if (this.dead) return Promise.resolve();
+    const grid = this.full(result, boost);
     const gap = this.fast ? 2 : 7; // rows between one reel's stop and the next
     let scatters = 0; let extra = 0;
     this.reels.forEach((r, i) => {
       const lead = this.fast ? 4 : 9;
-      r.tease = !this.fast && scatters >= 2; // two scatters are down: every reel after them takes its time
+      r.tease = !this.fast && scatters >= 2 && i < this.n; // two scatters are down: every reel after them takes its time
       if (r.tease) extra += 16;
       const target = Math.floor(r.pos) - lead - i * gap - extra;
       grid[i].forEach((s, row) => r.seq.set(target + row, s));
@@ -117,7 +156,8 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
   }
 
   /** Puts symbols on still reels at once (a failed spin goes back to what was there). */
-  reset(grid: string[][]) {
+  reset(still: string[][]) {
+    const grid = this.full(still);
     this.reels.forEach((r, i) => { r.phase = 'idle'; r.pos = 0; r.v = 0; r.target = null; r.seq = new Map(grid[i].map((s, k) => [k, s])); });
     this.dirty = true; this.flush();
   }
@@ -125,17 +165,19 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
   /** Quick stop: a tap while the reels turn. */
   hurry() { this.fast = true; this.reels.forEach((r) => { if (r.target === null || r.phase !== 'spin') return; const left = r.pos - r.target; if (left > 4) { const jump = Math.floor(left - 3); r.pos -= jump; } r.tease = false; }); }
 
-  showWins(wins: Win[], grid: string[][], scatters: boolean) {
+  showWins(wins: Win[], grid: string[][], scatters: boolean, boost = 1) {
+    this.boostLit = boost > 1 && wins.length > 0;
     this.wins = wins; this.winAt = this.clock;
     this.scatterCells = scatters ? grid.flatMap((col, r) => col.map((s, row) => (s === 'SCATTER' ? `${r}-${row}` : '')).filter(Boolean)) : [];
   }
-  clearWins() { this.wins = []; this.scatterCells = []; this.dirty = true; }
+  clearWins() { this.boostLit = false; this.wins = []; this.scatterCells = []; this.dirty = true; }
   destroy() { this.dead = true; cancelAnimationFrame(this.raf); this.flush(); }
   private flush() { const w = this.waiters; this.waiters = []; w.forEach((f) => f()); }
 
   private symbolAt(r: Reel, i: number) {
     let s = r.seq.get(i);
-    if (!s) { const outer = r === this.reels[0] || r === this.reels[this.reels.length - 1]; // the wild is not on the first and last reel, so it never flies by there
+    if (!s) { if (this.boostNames.length && r === this.reels[this.n]) { s = this.boostNames[Math.floor(Math.random() * this.boostNames.length)]; r.seq.set(i, s); return s; }
+      const outer = r === this.reels[0] || r === this.reels[this.n - 1]; // the wild is not on the first and last reel, so it never flies by there
       do { s = this.names[Math.floor(Math.random() * this.names.length)]; } while (s === r.seq.get(i + 1) || (outer && s === 'WILD')); r.seq.set(i, s); }
     return s;
   }
@@ -150,20 +192,20 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
       r.pos -= r.v * dt;
       if (r.target !== null && r.pos <= r.target) {
         r.pos = r.target; r.phase = 'bounce'; r.t = 0;
-        this.cb.onReelStop?.(i, [0, 1, 2].map((row) => r.seq.get(r.target! + row) || ''));
+        this.cb.onReelStop?.(i, Array.from({ length: this.rows }, (_, row) => r.seq.get(r.target! + row) || ''));
         if (this.reels[i + 1]?.tease) this.cb.onTease?.();
       }
     } else {
       const D = this.fast ? 0.16 : 0.3; const u = Math.min(1, r.t / D);
       r.pos = r.target! - 0.13 * Math.sin(Math.PI * u) * (1 - u);
       if (u >= 1) {
-        // back to rows 0..2, so the numbers never grow and old rows are forgotten
-        r.seq = new Map([0, 1, 2].map((k) => [k, r.seq.get(r.target! + k)!]));
+        // back to the first rows, so the numbers never grow and old rows are forgotten
+        r.seq = new Map(Array.from({ length: this.rows }, (_, k) => [k, r.seq.get(r.target! + k)!]));
         r.pos = 0; r.target = null; r.phase = 'idle'; r.v = 0;
         if (!this.turning) this.flush();
       }
     }
-    for (const k of r.seq.keys()) if (k > r.pos + 5) r.seq.delete(k);
+    for (const k of r.seq.keys()) if (k > r.pos + this.rows + 2) r.seq.delete(k);
   }
 
   private frame = (now: number) => {
@@ -176,8 +218,8 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
   };
 
   private draw() {
-    const { g } = this; const k = this.canvas.width / this.W;
-    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, this.W, VIEW_H);
+    const { g } = this; const k = this.scale;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); g.setTransform(k, 0, 0, k, this.ox, this.oy);
     this.frameBack();
     const litCells = new Set(this.scatterCells);
     const t = this.clock - this.winAt;
@@ -186,30 +228,38 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
     const shown = single ? [single] : this.wins;
     shown.forEach((w) => { for (let r = 0; r < w.count; r += 1) litCells.add(`${r}-${this.lines[w.line][r]}`); });
     const any = this.wins.length > 0 || this.scatterCells.length > 0;
+    if (this.boostLit) litCells.add(`${this.n}-${Math.floor(this.rows / 2)}`);
 
     this.reels.forEach((r, i) => {
-      const x = X0 + i * (this.cw + GAP);
-      g.save(); g.beginPath(); g.roundRect(x, Y0, this.cw, CELL_H * ROWS, 16); g.clip();
-      g.fillStyle = '#0a0203'; g.fillRect(x, Y0, this.cw, CELL_H * ROWS);
+      const x = this.xs[i]; const cw = this.ws[i]; const sw = cw - 8;
+      g.save(); g.beginPath(); g.roundRect(x, Y0, cw, CELL_H * this.rows, 16); g.clip();
+      if (this.look.free || i === this.n) {
+        // free standing symbols: a dark lacquered reel with light in the middle
+        const l = g.createLinearGradient(x, 0, x + cw, 0); const [edge, mid] = i === this.n ? ['#2a1503', '#5a3308'] : this.night ? ['#0d0420', '#241046'] : ['#0b0307', '#251019'];
+        l.addColorStop(0, edge); l.addColorStop(0.5, mid); l.addColorStop(1, edge); g.fillStyle = l;
+      } else g.fillStyle = '#0a0203';
+      g.fillRect(x, Y0, cw, CELL_H * this.rows);
       const base = Math.floor(r.pos); const fast = r.phase === 'spin' && r.v > 11;
-      for (let n = -1; n <= ROWS; n += 1) {
+      for (let n = -1; n <= this.rows; n += 1) {
         const idx = base + n; const y = Y0 + (idx - r.pos) * CELL_H + CELL_H / 2;
         const name = this.symbolAt(r, idx);
-        if (fast) { g.drawImage(this.blurred.get(name)!, this.cx(i) - this.sw / 2, y - 165, this.sw, 330); continue; }
+        if (fast) { g.drawImage(this.blurred.get(name)!, this.cx(i) - sw / 2, y - 165, sw, 330); continue; }
         const lit = r.phase === 'idle' && litCells.has(`${i}-${n}`);
         if (lit) continue; // winners are drawn last, above the lines
-        g.globalAlpha = any && r.phase === 'idle' ? 0.32 : 1;
-        g.drawImage(this.sprites.get(name)!, this.cx(i) - this.sw / 2, y - SYM / 2, this.sw, SYM);
+        g.globalAlpha = any && r.phase === 'idle' ? (this.look.free ? 0.45 : 0.34) : 1;
+        g.drawImage(this.sprites.get(name)!, this.cx(i) - sw / 2, y - SYM / 2, sw, SYM);
         g.globalAlpha = 1;
       }
       // the drum: darker towards the top and the bottom edge
-      const drum = g.createLinearGradient(0, Y0, 0, Y0 + CELL_H * ROWS); const ink = '0,0,0';
+      const drum = g.createLinearGradient(0, Y0, 0, Y0 + CELL_H * this.rows); const ink = '0,0,0';
       drum.addColorStop(0, `rgba(${ink},.72)`); drum.addColorStop(0.09, `rgba(${ink},.1)`); drum.addColorStop(0.2, `rgba(${ink},0)`); drum.addColorStop(0.8, `rgba(${ink},0)`); drum.addColorStop(0.91, `rgba(${ink},.1)`); drum.addColorStop(1, `rgba(${ink},.72)`);
-      g.fillStyle = drum; g.fillRect(x, Y0, this.cw, CELL_H * ROWS);
+      g.fillStyle = drum; g.fillRect(x, Y0, cw, CELL_H * this.rows);
       g.restore();
+      if (this.look.free || i === this.n) { g.strokeStyle = i === this.n ? '#ffd978' : 'rgba(226,168,58,.75)'; g.lineWidth = i === this.n ? 5 : 3; g.beginPath(); g.roundRect(x, Y0, cw, CELL_H * this.rows, 16); g.stroke(); }
+      if (i === this.n) { const m = cy(Math.floor(this.rows / 2)); for (const [ax, d] of [[x - 3, 1], [x + cw + 3, -1]]) { g.fillStyle = '#ffd978'; g.beginPath(); g.moveTo(ax, m - 20); g.lineTo(ax + 22 * d, m); g.lineTo(ax, m + 20); g.fill(); } }
       if (r.tease && r.phase === 'spin' && this.reels[i - 1].phase === 'idle') {
         g.save(); g.strokeStyle = '#ffd34d'; g.shadowColor = '#ff9a2b'; g.shadowBlur = 26 * k; g.lineWidth = 9 + 4 * Math.sin(this.clock * 14);
-        g.beginPath(); g.roundRect(x + 5, Y0 + 5, this.cw - 10, CELL_H * ROWS - 10, 14); g.stroke(); g.restore();
+        g.beginPath(); g.roundRect(x + 5, Y0 + 5, cw - 10, CELL_H * this.rows - 10, 14); g.stroke(); g.restore();
       }
     });
 
@@ -217,12 +267,12 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
       shown.forEach((w) => this.drawLine(w, Math.min(1, t / 0.35)));
       litCells.forEach((cell) => {
         const [r, row] = cell.split('-').map(Number); const s = this.sprites.get(this.symbolAt(this.reels[r], row))!;
-        const beat = 0.5 + 0.5 * Math.sin(t * 6); const p = 1 + 0.035 * beat;
+        const beat = 0.5 + 0.5 * Math.sin(t * 6); const p = 1 + (this.look.free ? 0.07 : 0.035) * beat; const sw = this.ws[r] - 8;
         g.save(); g.translate(this.cx(r), cy(row)); g.scale(p, p);
-        g.shadowColor = '#ffb52e'; g.shadowBlur = (18 + 26 * beat) * k; g.drawImage(s, -this.sw / 2, -SYM / 2, this.sw, SYM); g.shadowBlur = 0;
-        g.strokeStyle = `rgba(255,${200 + Math.round(40 * beat)},110,${0.65 + 0.35 * beat})`; g.lineWidth = 5; g.beginPath(); g.roundRect(-this.sw / 2 + 2, -SYM / 2 + 2, this.sw - 4, SYM - 4, 28); g.stroke();
+        g.shadowColor = '#ffb52e'; g.shadowBlur = (18 + 26 * beat) * k; g.drawImage(s, -sw / 2, -SYM / 2, sw, SYM); g.shadowBlur = 0;
+        g.strokeStyle = `rgba(255,${200 + Math.round(40 * beat)},110,${0.65 + 0.35 * beat})`; g.lineWidth = 5; g.beginPath(); g.roundRect(-sw / 2 + 2, -SYM / 2 + 2, sw - 4, SYM - 4, 28); g.stroke();
         // a band of light runs over the tile
-        const u = (t * 0.7 + r * 0.12) % 1.6; if (u < 1) { g.beginPath(); g.roundRect(-this.sw / 2, -SYM / 2, this.sw, SYM, 28); g.clip(); g.rotate(0.45); const sx = -this.sw + u * this.sw * 2; const sh = g.createLinearGradient(sx - 40, 0, sx + 40, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.4)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(sx - 40, -SYM * 1.5, 80, SYM * 3); }
+        if (!this.look.free && r !== this.n) { const u = (t * 0.7 + r * 0.12) % 1.6; if (u < 1) { g.beginPath(); g.roundRect(-sw / 2, -SYM / 2, sw, SYM, 28); g.clip(); g.rotate(0.45); const sx = -sw + u * sw * 2; const sh = g.createLinearGradient(sx - 40, 0, sx + 40, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.4)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(sx - 40, -SYM * 1.5, 80, SYM * 3); } }
         g.restore();
       });
     }
@@ -231,29 +281,30 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
 
   private drawLine(w: Win, u: number) {
     const { g } = this; const rows = this.lines[w.line]; const o = (((w.line % 9) - 4) * 7);
-    const pts: [number, number][] = [[X0 - 12, cy(rows[0]) + o], ...rows.map((row, r): [number, number] => [this.cx(r), cy(row) + o]), [this.W - X0 + 12, cy(rows[rows.length - 1]) + o]];
-    g.save(); g.beginPath(); g.rect(0, 0, X0 - 12 + (this.W - 2 * X0 + 24) * u, VIEW_H); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round';
+    const end = this.xs[this.n - 1] + this.ws[this.n - 1] + (this.boostNames.length ? BOOST_GAP / 2 : 12);
+    const pts: [number, number][] = [[X0 - 12, cy(rows[0]) + o], ...rows.map((row, r): [number, number] => [this.cx(r), cy(row) + o]), [end, cy(rows[rows.length - 1]) + o]];
+    g.save(); g.beginPath(); g.rect(0, 0, X0 - 12 + (end - X0 + 12) * u, this.H); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round';
     const go = (c: string, lw: number) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
-    const c = LINE_COLORS[w.line % LINE_COLORS.length]; g.shadowColor = c; g.shadowBlur = 22 * (this.canvas.width / this.W); go(c, 6); g.shadowBlur = 0; go('rgba(255,255,255,.85)', 2);
+    const c = LINE_COLORS[w.line % LINE_COLORS.length]; g.shadowColor = c; g.shadowBlur = 22 * this.scale; go(c, 6); g.shadowBlur = 0; go('rgba(255,255,255,.85)', 2);
     g.restore();
   }
 
   // The cabinet: polished black with a thin gold edge (violet light in the free spins).
   private frameBack() {
     const { g } = this;
-    const box = (d: number, r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.roundRect(d, d, this.W - 2 * d, VIEW_H - 2 * d, r); g.fill(); };
-    const gold = g.createLinearGradient(0, 0, this.W, VIEW_H); [[0, '#fff1bd'], [0.18, '#c98a22'], [0.38, '#ffe39a'], [0.6, '#9a5f12'], [0.82, '#ffd978'], [1, '#a86a16']].forEach(([o, c]) => gold.addColorStop(o as number, c as string));
-    const body = g.createLinearGradient(0, 0, 0, VIEW_H); body.addColorStop(0, this.night ? '#3a1a6b' : this.look.body[0]); body.addColorStop(0.5, '#0b0508'); body.addColorStop(1, this.night ? '#24104a' : this.look.body[1]);
+    const box = (d: number, r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.roundRect(d, d, this.W - 2 * d, this.H - 2 * d, r); g.fill(); };
+    const gold = g.createLinearGradient(0, 0, this.W, this.H); [[0, '#fff1bd'], [0.18, '#c98a22'], [0.38, '#ffe39a'], [0.6, '#9a5f12'], [0.82, '#ffd978'], [1, '#a86a16']].forEach(([o, c]) => gold.addColorStop(o as number, c as string));
+    const body = g.createLinearGradient(0, 0, 0, this.H); body.addColorStop(0, this.night ? '#3a1a6b' : this.look.body[0]); body.addColorStop(0.5, '#0b0508'); body.addColorStop(1, this.night ? '#24104a' : this.look.body[1]);
     box(0, 34, gold); box(5, 30, body); box(34, 22, gold); box(37, 20, '#050102');
   }
 
   // Numbered tabs on both sides of the frame, one per pay line, at the row where the line starts and ends.
   private lineTabs(on: Set<number>) {
     const { g } = this;
-    if (this.lines.length > 10) return; // no room for more; the paytable shows them
+    if (this.lines.length > 15) return; // no room for more; the paytable shows them
     for (const side of [0, 1]) {
-      const perRow: number[][] = [[], [], []];
-      this.lines.forEach((l, i) => perRow[l[side ? this.reels.length - 1 : 0]].push(i));
+      const perRow: number[][] = Array.from({ length: this.rows }, () => []);
+      this.lines.forEach((l, i) => perRow[l[side ? this.n - 1 : 0]].push(i));
       perRow.forEach((ids, row) => ids.forEach((id, j) => {
         const y = cy(row) + (j - (ids.length - 1) / 2) * 46; const x = side ? this.W - 20 : 20; const lit = on.has(id);
         g.font = '800 21px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
