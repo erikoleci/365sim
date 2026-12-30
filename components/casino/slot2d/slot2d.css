@@ -132,6 +132,7 @@
 .s2-wheel svg { width: 100%; max-height: 100%; transition: transform 4s cubic-bezier(.12, .7, .12, 1); will-change: transform; }
 .s2-wheel > i { position: absolute; left: 50%; top: calc(50% - min(50%, 17cqw) - 6px); margin-left: -15px; border: 15px solid transparent; border-top: 28px solid #fff; border-bottom: 0; }
 .s2-side { left: calc(11cqw + 24px); }
+.s2-hunt { right: min(19cqw, 210px); } /* the monster stands beside the reels, not on them */
 .s2-jack { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: grid; gap: 1.6cqh; pointer-events: none; } .s2-jack span { display: grid; min-width: 11cqw; padding: .8cqh 1cqw; border: 2px solid #ffe9a8; border-radius: 10px; font-size: clamp(10px, 2cqh, 16px); font-weight: 900; line-height: 1.15; text-align: center; background: #14508a; }
 .s2-jack span[data-k=GRAND] { background: #a3121f; } .s2-jack span[data-k=MAJOR] { background: #6a2496; } .s2-jack span[data-k=MINI] { background: #1c6b34; } .s2-jack b { font-size: clamp(13px, 3cqh, 26px); }
 .s2-meter { position: absolute; right: 10px; top: 0; transform: translateY(-60%); display: flex; align-items: center; gap: 8px; padding: 3px 12px; border: 2px solid #ffe9a8; border-radius: 99px; background: rgba(0, 0, 0, .75); } .s2-meter img { width: 34px; height: 34px; } .s2-meter i { width: 24cqw; height: 14px; border-radius: 9px; overflow: hidden; background: rgba(255, 255, 255, .2); } .s2-meter u { display: block; height: 100%; background: var(--brass); transition: width .4s; } .s2-meter b { font-size: 20px; }

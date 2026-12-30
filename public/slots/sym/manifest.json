@@ -921,10 +921,7 @@
    "S6",
    "S7",
    "SCATTER",
-   "WILD",
-   "bg1",
-   "bg2",
-   "bg3"
+   "WILD"
   ],
   "ext": "webp",
   "bg": true,
@@ -1028,7 +1025,10 @@
  },
  "monster-hunt": {
   "keys": [
-   "M",
+   "M1",
+   "M2",
+   "M3",
+   "M4",
    "S1",
    "S2",
    "S3",
@@ -1038,9 +1038,7 @@
    "S7",
    "SCATTER",
    "WILD",
-   "bg1",
-   "bg2",
-   "bg3"
+   "bg1"
   ],
   "ext": "webp",
   "bg": true,
