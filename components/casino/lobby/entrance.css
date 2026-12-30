@@ -1,0 +1,47 @@
+/* The way into the casino (Entrance.tsx). Only transform and opacity move. */
+@font-face { font-family: 'Cinzel'; font-weight: 900; font-display: swap; src: url('/casino/fonts/cinzel-latin-900-normal.woff2') format('woff2'); }
+.en { position: fixed; inset: 0; z-index: 1300; overflow: hidden; background: #080710; perspective: 1500px; cursor: pointer; }
+.en > div, .en-dust { position: absolute; inset: 0; width: 100%; height: 100%; }
+.en-hall { background: var(--pic) center / cover #080710; transform: scale(1.02); transform-origin: 50% 58%; will-change: transform; }
+.en-hall.tall { display: none; } @media (orientation: portrait) { .en-hall.tall { display: block; } .en-hall.wide { display: none; } }
+.en-shade { background: radial-gradient(60% 42% at 50% 50%, rgba(8, 7, 16, .82), rgba(8, 7, 16, .25) 70%, rgba(8, 7, 16, .5)); opacity: 0; }
+.en-rays { background: conic-gradient(from 0deg at 50% 50%, transparent 0 8deg, rgba(212, 175, 55, .2) 14deg, transparent 22deg 40deg, rgba(120, 60, 255, .24) 50deg, transparent 60deg 90deg); background-repeat: repeat; mix-blend-mode: screen; opacity: 0; transform: scale(2); }
+.en-dust { pointer-events: none; }
+.en-doors { transform-style: preserve-3d; transform: scale(1); }
+.en-leaf { position: absolute; top: 0; bottom: 0; width: 50.05%; background: var(--pic) center / cover #0d0a14; backface-visibility: hidden; will-change: transform; }
+.en-leaf.l { left: 0; background-position: 100% 50%; transform-origin: 0 50%; } .en-leaf.r { right: 0; background-position: 0 50%; transform-origin: 100% 50%; }
+.en-leaf::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; }
+.en .en-seam { left: 50%; right: auto; width: 14px; margin-left: -7px; background: linear-gradient(90deg, transparent, #fff3c4, transparent); box-shadow: 0 0 60px 18px rgba(255, 214, 110, .55); opacity: 0; transform: scaleY(0); }
+.en-flash { background: radial-gradient(circle at 50% 50%, rgba(255, 240, 190, .95), rgba(212, 175, 55, .35) 32%, transparent 62%); opacity: 0; pointer-events: none; }
+
+.en .en-title { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: 'Cinzel', 'Palatino Linotype', Georgia, serif; font-weight: 900; opacity: 0; transform: translateZ(0) scale(.5); }
+.en-c { font-size: clamp(22px, 5.2vmin, 58px); letter-spacing: .55em; margin-right: -.55em; color: #f3dc94; text-shadow: 0 2px 14px rgba(0, 0, 0, .9); text-transform: uppercase; }
+.en-title b { position: relative; font-size: min(21vw, 30vh); line-height: 1.02; letter-spacing: .01em; color: #6b4a12; /* the side of the letters */
+  text-shadow: 0 1px 0 #a87a22, 0 2px 0 #9a6e1d, 0 3px 0 #8c6218, 0 4px 0 #7d5614, 0 5px 0 #6e4a10, 0 6px 0 #5f3f0d, 0 7px 0 #4f340a, 0 8px 0 #3f2908, 0 16px 30px rgba(0, 0, 0, .85), 0 0 70px rgba(120, 60, 255, .75); }
+.en-title b::after { content: attr(data-t); position: absolute; inset: 0; text-shadow: none; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .95) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat, linear-gradient(180deg, #fffbe2 4%, #f6dc85 34%, #D4AF37 52%, #8f6516 58%, #e9c65c 78%, #fff3bd 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.en-title i { margin-top: 2.2vmin; font-size: clamp(12px, 2.5vmin, 26px); letter-spacing: .42em; margin-right: -.42em; font-style: normal; text-transform: uppercase; color: #dcc8ff; text-shadow: 0 2px 10px #000, 0 0 24px rgba(120, 60, 255, .9); opacity: 0; }
+.en-skip { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 5; min-height: 44px; padding: 10px 20px; border-radius: 99px; font-size: 14px; font-weight: 700; color: #f4e9c8; background: rgba(8, 7, 16, .66); border: 1px solid rgba(212, 175, 55, .55); }
+.en-skip:hover { background: rgba(40, 24, 70, .85); } .en-skip:focus-visible { outline: 2px solid #ffe9a8; outline-offset: 3px; }
+
+.en.go .en-doors { animation: en-push 2.6s cubic-bezier(.5, 0, .3, 1) both; }
+.en.go .en-seam { animation: en-seam 1.5s ease-in both; }
+.en.go .en-leaf.l { animation: en-l 1.7s cubic-bezier(.62, .02, .28, 1) 1.05s both; } .en.go .en-leaf.r { animation: en-r 1.7s cubic-bezier(.62, .02, .28, 1) 1.05s both; }
+.en.go .en-leaf::after { animation: en-dark 1.5s ease-in 1.15s both; }
+.en.go .en-flash { animation: en-flash 1.7s ease-out 1s both; }
+.en.go .en-hall { animation: en-walk 4.4s cubic-bezier(.3, .1, .3, 1) .9s both; }
+.en.go .en-shade { animation: en-in .9s ease-out 2.1s both; }
+.en.go .en-rays { animation: en-rays 3.4s linear 1.9s both; }
+.en.go .en-title { animation: en-title 1.15s cubic-bezier(.16, 1.2, .3, 1) 2.05s both; }
+.en.go .en-title b::after { animation: en-shine 1.3s ease-in-out 2.8s both; }
+.en.go .en-title i { animation: en-in .7s ease-out 2.9s both; }
+.en.out { opacity: 0; transform: scale(1.12); transition: opacity .62s ease-in, transform .62s ease-in; pointer-events: none; }
+@keyframes en-push { from { transform: scale(1); } to { transform: scale(1.16); } }
+@keyframes en-seam { 0% { opacity: 0; transform: scaleY(0); } 45% { opacity: .8; transform: scaleY(1); } 75% { opacity: 1; transform: scale(3, 1); } 100% { opacity: 0; transform: scale(14, 1); } }
+@keyframes en-l { to { transform: rotateY(-104deg); } } @keyframes en-r { to { transform: rotateY(104deg); } }
+@keyframes en-dark { to { opacity: .7; } }
+@keyframes en-flash { 0% { opacity: 0; transform: scale(.3); } 35% { opacity: .95; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes en-walk { from { transform: scale(1.02); } to { transform: scale(1.42); } }
+@keyframes en-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes en-rays { 0% { opacity: 0; transform: scale(2) rotate(0); } 25% { opacity: .8; } 100% { opacity: .5; transform: scale(2) rotate(38deg); } }
+@keyframes en-title { 0% { opacity: 0; transform: scale(.35); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+@keyframes en-shine { from { background-position: 130% 0, 0 0; } to { background-position: -40% 0, 0 0; } }

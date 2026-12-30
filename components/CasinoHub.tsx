@@ -25,7 +25,6 @@ import Roulette from './casino/Roulette';
 import VideoPoker from './casino/VideoPoker';
 import Baccarat from './casino/Baccarat';
 import Dice from './casino/Dice';
-import SlotGames from './casino/SlotGames';
 import { WheelCover, KenoCover, ScratchCover, TumbleCover } from './casino/CasinoCovers';
 import Wheel from './casino/Wheel';
 import GameLoader from './casino/GameLoader';
@@ -33,6 +32,7 @@ import Keno from './casino/Keno';
 import TumbleSlot from './casino/TumbleSlot';
 import Scratch from './casino/Scratch';
 import Lobby from './casino/lobby/Lobby';
+import Entrance from './casino/lobby/Entrance';
 import GameShell from './casino/GameShell';
 import { TILES, LIVE_TILES } from './casino/lobby/catalog';
 import type { Tile } from './casino/lobby/catalog';
@@ -40,7 +40,7 @@ import AgCasino from './casino/ag/AgCasino';
 import { hzuraApi, hzuraStatus } from '../services/hzuraCasino';
 import SoftAggDemo from './casino/SoftAggDemo';
 import { softStatus, type SoftStatus } from '../services/softaggCasino';
-import { agStatus, type AgStatus } from '../services/agCasino';
+import { agStatus, agLobby, agGames, type AgGame, type AgStatus } from '../services/agCasino';
 import DemoSlots from './casino/demo/DemoSlots';
 import { demoSlots, type DemoData } from '../services/demoSlots';
 import { useI18n } from '../i18n';
@@ -73,6 +73,8 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   const [ag, setAg] = useState<AgStatus | null>(null);
   const [hz, setHz] = useState<AgStatus | null>(null); // HZURA GAME, a section of its own
   const [section, setSection] = useState<'own' | 'ag' | 'hz' | 'demo' | 'soft'>('own');
+  const [providerGame, setProviderGame] = useState<AgGame | null>(null); // a provider's game picked in our lobby: its section opens it, through its own launch
+  const goTo = (s: typeof section, g: AgGame | null = null) => { setProviderGame(g); setSection(s); window.scrollTo(0, 0); };
   const [soft, setSoft] = useState<SoftStatus | null>(null);
   useEffect(() => { softStatus().then((s) => setSoft(s.visible ? s : null)).catch(() => setSoft(null)); }, []); // super admin only: others get 403 and see nothing
   const [demo, setDemo] = useState<DemoData | null>(null);
@@ -128,19 +130,23 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
 
   return (
     <div className="p-2 sm:p-4 text-white min-h-[80vh]">
+      <Entrance />
       {musicBtn}
       {loadingTile && <GameLoader name={loadingTile.name} img={loadingTile.img} art={loadingTile.art} onDone={() => { setActiveGame(loadingTile.game); setLoadingTile(null); }} />}
       {(ag || hz || demo || soft) && (
         <div className="ag-switch" role="group" aria-label={t('Kazino')}>
-          {ownShown && <button type="button" aria-pressed={section === 'own'} onClick={() => setSection('own')}>{t('Lojërat tona')}</button>}
-          {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => setSection('ag')}>{'AG GAME'}</button>}
-          {hz && <button type="button" aria-pressed={section === 'hz'} onClick={() => setSection('hz')}>{'HZURA GAME'}</button>}
-          {demo && <button type="button" aria-pressed={section === 'demo'} onClick={() => setSection('demo')}>{t('Demo falas')}</button>}
-          {soft && <button type="button" aria-pressed={section === 'soft'} onClick={() => setSection('soft')}>{t('Prototipe')}</button>}
+          {ownShown && <button type="button" aria-pressed={section === 'own'} onClick={() => goTo('own')}>{t('Lojërat tona')}</button>}
+          {ag && <button type="button" aria-pressed={section === 'ag'} onClick={() => goTo('ag')}>{'AG GAME'}</button>}
+          {hz && <button type="button" aria-pressed={section === 'hz'} onClick={() => goTo('hz')}>{'HZURA GAME'}</button>}
+          {demo && <button type="button" aria-pressed={section === 'demo'} onClick={() => goTo('demo')}>{t('Demo falas')}</button>}
+          {soft && <button type="button" aria-pressed={section === 'soft'} onClick={() => goTo('soft')}>{t('Prototipe')}</button>}
         </div>
       )}
-      {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} />   : hz && section === 'hz' ? <AgCasino key="hz" api={hzuraApi} title="HZURA GAME" status={hz} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ag && section === 'ag' ? <AgCasino status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ownShown ? <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
-        slotsProps={{ balance: userBalance, balanceEur: userBalanceEur, accountCurrency, onBalances: onSetBalance }} /> : <div className="text-center text-gray-400 py-16 text-sm">{t('Kazinoja nuk është e hapur tani.')}</div>}
+      {soft && section === 'soft' ? <SoftAggDemo status={soft} balance={userBalance} balanceEur={userBalanceEur} onSetBalance={onSetBalance} /> : demo && section === 'demo' ? <DemoSlots data={demo} />   : hz && section === 'hz' ? <AgCasino key="hz" startWith={providerGame} api={hzuraApi} title="HZURA GAME" status={hz} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ag && section === 'ag' ? <AgCasino key="ag" startWith={providerGame} status={ag} balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onSetBalance={onSetBalance} /> : ownShown ? <Lobby balance={userBalance} balanceEur={userBalanceEur} currency={accountCurrency} isOpen={open} onPlay={play}
+        onBalances={onSetBalance} providers={[
+          ...(ag ? [{ id: 'ag' as const, name: 'AG GAME', lobby: agLobby, games: agGames, open: (g: AgGame | null) => goTo('ag', g) }] : []),
+          ...(hz ? [{ id: 'hz' as const, name: 'HZURA GAME', lobby: hzuraApi.lobby, games: hzuraApi.games, open: (g: AgGame | null) => goTo('hz', g) }] : []),
+        ]} /> : <div className="text-center text-gray-400 py-16 text-sm">{t('Kazinoja nuk është e hapur tani.')}</div>}
     </div>
   );
 };

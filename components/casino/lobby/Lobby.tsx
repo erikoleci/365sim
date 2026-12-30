@@ -1,120 +1,173 @@
-import { artUrl } from '../artUrl';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './lobby.css';
-import { CATEGORIES, Category, LIVE_TILES, TILES, Tile } from './catalog';
+import * as api from '../../../services/api';
+import type { AgGame, AgLobbyData, AgPage } from '../../../services/agCasino';
+import { artUrl } from '../artUrl';
 import { WheelCover, KenoCover, ScratchCover, TumbleCover } from '../CasinoCovers';
+import GameCover from '../ag/GameCover';
 import LiveWins from '../LiveWins';
-import SlotGames from '../SlotGames';
+import SlotRoom from '../SlotRoom';
+import type { Tile } from './catalog';
+import { addRecent, buildEntries, CATS, favourites, filterEntries, mostPlayed, newest, PROVIDER, recents, recommend, saveFavourites, type CatId, type Entry } from './games';
 
-const ART: Record<string, React.ReactNode> = { wheel: <WheelCover />, keno: <KenoCover />, scratch: <ScratchCover />, tumble: <TumbleCover /> };
-const FEATURED: { key: string; title: string; line: string }[] = [
-  { key: 'slots', title: 'Super Slots', line: 'Over 60 themed machines. Free spins, wilds and big-win moments.' },
-  { key: 'crash', title: 'Crash', line: 'The multiplier climbs. Cash out before it flies away.' },
-  { key: 'dogs', title: 'Dog Race', line: 'Six greyhounds, one finish line. Pick your runner.' },
-  { key: 'roulette', title: 'Roulette', line: 'The classic European wheel, single zero.' },
-];
-
+export interface LobbyProvider { id: string; name: string; lobby: () => Promise<AgLobbyData>; games: (p: { q?: string; page?: number }) => Promise<AgPage>; open: (g: AgGame | null) => void }
 export interface LobbyProps {
   balance: number; balanceEur: number; currency: 'ALL' | 'EUR' | 'BOTH';
-  isOpen: (key: string) => boolean; onPlay: (t: Tile) => void;
-  slotsProps: React.ComponentProps<typeof SlotGames>;
+  isOpen: (key: string) => boolean; onPlay: (t: Tile) => void; onBalances?: (lek: number, eur: number) => void;
+  /** External providers this account may see; their games open in their own section, through their own launch. */
+  providers: LobbyProvider[];
 }
 
+const ART: Record<string, React.ReactNode> = { wheel: <WheelCover />, keno: <KenoCover />, scratch: <ScratchCover />, tumble: <TumbleCover /> };
+const FEATURED = ['midas-palace', 'fire-ice-7', 'marble-olympus', 'lollipop-land', 'royal-diamond-7', 'golden-koi'];
+const THEMES: [CatId, string][] = [['adventure', 'Adventure'], ['myth', 'Mythology'], ['scifi', 'Sci-Fi'], ['luxury', 'Luxury'], ['music', 'Music'], ['mystery', 'Mystery'], ['nature', 'Nature'], ['food', 'Food & Drinks']];
 const fmt = (n: number) => Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let last: { cat: CatId; q: string } = { cat: 'all', q: '' }; // the lobby is unmounted while a table game is open: come back to the same place
 
-const GameCard: React.FC<{ t: Tile; i: number; onPlay: (t: Tile) => void }> = ({ t, i, onPlay }) => {
-  const src = t.img ? artUrl(`/casino/${t.img}.jpg`) : undefined;
+const Icon: React.FC<{ d: string; fill?: boolean }> = ({ d, fill }) => <svg viewBox="0 0 24 24" width="20" height="20" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+const HEART = 'M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z';
+
+const Card = React.memo<{ e: Entry; fav: boolean; onOpen: (e: Entry) => void; onFav: (id: string) => void }>(({ e, fav, onOpen, onFav }) => {
+  const [broken, setBroken] = useState(false);
   return (
-    <button onClick={() => onPlay(t)} aria-label={t.name} className="lb-card lb-rise group" style={{ ['--acc' as string]: t.accent, animationDelay: `${Math.min(i, 12) * 40}ms` } as React.CSSProperties}>
-      <div className="lb-media">
-        {t.badge && <span className="lb-badge" data-k={t.badge}>{t.badge === 'LIVE' && <i className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}{t.badge}</span>}
-        {src ? (t.wide ? (<><div className="lb-bgblur" style={{ backgroundImage: `url(${src})` }} /><img className="fit" src={src} alt="" loading="lazy" draggable={false} /></>) : <img className="fill" src={src} alt="" loading="lazy" draggable={false} />)
-          : <div className="lb-art">{t.art && ART[t.art]}</div>}
-        <span className="lb-play" aria-hidden>▶</span>
-      </div>
-      <div className="lb-info"><b>{t.name}</b><span>{t.tagline}</span></div>
-    </button>
+    <article className="cz-card" style={{ ['--acc' as string]: e.accent } as React.CSSProperties}>
+      <button type="button" className="cz-open" onClick={() => onOpen(e)} aria-label={`Play ${e.name}`}>
+        <span className="cz-pic">
+          {e.img && !broken ? <>{e.wide && <i className="cz-blur" style={{ backgroundImage: `url(${e.img})` }} />}<img className={e.wide ? 'fit' : ''} src={e.img} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} /></>
+            : e.tile?.art ? <span className="cz-art">{ART[e.tile.art]}</span> : <span className="cz-none">{e.name}</span>}
+          <span className="cz-go" aria-hidden><Icon d="M8 5.5v13l10.5-6.5z" fill /></span>
+        </span>
+        <span className="cz-name">{e.name}</span><span className="cz-by">{PROVIDER}</span>
+      </button>
+      <span className="cz-tags">{e.draft ? <i data-k="draft">Draft</i> : e.live ? <i data-k="live">Live</i> : e.isNew ? <i data-k="new">New</i> : null}{e.popular && <i data-k="pop">Popular</i>}</span>
+      <button type="button" className="cz-fav" aria-pressed={fav} aria-label={fav ? `Remove ${e.name} from favourites` : `Add ${e.name} to favourites`} onClick={() => onFav(e.id)}><Icon d={HEART} fill={fav} /></button>
+    </article>
   );
-};
+});
 
-const Hero: React.FC<{ onPlay: (t: Tile) => void; isOpen: (k: string) => boolean }> = ({ onPlay, isOpen }) => {
-  const items = useMemo(() => FEATURED.map((f) => ({ f, t: TILES.find((x) => x.key === f.key)! })).filter((x) => x.t && isOpen(x.t.key)), [isOpen]);
-  const [i, setI] = useState(0);
-  const [hold, setHold] = useState(false);
-  useEffect(() => {
-    if (hold || items.length < 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const id = window.setInterval(() => setI((v) => (v + 1) % items.length), 5500);
-    return () => window.clearInterval(id);
-  }, [hold, items.length]);
-  if (!items.length) return null;
+const ProviderCard: React.FC<{ g: AgGame; by: string; onOpen: () => void }> = ({ g, by, onOpen }) => (
+  <article className="cz-card cz-ext"><button type="button" className="cz-open" onClick={onOpen} aria-label={`Play ${g.name}, ${by}`}>
+    <span className="cz-pic"><GameCover name={g.name} image={g.image} vendor={g.vendor} /><span className="cz-go" aria-hidden><Icon d="M8 5.5v13l10.5-6.5z" fill /></span></span>
+    <span className="cz-name">{g.name}</span><span className="cz-by">{(g.vendorName || g.vendor).replace(/^AG_/, '').replace(/_/g, ' ')} · {by}</span></button></article>
+);
+
+const Row: React.FC<{ title: string; note?: string; onAll?: () => void; big?: boolean; children: React.ReactNode }> = ({ title, note, onAll, big, children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const by = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.85, behavior: 'smooth' });
   return (
-    <section className="lb-hero" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onTouchStart={() => setHold(true)} aria-roledescription="carousel" aria-label="Featured games">
-      {items.map(({ f, t }, n) => (
-        <div key={f.key} className="lb-hero-slide" data-on={n === i ? 1 : 0} aria-hidden={n !== i} style={{ ['--acc' as string]: t.accent } as React.CSSProperties}>
-          <div className="lb-hero-bg" style={{ backgroundImage: `url(${artUrl(`/casino/${t.img}.jpg`)})` }} />
-          <div className="lb-hero-shade" />
-          <div className="relative z-10 h-full flex flex-col justify-center p-6 pb-12 sm:p-10 sm:pb-12 max-w-[62%] sm:max-w-[58%]" style={{ minHeight: 300 }}>
-            <span className="text-[11px] font-black tracking-[.2em] text-[color:var(--lb-em)] mb-2">FEATURED</span>
-            <h2 className="lb-serif lb-foil text-4xl sm:text-6xl font-black leading-[1.02] mb-3">{f.title}</h2>
-            <p className="text-sm sm:text-base text-slate-300 mb-5 max-w-md">{f.line}</p>
-            <div><button className="lb-cta" tabIndex={n === i ? 0 : -1} onClick={() => onPlay(t)}>▶ Play now</button></div>
-          </div>
-          <div className="lb-hero-art"><img src={artUrl(`/casino/${t.img}.jpg`)} alt="" draggable={false} /></div>
-        </div>
-      ))}
-      <div className="absolute z-20 bottom-4 left-6 sm:left-10 flex gap-1.5">
-        {items.map((x, n) => <button key={x.f.key} aria-label={`Show ${x.f.title}`} className="lb-dot" data-on={n === i ? 1 : 0} onClick={() => setI(n)} />)}
-      </div>
+    <section className="cz-row">
+      <header><h3>{title}</h3>{note && <span>{note}</span>}<div>{onAll && <button type="button" className="cz-all" onClick={onAll}>View all</button>}
+        <button type="button" className="cz-arrow" onClick={() => by(-1)} aria-label={`${title}: back`}><Icon d="M15 5l-7 7 7 7" /></button><button type="button" className="cz-arrow" onClick={() => by(1)} aria-label={`${title}: forward`}><Icon d="M9 5l7 7-7 7" /></button></div></header>
+      <div ref={ref} className={`cz-rail${big ? ' big' : ''}`}>{children}</div>
     </section>
   );
 };
 
-const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, onPlay, slotsProps }) => {
-  const [cat, setCat] = useState<Category>('all');
-  const [q, setQ] = useState('');
-  const all = useMemo(() => [...TILES, ...LIVE_TILES].filter((t) => isOpen(t.key)), [isOpen]);
-  const query = q.trim().toLowerCase();
-  const shown = all.filter((t) => (cat === 'all' || t.cat === cat) && (!query || t.name.toLowerCase().includes(query) || t.tagline.toLowerCase().includes(query)));
-  const grid = (list: Tile[]) => <div className="lb-grid">{list.map((t, n) => <GameCard key={t.key} t={t} i={n} onPlay={onPlay} />)}</div>;
-  const groups: { title: string; cat: Tile['cat'] }[] = [{ title: 'Slots', cat: 'slots' }, { title: 'Racing & Sport', cat: 'race' }, { title: 'Instant games', cat: 'instant' }, { title: 'Table games', cat: 'table' }, { title: 'Live casino', cat: 'live' }];
-  const showSlotsLobby = (cat === 'all' || cat === 'slots') && !query && isOpen('slots');
+/** A big card made of the game's own scene, its best symbol and its name. */
+const Feature: React.FC<{ e: Entry; onOpen: (e: Entry) => void }> = ({ e, onOpen }) => {
+  const at = (f: string) => artUrl(`/slots/sym/${e.id}/${f}.webp`);
+  return (
+    <button type="button" className="cz-feat" onClick={() => onOpen(e)} aria-label={`Play ${e.name}`}>
+      <img className="bg" src={at('bg')} alt="" loading="lazy" decoding="async" draggable={false} /><img className="star" src={at('S7')} alt="" loading="lazy" decoding="async" draggable={false} />
+      <span><img className="logo" src={at('logo')} alt="" loading="lazy" decoding="async" draggable={false} /><em>{e.sub}</em><b>Play</b></span>
+    </button>
+  );
+};
+
+const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, onPlay, onBalances, providers }) => {
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.casinoSlotGames>> | null>(null);
+  const [failed, setFailed] = useState('');
+  const [cat, setCatOnly] = useState<CatId>(last.cat); const [q, setQOnly] = useState(last.q);
+  const [theme, setTheme] = useState<CatId>('adventure');
+  const [from, setFrom] = useState('');
+  const [favs, setFavs] = useState(favourites); const [recent, setRecent] = useState(recents);
+  const [slot, setSlot] = useState<api.VideoSlotInfo | null>(null);
+  const [ext, setExt] = useState<Record<string, AgGame[]>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const setCat = (c: CatId) => { last.cat = c; setCatOnly(c); }; const setQ = (v: string) => { last.q = v; setQOnly(v); };
+  const slotsOpen = isOpen('slots');
+
+  const loadSlots = useCallback(() => { setFailed(''); api.casinoSlotGames().then(setData).catch((e) => setFailed(e?.message || 'The games did not load.')); }, []);
+  useEffect(() => { if (slotsOpen) loadSlots(); }, [slotsOpen, loadSlots]);
+  // Games of the external providers: a first page for their row, or what they answer to the search.
+  const query = q.trim(); const names = providers.map((p) => p.id).join();
+  useEffect(() => {
+    if (!providers.length) return undefined;
+    let live = true; const id = window.setTimeout(() => providers.forEach((p) => p.games({ q: query.length > 1 ? query : '', page: 1 }).then((r) => { if (live) setExt((x) => ({ ...x, [p.id]: r.games })); }).catch(() => {})), query ? 300 : 0);
+    return () => { live = false; window.clearTimeout(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [names, query]);
+
+  const popular = useMemo(() => data?.popular ?? [], [data]);
+  const all = useMemo(() => buildEntries(data?.games ?? [], data?.playing ?? {}, popular, isOpen), [data, popular, isOpen]);
+  const byId = useMemo(() => new Map(all.map((e) => [e.id, e])), [all]);
+  const pick = (ids: string[]) => ids.map((id) => byId.get(id)).filter((e): e is Entry => !!e);
+
+  const open = useCallback((e: Entry) => { setRecent(addRecent(e.id)); if (e.slot) setSlot(e.slot); else if (e.tile) onPlay(e.tile); }, [onPlay]);
+  const openRef = useRef(open); openRef.current = open; const openSame = useCallback((e: Entry) => openRef.current(e), []);
+  const toggle = useCallback((id: string) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [id, ...f]; saveFavourites(n); return n; }), []);
+  const cards = (l: Entry[]) => l.map((e) => <Card key={e.id} e={e} fav={favs.includes(e.id)} onOpen={openSame} onFav={toggle} />);
+  const go = (c: CatId) => { setCat(c); setQ(''); setFrom(''); window.setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
+
+  const home = cat === 'all' && !query && !from;
+  const shown = from ? [] : filterEntries(all, cat, q, popular, favs);
+  const extShown = providers.filter((p) => (from ? p.id === from : cat === 'providers' || (cat === 'all' && query.length > 1)));
+  const feats = pick(FEATURED); const live = all.filter((e) => e.live); const known = [...recent, ...favs]; const tips = recommend(all, known).slice(0, 16);
+  const title = from ? providers.find((p) => p.id === from)?.name : query ? `Results for “${query}”` : cat === 'favorites' ? 'Favourites' : CATS.find((c) => c.id === cat)?.label;
+  const cats = CATS.filter((c) => c.id !== 'providers' || providers.length);
 
   return (
-    <div className="lb">
-      <header className="flex items-center justify-between gap-3 mb-5">
-        <div className="lb-logo">
-          <div className="lb-logo-mark">365</div>
-          <div className="leading-tight"><div className="lb-serif lb-foil text-lg sm:text-3xl font-black tracking-wide whitespace-nowrap">365SIM CASINO</div><div className="text-[10px] sm:text-[11px] text-slate-400 whitespace-nowrap">Demo credits · no real money</div></div>
-        </div>
-        <div className="lb-balance lb-glass" aria-label="Balance">
-          <span className="text-xl" aria-hidden>🪙</span>
-          <div><div className="text-[10px] uppercase tracking-widest text-slate-400">Balance</div>
-            <div className="lb-balance-v lb-foil">{currency === 'EUR' ? `${fmt(balanceEur)} €` : `${fmt(balance)} L`}{currency === 'BOTH' && balanceEur > 0 && <span className="text-slate-300 text-xs ml-2" style={{ WebkitTextFillColor: '#cbd5e1' }}>{fmt(balanceEur)} €</span>}</div></div>
-        </div>
-      </header>
-
-      <Hero onPlay={onPlay} isOpen={isOpen} />
-
-      <div className="flex flex-col md:flex-row md:items-center gap-3 mt-6">
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 flex-1" role="tablist" style={{ scrollbarWidth: 'none' }}>
-          {CATEGORIES.map((c) => (
-            <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className="lb-chip lb-glass">
-              {c.id === 'live' ? <i className="w-2 h-2 rounded-full bg-red-500 animate-pulse" /> : <span aria-hidden>{c.icon}</span>}{c.label}
-            </button>
-          ))}
-        </div>
-        <input className="lb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />
+    <div className="cz">
+      <div className="cz-hero" style={{ ['--hero' as string]: `url(${artUrl('/casino/hall/hero.webp')})` } as React.CSSProperties}>
+        <div className="cz-wallet" aria-label="Balance"><span>Balance</span><b>{currency === 'EUR' ? `${fmt(balanceEur)} €` : `${fmt(balance)} L`}</b>{currency === 'BOTH' && balanceEur > 0 && <b>{fmt(balanceEur)} €</b>}</div>
+        <div className="cz-hero-t"><h2><small>Casino</small>365SIM</h2><p>Enter the experience</p>
+          <div>{feats[0] && <button type="button" className="cz-cta" onClick={() => open(feats[0])}>Play {feats[0].name}</button>}<button type="button" className="cz-cta ghost" onClick={() => go('originals')}>See all {all.length || ''} games</button></div></div>
+        <span className="cz-credit">Demo credits · no real money</span>
       </div>
 
-      {cat === 'live' && !query && <div className="mt-5"><LiveWins /></div>}
+      <div className="cz-bar" ref={listRef}>
+        <div className="cz-tools">
+          <input className="cz-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />
+          {providers.length > 0 && <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Provider"><option value="">All providers</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+          <button type="button" className="cz-heart" aria-pressed={cat === 'favorites'} onClick={() => { setFrom(''); setCat(cat === 'favorites' ? 'all' : 'favorites'); }}><Icon d={HEART} fill={cat === 'favorites'} />Favourites{favs.length ? ` ${pick(favs).length}` : ''}</button>
+        </div>
+        <nav className="cz-cats" aria-label="Categories">{cats.map((c) => <button key={c.id} type="button" aria-pressed={cat === c.id && !from} onClick={() => { setFrom(''); setCat(c.id); }}>{c.label}</button>)}</nav>
+      </div>
 
-      {cat === 'all' && !query
-        ? groups.map((g) => { const l = shown.filter((t) => t.cat === g.cat); return l.length ? (
-            <section key={g.cat}><h3 className="lb-sec"><span className="lb-serif lb-foil text-2xl font-black">{g.title}</span><span className="text-xs text-slate-400">{l.length} games</span></h3>{grid(l)}
-              {g.cat === 'slots' && showSlotsLobby && <div className="mt-6"><SlotGames {...slotsProps} /></div>}</section>) : null; })
-        : <div className="mt-6">{shown.length ? grid(shown) : <div className="text-center text-slate-400 py-16">No games found.</div>}
-            {cat === 'slots' && showSlotsLobby && <div className="mt-6"><SlotGames {...slotsProps} /></div>}</div>}
-      {cat === 'all' && !query && <div className="mt-8"><LiveWins /></div>}
+      {failed && <div className="cz-empty" role="alert"><p>{failed}</p><button type="button" className="cz-cta" onClick={loadSlots}>Try again</button></div>}
+      {slotsOpen && !data && !failed && <div className="cz-grid" aria-busy="true">{Array.from({ length: 12 }, (_, i) => <div key={i} className="cz-skel" />)}</div>}
+
+      {home && (data || !slotsOpen) && <>
+        {pick(recent).length > 0 && <Row title="Recently played">{cards(pick(recent))}</Row>}
+        {feats.length > 0 && <Row title="Featured games" big>{feats.map((e) => <Feature key={e.id} e={e} onOpen={openSame} />)}</Row>}
+        {newest(all).length > 0 && <Row title="New releases" note={`${newest(all).length} new games`} onAll={() => go('new')}>{cards(newest(all).slice(0, 18))}</Row>}
+        {slotsOpen && <Row title="Most popular games" onAll={() => go('popular')}>{cards(mostPlayed(all, popular).slice(0, 18))}</Row>}
+        {pick(favs).length > 0 && <Row title="Favourites" onAll={() => go('favorites')}>{cards(pick(favs))}</Row>}
+        {slotsOpen && <section className="cz-orig" style={{ ['--vip' as string]: `url(${artUrl('/casino/hall/vip.webp')})` } as React.CSSProperties}>
+          <header><h3>365SIM Originals</h3><p>Made by us, played only here.</p>
+            <nav aria-label="Themes of our games">{THEMES.map(([id, label]) => <button key={id} type="button" aria-pressed={theme === id} onClick={() => setTheme(id)}>{label}</button>)}</nav></header>
+          <div className="cz-grid">{cards(all.filter((e) => e.slot && e.themes.includes(theme as never)).slice(0, 12))}</div>
+          <button type="button" className="cz-cta ghost" onClick={() => go(theme)}>All {THEMES.find((t) => t[0] === theme)![1]} games</button>
+        </section>}
+        {live.length > 0 && <Row title="Live casino" onAll={() => go('live')}>{cards(live)}</Row>}
+        {all.some((e) => e.themes.includes('table')) && <Row title="Table games" onAll={() => go('table')}>{cards(all.filter((e) => e.themes.includes('table')))}</Row>}
+        {all.some((e) => e.themes.includes('instant')) && <Row title="Instant games" onAll={() => go('instant')}>{cards(all.filter((e) => e.themes.includes('instant')))}</Row>}
+        {all.some((e) => e.themes.includes('race')) && <Row title="Racing and sport" onAll={() => go('race')}>{cards(all.filter((e) => e.themes.includes('race')))}</Row>}
+        {tips.length > 0 && <Row title="Recommended for you" note="Like the games you open">{cards(tips)}</Row>}
+        {providers.map((p) => (ext[p.id]?.length ? <Row key={p.id} title={p.name} note="Provider games" onAll={() => p.open(null)}>{ext[p.id].slice(0, 16).map((g) => <ProviderCard key={g.code} g={g} by={p.name} onOpen={() => p.open(g)} />)}</Row> : null))}
+        <div className="cz-wins"><LiveWins /></div>
+        {data?.simulatedPlayers && <p className="cz-foot">Credits only. The live feed includes simulated players.</p>}
+      </>}
+
+      {!home && <section className="cz-list">
+        <header><h3>{title}</h3>{!from && cat !== 'providers' && <span>{shown.length} {shown.length === 1 ? 'game' : 'games'}</span>}</header>
+        {shown.length > 0 && <div className="cz-grid">{cards(shown)}</div>}
+        {extShown.map((p) => (ext[p.id]?.length ? <div key={p.id} className="cz-extlist"><header><h4>{p.name}</h4><button type="button" className="cz-all" onClick={() => p.open(null)}>Open {p.name}</button></header>
+          <div className="cz-grid">{ext[p.id].map((g) => <ProviderCard key={g.code} g={g} by={p.name} onOpen={() => p.open(g)} />)}</div></div> : null))}
+        {!shown.length && !extShown.some((p) => ext[p.id]?.length) && (data || !slotsOpen) && <div className="cz-empty"><p>{cat === 'favorites' && !query ? 'Tap the heart on a game and it will wait for you here.' : 'No game matches. Try another name or category.'}</p><button type="button" className="cz-cta ghost" onClick={() => { setCat('all'); setQ(''); setFrom(''); }}>Show all games</button></div>}
+      </section>}
+
+      {slot && data && <SlotRoom game={slot} stakes={data.stakes} wallet={{ balance, balanceEur, accountCurrency: currency, onBalances }} onBack={() => setSlot(null)} />}
     </div>
   );
 };

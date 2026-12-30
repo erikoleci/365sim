@@ -939,7 +939,7 @@ export interface SlotModelRound { frames: SlotFrameData[]; payout: number; freeS
 export interface SlotSpin { grid: string[][]; wins: { line: number; symbol: string; count: number; pay: number }[]; scatters: number; free: boolean; win: number; boost?: number }
 export interface SlotRound { spins: SlotSpin[]; payout: number; freeSpins: number; demo: boolean; balance?: number; balanceEur?: number }
 export async function casinoSlotGames() {
-  return request<{ games: VideoSlotInfo[]; stakes: { ALL: number[]; EUR: number[] }; demo: boolean; playing?: Record<string, number>; simulatedPlayers?: boolean }>('/casino/slot-games');
+  return request<{ games: VideoSlotInfo[]; stakes: { ALL: number[]; EUR: number[] }; demo: boolean; playing?: Record<string, number>; popular?: string[]; simulatedPlayers?: boolean }>('/casino/slot-games');
 }
 export async function casinoSlotModelSpin(id: string, stake: number, currency: 'ALL' | 'EUR') {
   return request<SlotModelRound>(`/casino/slot-games/${id}/spin`, { method: 'POST', body: JSON.stringify({ stake, currency }) });

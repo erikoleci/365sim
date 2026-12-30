@@ -14,6 +14,8 @@ const AG_API: ProviderApi = { lobby: ag.agLobby, games: ag.agGames, toggleFavori
 
 interface Props {
   api?: ProviderApi; title?: string;
+  /** A game picked in our own lobby: opened once, the same way as by a tap here. */
+  startWith?: ag.AgGame | null;
   status: ag.AgStatus; balance: number; balanceEur: number; accountCurrency: 'ALL' | 'EUR' | 'BOTH';
   onSetBalance: (balance: number, balanceEur?: number) => void;
 }
@@ -21,7 +23,7 @@ type View = 'games' | 'favorites' | 'recent' | 'history';
 const money = (n: number) => Number(n || 0).toLocaleString(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sym = (c: 'ALL' | 'EUR') => (c === 'EUR' ? '€' : 'L');
 
-const AgCasino: React.FC<Props> = ({ api = AG_API, title = 'AG GAME', status, balance, balanceEur, accountCurrency, onSetBalance }) => {
+const AgCasino: React.FC<Props> = ({ api = AG_API, title = 'AG GAME', startWith = null, status, balance, balanceEur, accountCurrency, onSetBalance }) => {
   const { t } = useI18n();
   const [lobby, setLobby] = useState<ag.AgLobbyData | null>(null);
   const [lobbyError, setLobbyError] = useState('');
@@ -80,6 +82,9 @@ const AgCasino: React.FC<Props> = ({ api = AG_API, title = 'AG GAME', status, ba
       stopMusic(); setActive({ game: g, url: r.url, key: Date.now() });
     } catch (e: any) { setNotice(e?.message || t('Loja nuk u hap. Provo përsëri pas pak.')); } finally { setOpening(null); }
   };
+
+  const started = useRef(false);
+  useEffect(() => { if (startWith && !started.current) { started.current = true; void play(startWith); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const card = (g: ag.AgGame) => (
     <article key={g.code} className="ag-card">

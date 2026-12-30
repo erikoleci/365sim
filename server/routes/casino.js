@@ -162,6 +162,16 @@ export function validSlotStake(currency, stake) {
 }
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+let popularCache = { at: 0, ids: [] };
+async function popularGames() {
+  if (Date.now() - popularCache.at < 10 * 60 * 1000) return popularCache.ids;
+  const { rows } = await pool.query(
+    `SELECT r.game, COUNT(*)::int AS n FROM casino_rounds r JOIN users u ON u.id = r.user_id
+      WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN' GROUP BY r.game ORDER BY n DESC LIMIT 20`, [Date.now() - 7 * 24 * 3600 * 1000]);
+  popularCache = { at: Date.now(), ids: rows.map((r) => r.game) };
+  return popularCache.ids;
+}
+
 router.get('/slot-games', async (req, res) => {
   const VIDEO_SLOTS = ALL_SLOTS.filter((g) => mayOpenSlot(g, isSuperAdmin(req.user.role)));
   // "playing now": real players of the last 5 minutes per game, topped up with simulated ones (LIVE_SIM_ENABLED=0 switches that off)
@@ -173,13 +183,16 @@ router.get('/slot-games', async (req, res) => {
         WHERE r.created_at > $1 AND u.role <> 'SUPER_ADMIN' GROUP BY r.game`, [Date.now() - 5 * 60 * 1000]);
     for (const r of rows) playing[r.game] = r.n;
   } catch { /* counts are cosmetic */ }
+  // The most played games of the last 7 days: real rounds of real players only, for the "Popular" marks of the lobby.
+  let popular = [];
+  try { popular = await popularGames(); } catch { /* cosmetic */ }
   const sim = process.env.LIVE_SIM_ENABLED !== '0';
   if (sim) { const extra = simulatedPlaying(ids); for (const id of ids) playing[id] = (playing[id] || 0) + extra[id]; }
   const games = await Promise.all(VIDEO_SLOTS.map(async (g) => {
     const pg = publicSlot(g); const { profile, k } = await scaleOf(slotKey(g.id));
     return { ...pg, rtp: Number((profile.rtp * 100).toFixed(2)), paytable: scaleNumbers(pg.paytable, k), scatterPay: scaleNumbers(pg.scatterPay, k), ...(pg.rules ? { rules: { ...pg.rules, jackpots: scaleNumbers(pg.rules.jackpots, k), wheel: scaleNumbers(pg.rules.wheel, k), prizes: scaleNumbers(pg.rules.prizes, k) } } : {}) };
   }));
-  res.json({ games, stakes: SLOT_STAKES, limits: SLOT_LIMITS, demo: false, playing, simulatedPlayers: sim });
+  res.json({ games, stakes: SLOT_STAKES, limits: SLOT_LIMITS, demo: false, playing, popular, simulatedPlayers: sim });
 });
 
 // Shared by every slot-like game: everybody (the super admin too) is debited / credited on his own wallet in one transaction.
