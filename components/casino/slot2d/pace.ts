@@ -14,7 +14,14 @@ export function glowOf(pic: HTMLCanvasElement, color: string): HTMLCanvasElement
   g.shadowColor = color; g.shadowBlur = p * 0.8; g.shadowOffsetX = c.width * 2; for (let i = 0; i < 2; i += 1) g.drawImage(pic, p - c.width * 2, p); return c;
 }
 
-const KEY = 'slotQuality'; const STEPS = [1, 0.75, 0.55];
+/** Canvas pixels per page pixel: as many as the screen really has (up to 3, on a slow phone 2.5), and never wider than a 4K picture. */
+export const MAX_WIDTH = 3840;
+export function density(lite: boolean, quality: number, width: number, screen = window.devicePixelRatio || 1) {
+  return Math.min(Math.min(lite ? 2.5 : 3, Math.max(1, screen)) * quality, MAX_WIDTH / Math.max(1, width));
+}
+
+// 'slotSharp': a new name, so that every phone is measured again (the old marks were made for the coarser picture).
+const KEY = 'slotSharp'; const STEPS = [1, 0.72, 0.5, 0.33];
 const load = () => { try { const v = localStorage.getItem(KEY); return v !== null && STEPS[Number(v)] ? Number(v) : null; } catch { return null; } };
 /**
  * Finds out how many pixels this phone can move. It is tried behind the loading screen, with real frames of the game, so already the

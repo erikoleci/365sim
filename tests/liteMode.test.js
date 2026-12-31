@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { guessLite } from '../utils/liteMode.ts';
 
 const setup = ({ search = '', cores = 8, memory = 8, saveData = false, reduce = false, saved = null } = {}) => {
-  const store = saved === null ? {} : { casinoLite: saved };
+  const store = saved === null ? {} : { casinoLite2: saved };
   vi.stubGlobal('window', { location: { search }, matchMedia: () => ({ matches: reduce }) });
   vi.stubGlobal('navigator', { hardwareConcurrency: cores, deviceMemory: memory, connection: { saveData } });
   vi.stubGlobal('localStorage', { getItem: (k) => (k in store ? store[k] : null), setItem: () => {} });

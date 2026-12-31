@@ -1,7 +1,7 @@
 // The board of the games that are not plain reels (ModelSlot.tsx): columns of any height on a 2D canvas. Like reelEngine.ts it only
 // animates; every symbol it shows at rest was given to it by the server's round.
 import type { Look, Motion } from './slotLooks';
-import { canvas as makeCanvas, fit, glowOf, Pace } from './pace';
+import { canvas as makeCanvas, fit, glowOf, Pace, density } from './pace';
 
 export type Cell = [number, number]; // [column, row]
 export interface Coin { c: number; r: number; value: number; jackpot?: string }
@@ -54,8 +54,8 @@ export class Board {
   destroy() { this.dead = true; this.trying?.(); cancelAnimationFrame(this.raf); this.anims.splice(0).forEach((a) => a.done()); }
   setSpeed(s: number) { this.speed = s; }
   resize() {
-    const k = Math.min(this.o.lite ? 1.25 : 2, window.devicePixelRatio || 1) * this.pace.quality; const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450; const f = Math.min(1, 2400 / (w * k));
-    this.canvas.width = Math.round(w * k * f); this.canvas.height = Math.round(h * k * f); this.W = this.canvas.width; this.H = this.canvas.height; this.dirty = true;
+    const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450; const k = density(this.o.lite, this.pace.quality, w);
+    this.canvas.width = Math.round(w * k); this.canvas.height = Math.round(h * k); this.W = this.canvas.width; this.H = this.canvas.height; this.dirty = true;
     this.ready.clear(); this.labels.clear(); this.plate = null; this.plates.clear(); this.shade = null; this.geo.key = '';
     // everything a spin needs is made now, not while the columns turn
     const heights = this.o.style === 'tall' ? [2, 3, 4, 5, 6] : [this.grid[0].length]; const sizes = new Set(heights.map((n) => { const p = this.place(0, 0, this.o.style === 'tall' ? this.grid.map(() => n) : this.grid.map((x) => x.length)); return this.sizeOf(p.w, p.h); }));

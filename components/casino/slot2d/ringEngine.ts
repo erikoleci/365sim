@@ -1,7 +1,7 @@
 // The rings of "Royal Rings": three golden wheels around one star, seen from the front with their centre at the lower edge. Of every
 // wheel five places lie above the edge; together they make five rays. It knows the same words as the board (boardEngine.ts), and like it
 // only shows what the server's round says.
-import { canvas as makeCanvas, fit, glowOf, Pace } from './pace';
+import { canvas as makeCanvas, fit, glowOf, Pace, density } from './pace';
 import { mix } from './boardEngine';
 import type { Cell, WinShown } from './boardEngine';
 
@@ -27,8 +27,8 @@ export class Rings {
   wait(ms: number) { return new Promise<void>((done) => { if (this.dead) done(); else this.waits.push({ t: ms / 1000 / this.speed, done }); }); }
 
   resize() {
-    const k = Math.min(this.o.lite ? 1.25 : 2, window.devicePixelRatio || 1) * this.pace.quality; const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450; const f = Math.min(1, 2400 / (w * k));
-    this.W = this.canvas.width = Math.round(w * k * f); this.H = this.canvas.height = Math.round(h * k * f); this.R = Math.min(this.W / 2 / 0.985, this.H * 0.93); this.cx = this.W / 2; this.cy = Math.min(this.H, this.H / 2 + this.R / 2) - this.R * 0.05;
+    const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450; const k = density(this.o.lite, this.pace.quality, w);
+    this.W = this.canvas.width = Math.round(w * k); this.H = this.canvas.height = Math.round(h * k); this.R = Math.min(this.W / 2 / 0.985, this.H * 0.93); this.cx = this.W / 2; this.cy = Math.min(this.H, this.H / 2 + this.R / 2) - this.R * 0.05;
     this.ready.clear(); this.paint(); this.dirty = true;
     for (const n of Object.keys(this.pics)) for (let i = 0; i < 3; i += 1) this.pic(n, i, false);
   }

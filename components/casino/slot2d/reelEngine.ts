@@ -1,4 +1,4 @@
-import { canvas as makeCanvas, fit, glowOf, GLOW, Pace } from './pace';
+import { canvas as makeCanvas, fit, glowOf, GLOW, Pace, density } from './pace';
 import { mix } from './boardEngine';
 // The reel window of the slots: a plain 2D canvas (no libraries), 3 to 7 reels of 3 to 5 rows, plus an optional boost reel. It only animates: the symbols a spin stops on are always given
 // to it (stop(grid)), they come from the server. Symbols that fly by while a reel turns are decoration.
@@ -74,8 +74,25 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
       k.drawImage(side, 0, 0.5, 1, 2, 0, 0, pw / 2 + 1, px); k.drawImage(side, 1, 0.5, 1, 2, pw / 2, 0, pw / 2, px);
       const m = document.createElement('canvas'); m.width = px; m.height = px; const q = m.getContext('2d')!; q.imageSmoothingQuality = 'high';
       const inner = img.naturalWidth * 0.075; q.drawImage(img, inner, inner, img.naturalWidth - 2 * inner, h - 2 * inner, 0, 0, px, px);
-      const fade = q.createLinearGradient(0, 0, px, 0); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.07, '#000'); fade.addColorStop(0.93, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-      q.globalCompositeOperation = 'destination-in'; q.fillStyle = fade; q.fillRect(0, 0, px, px);
+      // The background of the picture melts away over a wide edge, the fruit itself stays whole: a pixel counts as fruit when its
+      // colour is far from the colour of the background beside it. Without this the picture looked like a square glued on the tile.
+      const ink = q.getImageData(0, 0, px, px); const D = ink.data; const E = Math.round(px * 0.24);
+      const N = 58; const near = new Float32Array(N * N); const tint: [number, number, number][] = []; const cell = px / N; // a coarse map, so that single pixels do not flicker
+      for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
+        const i = (Math.floor((y + 0.5) * cell) * px + Math.floor((x + 0.5) * cell)) * 4; const t = D[i]; const u = D[i + 1]; const v = D[i + 2];
+        const sum = t + u + v + 1; tint[y * N + x] = [t / sum, u / sum, Math.max(t, u, v)];
+      }
+      const rim = tint.filter((_, i) => { const x = i % N; return x > 1 && x < N - 2 && (x < 5 || x > N - 6); }); const mid = (k: 0 | 1) => rim.map((c) => c[k]).sort((a, b) => a - b)[rim.length >> 1]; const br = mid(0); const bg = mid(1);
+      let full = 0; tint.forEach(([r, gr, top], i) => { near[i] = top > 70 && Math.hypot(r - br, gr - bg) > 0.15 ? 1 : 0; const x = i % N; if (near[i] && (x < 5 || x > N - 6)) full += 1; });
+      if (full > N * 10 * 0.35) near.fill(0); // a scene without one background: only the soft edge
+      const soft = new Float32Array(N * N);
+      for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { let sum = 0; let n = 0; for (let j = -1; j < 2; j += 1) for (let i = -1; i < 2; i += 1) { const X = x + i; const Y = y + j; if (X >= 0 && Y >= 0 && X < N && Y < N) { sum += near[Y * N + X]; n += 1; } } soft[y * N + x] = sum / n; }
+      const at = (fx: number, fy: number) => { const x = Math.min(N - 1.001, Math.max(0, fx)); const y = Math.min(N - 1.001, Math.max(0, fy)); const X = Math.floor(x); const Y = Math.floor(y); const p = x - X; const r = y - Y; return (soft[Y * N + X] * (1 - p) + soft[Y * N + X + 1] * p) * (1 - r) + (soft[(Y + 1) * N + X] * (1 - p) + soft[(Y + 1) * N + X + 1] * p) * r; };
+      for (let y = 0; y < px; y += 1) for (let x = 0; x < px; x += 1) {
+        const d = Math.min(x, px - 1 - x); if (d >= E) continue; const l = d / E; const ease = l * l * (3 - 2 * l); const keep = Math.min(1, at(x / cell - 0.5, y / cell - 0.5) * 1.4) * Math.min(1, d / (px * 0.03));
+        D[(y * px + x) * 4 + 3] *= Math.max(ease, keep);
+      }
+      q.putImageData(ink, 0, 0);
       k.drawImage(m, (pw - px) / 2, 0);
     } else k.drawImage(img, cut, cut, src, src, 0, 0, pw, px);
     if (!this.look.free && (this.look.zoom || pw > px)) { k.strokeStyle = '#e2a83a'; k.lineWidth = pw > px ? 8 : 14; k.beginPath(); k.roundRect(7, 7, pw - 14, px - 14, pw > px ? 56 : 78); k.stroke(); }
@@ -123,8 +140,7 @@ const side = document.createElement('canvas'); side.width = 2; side.height = 3; 
   /** Fits the cabinet to the canvas: the reels get wider until they fill the page. */
   resize() {
     const w = this.canvas.clientWidth || 800; const h = this.canvas.clientHeight || 450;
-    this.dpr = Math.min(this.lite ? 1.25 : 2, window.devicePixelRatio || 1) * this.pace.quality;
-    const f = Math.min(1, 2400 / (w * this.dpr)); const pw = Math.round(w * this.dpr * f); const ph = Math.round(h * this.dpr * f);
+    this.dpr = density(this.lite, this.pace.quality, w); const pw = Math.round(w * this.dpr); const ph = Math.round(h * this.dpr);
     if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
     const rest = 2 * X0 + (this.n - 1) * GAP + (this.boostNames.length ? BOOST_GAP + BOOST_W : 0);
     const cw = Math.round(Math.max(MIN_CELL, Math.min(this.look.free ? MAX_FREE : MAX_TILE, (this.H * (w / h) - rest) / this.n)));

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 //  - by what the phone says about itself (few CPU cores, little memory, data saver, "reduce motion"), and
 //  - by measuring: if the first seconds of a game run slower than ~35 fps, the phone is marked as slow and remembered.
 // ?lite=1 / ?lite=0 in the address forces it either way (for testing).
-const KEY = 'casinoLite';
+const KEY = 'casinoLite2'; // new name: phones marked as slow by mistake are measured again
 const read = (): boolean | null => { try { const v = localStorage.getItem(KEY); return v === null ? null : v === '1'; } catch { return null; } };
 const save = (on: boolean) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* ignore */ } };
 

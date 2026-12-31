@@ -7,7 +7,7 @@ const GLINT = ['#ffe9a8', '#ffc24a', '#ff8a2b', '#ff5a2b', '#fff'];
 // One coin, drawn once; turning it on its edge only makes the copy narrower.
 let coinPic: HTMLCanvasElement | null = null;
 const coinOf = () => {
-  if (coinPic) return coinPic; const c = document.createElement('canvas'); c.width = 48; c.height = 48; const g = c.getContext('2d')!; const disc = (r: number, f: string | CanvasGradient) => { g.fillStyle = f; g.beginPath(); g.arc(24, 24, r, 0, 7); g.fill(); };
+  if (coinPic) return coinPic; const c = document.createElement('canvas'); c.width = 96; c.height = 96; const g = c.getContext('2d')!; g.scale(2, 2); const disc = (r: number, f: string | CanvasGradient) => { g.fillStyle = f; g.beginPath(); g.arc(24, 24, r, 0, 7); g.fill(); };
   const m = g.createLinearGradient(0, 3, 0, 45); m.addColorStop(0, '#fff3c0'); m.addColorStop(0.45, '#f0b429'); m.addColorStop(1, '#8f5408'); disc(23, '#8a4a00'); disc(20.5, m); g.strokeStyle = 'rgba(120,66,4,.7)'; g.lineWidth = 2; g.beginPath(); g.arc(24, 24, 14.5, 0, 7); g.stroke();
   coinPic = c; return c;
 };
@@ -28,10 +28,10 @@ const Sparks: React.FC<{ burst: { id: number; power: number }; lite: boolean; ca
   }, [burst, lite]);
   useEffect(() => {
     const c = ref.current!; const g = c.getContext('2d')!; let raf = 0; let last = 0; let empty = false;
-    const size = () => { c.width = c.clientWidth; c.height = c.clientHeight; };
+    let k = 1; const size = () => { k = Math.min(lite ? 1.5 : 2, window.devicePixelRatio || 1); c.width = Math.round(c.clientWidth * k); c.height = Math.round(c.clientHeight * k); g.setTransform(k, 0, 0, k, 0, 0); };
     size(); const ro = new ResizeObserver(size); ro.observe(c);
     const tick = (now: number) => {
-      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now; const { width: w, height: h } = c; const list = bits.current;
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now; const w = c.width / k; const h = c.height / k; const list = bits.current;
       if (!lite && !still.current && list.length < 400 && Math.random() < dt * 7) list.push({ x: Math.random() * w, y: h + 8, vx: 0, vy: -h * (0.08 + Math.random() * 0.12), s: 1.5 + Math.random() * 2.6, r: Math.random() * 6, vr: 1 + Math.random() * 2, life: 9, kind: 0, c: '#ff9a3d' });
       if (list.length || !empty) {
         g.clearRect(0, 0, w, h); empty = list.length === 0; c.style.visibility = empty ? 'hidden' : 'visible'; // an empty sheet over the page costs time too
