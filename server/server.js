@@ -44,6 +44,8 @@ import xbetOddsRouter from './routes/xbetOdds.js';
 import { getXbetOddsFill } from './providers/1xbet/oddsFill.js';
 import { startCommissionCreditLoop } from './agentCommissionCredit.js';
 import threePlusRouter from './routes/threeplus.js';
+import { greyhoundAdmin, greyhoundMedia } from './routes/greyhounds.js';
+import { settle as settleGreyhounds } from './greyhounds/store.js';
 import { getThreePlusFill } from './providers/threeplus/fill.js';
 import { initDb, cleanupOldData } from './db.js';
 import { runMigrations } from './migrate.js';
@@ -197,6 +199,8 @@ app.use('/api/bets', betsRouter);
 app.use('/api/admin/365scores', scores365Router);
 app.use('/api/admin/1xbet', xbetOddsRouter);
 app.use('/api/admin/1-3plus', threePlusRouter);
+app.use('/api/admin/greyhounds', greyhoundAdmin);
+app.use('/media/greyhounds', greyhoundMedia);
 app.use('/api/admin', adminRouter);
 app.use('/api/agent', agentRouter);
 app.use('/api/casino/demo', demoSlotsRouter);
@@ -496,6 +500,13 @@ async function start() {
       .catch(function (e) { console.error('[settle] early-loss sweep failed:', e.message); })
       .finally(function () { earlyLossBusy = false; });
   }, 15 * 1000);
+  // Greyhound bets of players who closed the game before the race ended.
+  let greyBusy = false;
+  setInterval(function () {
+    if (greyBusy) return;
+    greyBusy = true;
+    settleGreyhounds().catch(function (e) { console.error('[greyhounds] settle failed:', e.message); }).finally(function () { greyBusy = false; });
+  }, 20 * 1000);
   // "Next goal / corner / card" tickets are decided as soon as the next such event has happened.
   let nextEventBusy = false;
   setInterval(function () {

@@ -33,6 +33,9 @@ EXPOSE 3001
 # outside its own files or touch other host-level things a root process
 # could.
 RUN chown -R node:node /app
+# Greyhound race videos live in a volume mounted here; the folder must belong to `node` before the volume is first created.
+RUN mkdir -p /data/greyhounds && chown -R node:node /data
+ENV GREYHOUND_DIR=/data/greyhounds
 USER node
 
 # Lets `docker ps` / orchestrators (Render, Kubernetes, docker-compose) see

@@ -131,6 +131,8 @@ services:
       SOFTAGG_MAX_BET_EUR: ${SOFTAGG_MAX_BET_EUR:-}
       SOFTAGG_MIN_BET_ALL: ${SOFTAGG_MIN_BET_ALL:-}
       SOFTAGG_MAX_BET_ALL: ${SOFTAGG_MAX_BET_ALL:-}
+    volumes:
+      - sim365_greyhounds:/data/greyhounds   # videot e garave me qen: mbijetojnë çdo deploy
     ports:
       - "127.0.0.1:3001:3001"   # http://localhost:3001 vetëm nga kjo PC
 
@@ -175,4 +177,5 @@ services:
     command: ["sh", "-c", "apk add --no-cache curl >/dev/null && sh /notify-url.sh"]
 
 volumes:
+  sim365_greyhounds:
   sim365_pgdata:

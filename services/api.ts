@@ -907,7 +907,7 @@ export async function toggleFavorite(type: FavoriteType, value: string) {
 
 // ---- Casino: who may open it, and the slot games ----
 export type CasinoMode = 'off' | 'super' | 'all';
-export async function casinoAccess() { return request<{ mode: CasinoMode; allowed: boolean; disabledGames?: string[]; ownOpen?: boolean }>('/casino/access'); }
+export async function casinoAccess() { return request<{ mode: CasinoMode; allowed: boolean; disabledGames?: string[]; ownOpen?: boolean; greyhounds?: boolean }>('/casino/access'); }
 /** Super admin: open or close the section of our own games (the AG and demo sections have their own switches). */
 export async function adminSetCasinoOwn(open: boolean) {
   return request<{ casinoOwnOpen: boolean }>('/admin/settings/casino-own', { method: 'PUT', body: JSON.stringify({ open }) });

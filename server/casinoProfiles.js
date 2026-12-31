@@ -29,11 +29,11 @@ export const getCalibration = (key) => calibration[key] || null;
 const OUTCOME_DEFAULTS = { hitFrequency: 0.15, rtp: 0.3, volatility: 5, minBet: 10, maxBet: 100_000_000, maxWinMultiplier: 2000 };
 const RTP_DEFAULTS = { rtp: 0.6, minBet: 10, maxBet: 100_000_000 };
 // Fixed-chance games whose payout table is scaled to the RTP. The default is the game's own RTP, so nothing changes until the admin does.
-export const NATURAL_RTP = { dice: 0.95, cups: 0.95 };
+export const NATURAL_RTP = { dice: 0.95, cups: 0.95, greyhounds: 0.7 };
 const BETS_DEFAULTS = { minBet: 10, maxBet: 100_000_000 };
 
 const OUTCOME_KEYS = ['slots', 'tumble', 'wheel', 'scratch', 'holdwin'];
-const RTP_KEYS = ['dogs', 'horses', 'plinko', 'dice', 'cups'];
+const RTP_KEYS = ['dogs', 'horses', 'plinko', 'dice', 'cups', 'greyhounds'];
 export const slotKey = (id) => `slot:${id}`;
 
 const LABELS = {
@@ -41,7 +41,7 @@ const LABELS = {
   dogs: 'Dog Race', horses: 'Horse Race', plinko: 'Plinko', roulette: 'Roulette', baccarat: 'Baccarat', blackjack: 'Blackjack Pro',
   videopoker: 'Video Poker', dice: 'Dice', mines: 'Mines', dragontiger: 'Dragon Tiger', keno: 'Keno', crash: 'Crash', hilo: 'Hi-Lo',
   penalty: 'Penalty Shootout', tower: 'Gold Tower', cups: 'Three Cups', liveroulette: 'Live Roulette', livehorses: 'Live Horse Race',
-  livedogs: 'Live Dog Race', livecrash: 'Live Crash', livekeno: 'Live Keno',
+  livedogs: 'Live Dog Race', livecrash: 'Live Crash', livekeno: 'Live Keno', greyhounds: 'Greyhounds (video)',
 };
 
 // What the rules of a game fix (shown read-only in the Admin Panel, next to the settings that CAN be changed).
@@ -64,6 +64,7 @@ const RULES = {
   livedogs: 'Same dogs as Dog Race, new chances and odds every race at 95% return. Fixed by the rules.',
   livecrash: 'Same crash curve as Crash, one shared round every 40 s. Fixed by the rules.',
   livekeno: 'Same pay table as Keno, one shared draw per round. Fixed by the rules.',
+  greyhounds: 'Recorded races, one shared race every 110 s. The video is drawn after betting closes; the odds are 1/chance times the RTP. Only the RTP and bet limits can be set.',
   dogs: 'Six dogs; chances change every race, the odds are 1/chance times the RTP. Only the RTP and bet limits can be set.',
   horses: 'Six horses; chances change every race, the odds are 1/chance times the RTP. Only the RTP and bet limits can be set.',
   plinko: 'Binomial ball path (fair), payout table per risk level scaled to the RTP. Only the RTP and bet limits can be set.',

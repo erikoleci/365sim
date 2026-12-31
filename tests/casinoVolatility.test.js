@@ -77,7 +77,7 @@ describe('settings & coverage', () => {
     for (const g of SLOT_GAMES) expect(REGISTRY[`slot:${g.id}`]).toBeTruthy();
   });
   it('dice and cups scale their payouts to the configured RTP; default changes nothing', () => {
-    expect(NATURAL_RTP).toEqual({ dice: 0.95, cups: 0.95 });
+    expect(NATURAL_RTP).toEqual({ dice: 0.95, cups: 0.95, greyhounds: 0.7 });
     expect(rtpFactor('dice', { rtp: 0.95 })).toBe(1);
     expect(rtpFactor('cups', { rtp: 0.475 })).toBeCloseTo(0.5, 9);
     expect(rtpFactor('plinko', { rtp: 0.3 })).toBe(1);

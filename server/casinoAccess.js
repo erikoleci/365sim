@@ -41,7 +41,7 @@ export async function setOwnGamesOpen(open) {
 
 // Per-game switches: the super admin can close single games (e.g. 'plinko') to players, whatever the casino mode is.
 // The super admin can still open a closed game, to test it.
-export const CASINO_GAME_KEYS = ['slots', 'roulette', 'baccarat', 'blackjack', 'videopoker', 'dice', 'plinko', 'mines', 'dragontiger', 'wheel', 'keno', 'scratch', 'tumble', 'crash', 'hilo', 'holdwin', 'penalty', 'tower', 'horses', 'cups', 'liveroulette', 'livehorses', 'dogs', 'livedogs', 'livecrash', 'livekeno'];
+export const CASINO_GAME_KEYS = ['slots', 'roulette', 'baccarat', 'blackjack', 'videopoker', 'dice', 'plinko', 'mines', 'dragontiger', 'wheel', 'keno', 'scratch', 'tumble', 'crash', 'hilo', 'holdwin', 'penalty', 'tower', 'horses', 'cups', 'liveroulette', 'livehorses', 'dogs', 'livedogs', 'livecrash', 'livekeno', 'greyhounds'];
 const GAMES_KEY = 'casino_games_disabled';
 
 export async function getDisabledGames() {
