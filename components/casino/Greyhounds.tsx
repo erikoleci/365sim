@@ -27,11 +27,17 @@ const Board: React.FC<{ odds: Record<string, number>; open?: boolean; amounts?: 
     if (list.length < 3) continue;
     const by = [...list].sort((a, b) => odds[a] - odds[b]); mark[by[0]] = 'low'; mark[by[by.length - 1]] = 'high';
   }
+  const full = keys.length === TRAPS.length * TRAPS.length;
   const cell = (a: number, b: number) => {
     const k = a === b ? `${a}` : `${a}-${b}`; const o = odds[k]; const cls = `gh-c ${a === b ? 'win' : ''} ${mark[k] || ''}`;
-    if (!onPick) return <span key={b} className={cls}>{o ? show(o) : '–'}</span>;
-    return <button key={b} type="button" className={cls} disabled={!open || !o} aria-pressed={!!amounts[k]} aria-label={a === b ? t('Fituesi {a}', { a }) : t('I pari {a}, i dyti {b}', { a, b })} onClick={() => onPick(k)}>{o ? show(o) : '–'}{amounts[k] > 0 && <em className="gh-amt">{amounts[k]}</em>}</button>;
+    const second = !full && a !== b ? <Trap n={b} /> : null;
+    if (!onPick) return <span key={b} className={cls}>{second}{o ? show(o) : '–'}</span>;
+    return <button key={b} type="button" className={cls} disabled={!open || !o} aria-pressed={!!amounts[k]} aria-label={a === b ? t('Fituesi {a}', { a }) : t('I pari {a}, i dyti {b}', { a, b })} onClick={() => onPick(k)}>{second}{o ? show(o) : '–'}{amounts[k] > 0 && <em className="gh-amt">{amounts[k]}</em>}</button>;
   };
+  // While some pairs have no film yet, a row shows only the bets that can really win and they fill its width; with every pair covered it is the 8 x 8 table.
+  if (!full) return (
+    <div className="gh-board gh-rows">{TRAPS.filter((a) => odds[a]).map((a) => <div key={a} className="gh-line"><span className="gh-h"><Trap n={a} /></span>{cell(a, a)}{TRAPS.filter((b) => b !== a && odds[`${a}-${b}`]).map((b) => cell(a, b))}</div>)}</div>
+  );
   return (
     <div className="gh-board">
       <span className="gh-corner"><b>{t('2-ti')} →</b><b>{t('1-ri')} ↓</b></span>

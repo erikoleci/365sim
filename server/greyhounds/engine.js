@@ -1,7 +1,7 @@
 // GREYHOUND RACES ON RECORDED VIDEOS: the clock, the chances and the odds. No database here.
 //
 // Every race has its own strength per trap. A video's chance follows from the strengths of the dogs that finish 1st and 2nd in it, and
-// the odds come from the chances of the videos that can really be drawn - so odds x chance = RTP for every bet, whatever the library holds.
+// the odds come from the chances of the videos that can really be drawn - so odds x chance = RTP (give or take the small margin below) for every bet, whatever the library holds.
 // The video is drawn only after betting has closed and never looks at the bets.
 export const TRAPS = [1, 2, 3, 4, 5, 6, 7, 8];
 export const BET_MS = 60000;      // countdown before the start
@@ -32,7 +32,7 @@ export function libraryReady(videos) {
 
 /** videos: [{ id, file, finish, start_ms, end_ms, cover_top }] -> { pool: [{ id, f, o, s, e, c, w }], chances: { '1': p, '1-2': p, ... } }; w are whole numbers. */
 export function buildRace(videos, rnd) {
-  const strength = {}; TRAPS.forEach((t) => { strength[t] = 0.7 + rnd() ** 1.3; });
+  const strength = {}; TRAPS.forEach((t) => { strength[t] = 0.5 + 1.5 * rnd() ** 1.3; });
   const sum = TRAPS.reduce((a, t) => a + strength[t], 0);
   const p = (t) => strength[t] / sum;
   const pairOf = (v) => `${v.finish[0]}-${v.finish[1]}`;
@@ -53,11 +53,17 @@ export function pickVideo(pool, randInt) {
   return pool[pool.length - 1];
 }
 
+// Every bet of a race has its own small margin, up to 6% above or below, so equal chances do not show equal odds. It follows from the bet and
+// its chance alone: the same for every player of the race, and on average the RTP stays the one that was set.
+const MARGIN = 0.06;
+const spread = (k, p) => { let h = 2166136261; for (const ch of `${k}:${p}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return 1 + MARGIN * ((h >>> 0) / 2147483647.5 - 1); };
+
 /** The odds of one race at one RTP. A bet that cannot win, or would pay less than its own stake, is not offered. */
 export function oddsFor(chances, rtp) {
   const out = {};
   for (const [k, p] of Object.entries(chances)) {
-    const o = Math.floor((rtp / p) * 100 + 1e-9) / 100;
+    const own = Math.min(rtp * spread(k, p), Math.max(rtp, 0.97)); // never pushed into a loss for the house
+    const o = Math.floor((own / p) * 100 + 1e-9) / 100;
     if (p > 0 && o >= MIN_ODDS) out[k] = Math.min(o, MAX_ODDS);
   }
   return out;

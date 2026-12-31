@@ -9,12 +9,14 @@ let seed = 7; const rnd = () => { seed = (seed * 48271) % 2147483647; return see
 const RI = (n) => Math.floor(rnd() * n);
 
 describe('greyhound videos: chances and odds', () => {
-  it('odds x chance = RTP for every bet on offer, never above it', () => {
+  it('odds x chance = RTP within 6% for every bet on offer, and the RTP on average', () => {
+    let sum = 0; let n = 0;
     for (let i = 0; i < 300; i += 1) {
       const { chances } = g.buildRace(lib, rnd);
       const single = g.TRAPS.reduce((a, t) => a + (chances[t] || 0), 0); expect(single).toBeCloseTo(1, 9);
-      for (const [k, o] of Object.entries(g.oddsFor(chances, 0.7))) { expect(o * chances[k]).toBeLessThanOrEqual(0.7 + 1e-9); if (o < g.MAX_ODDS) expect(o * chances[k]).toBeGreaterThan(0.7 - 0.011 * chances[k]); }
+      for (const [k, o] of Object.entries(g.oddsFor(chances, 0.7))) { sum += o * chances[k]; n += 1; expect(o * chances[k]).toBeLessThanOrEqual(0.7 * 1.06 + 1e-9); expect(o * chances[k]).toBeGreaterThan(0.7 * 0.94 - 0.011 * chances[k]); }
     }
+    expect(Math.abs(sum / n - 0.7)).toBeLessThan(0.005); for (const o of Object.entries(g.oddsFor(g.buildRace(lib, rnd).chances, 0.95))) expect(o[1]).toBeGreaterThan(1);
   });
   it('the video that is drawn follows the shown chances', () => {
     const { pool, chances } = g.buildRace(lib, rnd); const n = 60000; const hit = {};
@@ -25,7 +27,7 @@ describe('greyhound videos: chances and odds', () => {
     const { chances } = g.buildRace(lib.filter((v) => v.finish[0] !== 6), rnd);
     expect(g.oddsFor(chances, 0.7)['6']).toBeUndefined();
   });
-  it('a bet that would pay less than its stake is not on offer', () => { expect(g.oddsFor({ 1: 0.8, 2: 0.2 }, 0.7)).toEqual({ 2: 3.5 }); });
+  it('a bet that would pay less than its stake is not on offer', () => { const o = g.oddsFor({ 1: 0.8, 2: 0.2 }, 0.7); expect(Object.keys(o)).toEqual(['2']); expect(Math.abs(o[2] - 3.5)).toBeLessThan(0.22); });
 });
 
 describe('greyhound videos: clock and rules', () => {
