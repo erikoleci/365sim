@@ -28,7 +28,7 @@ export async function previewVideo(round) {
   return rows.length ? rows[round % rows.length] : null;
 }
 export async function activeVideos() {
-  const { rows } = await pool.query('SELECT id, file, finish, start_ms, end_ms, cover_top FROM greyhound_videos WHERE active ORDER BY id');
+  const { rows } = await pool.query('SELECT id, file, finish, start_ms, end_ms, cover_top FROM greyhound_videos WHERE active AND cardinality(finish) >= 4 ORDER BY id');
   return rows;
 }
 

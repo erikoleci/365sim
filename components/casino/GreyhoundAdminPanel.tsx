@@ -24,12 +24,12 @@ const VideoRow: React.FC<{ v: GreyVideo; maxLenMs: number; onChange: () => void 
         <div className="flex flex-wrap items-center gap-2">{t('Luhet nga {a} deri në {b} s', { a: sec(from), b: sec(to) })}
           <button className={btn} onClick={() => setFrom(here())}>{t('Nisja është këtu')}</button><button className={btn} onClick={() => setTo(here())}>{t('Fundi është këtu')}</button>
           {long && <span className="text-red-400">{t('Më e gjatë se {n} s', { n: maxLenMs / 1000 })}</span>}</div>
-        <div><div className="mb-1">{t('Shtyp të parin dhe të dytin; të tjerët vetëm nëse i di')}</div>
+        <div><div className="mb-1">{t('Shtyp 4 të parët, sipas radhës')}</div>
           <div className="flex flex-wrap items-center gap-2">{TRAPS.map((n) => <button key={n} disabled={finish.includes(n)} onClick={() => setFinish([...finish, n])} className="p-2 disabled:opacity-25" aria-label={`${n}`}><Trap n={n} /></button>)}
             <span className="flex gap-1 items-center">{finish.map((n, i) => <span key={n} className="flex items-center gap-1">{i + 1}. <Trap n={n} /></span>)}</span>{finish.length > 0 && <button className={btn} onClick={() => setFinish([])}>{t('Nga e para')}</button>}</div></div>
         <label className="block">{t('Nga kush është videoja dhe kush e ka dhënë lejen')}<input value={source} onChange={(e) => setSource(e.target.value)} maxLength={200} className="block w-full max-w-lg mt-1 bg-black/40 border border-[#444] rounded px-2 py-2" /></label>
         <div className="flex flex-wrap gap-2">
-          <button disabled={busy || finish.length < 2 || !source.trim() || long} className={`${btn} !bg-green-700 font-bold`} onClick={() => run(() => greySave(v.id, { finish, source, startMs: from, endMs: to, coverTop: cover, active: true }))}>{t('Ruaj dhe aktivizo')}</button>
+          <button disabled={busy || finish.length < 4 || !source.trim() || long} className={`${btn} !bg-green-700 font-bold`} onClick={() => run(() => greySave(v.id, { finish, source, startMs: from, endMs: to, coverTop: cover, active: true }))}>{t('Ruaj dhe aktivizo')}</button>
           {v.active && <button disabled={busy} className={btn} onClick={() => run(() => greySave(v.id, { active: false }))}>{t('Çaktivizo')}</button>}
           {!v.active && <button disabled={busy} className={`${btn} text-red-300`} onClick={() => { if (window.confirm(t('Ta fshij këtë video?'))) run(() => greyDelete(v.id)); }}>{t('Fshi')}</button>}</div>
       </>}

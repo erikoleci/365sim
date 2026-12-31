@@ -36,9 +36,9 @@ describe('greyhound videos: clock and rules', () => {
   });
   it('the longest video ends inside its own round', () => { expect(g.finishedAt(5, { s: 0, e: g.MAX_LEN_MS })).toBeLessThan(6 * g.CYCLE_MS); });
   it('bets and finishing orders', () => {
-    expect(['1', '8', '1-2', '7-8'].every(g.validBetKey)).toBe(true); expect(['0', '9', '1-9', '1-1', '12', '1-2-3', '__proto__'].some(g.validBetKey)).toBe(false);
-    expect(g.validFinish([3, 1, 2, 6, 5, 4])).toBe(true); expect(g.validFinish([8, 3])).toBe(true); for (const f of [[1, 1, 2, 3, 4, 5], [4], [], [1, 9], ['1', 2], 'ab']) expect(g.validFinish(f)).toBe(false);
-    expect(g.wins('3', [3, 1, 2, 6, 5, 4])).toBe(true); expect(g.wins('3-1', [3, 1, 2, 6, 5, 4])).toBe(true); expect(g.wins('1-3', [3, 1, 2, 6, 5, 4])).toBe(false);
+    expect(['1', '8', '1-2', '7-2', 'P1', 'P8', 'T2-7'].every(g.validBetKey)).toBe(true); expect(['0', '9', '1-9', '1-1', 'P9', 'T7-2', 'T1', '12', '1-2-3', '__proto__', 'toString'].some(g.validBetKey)).toBe(false);
+    expect(g.validFinish([3, 1, 2, 6, 5, 4])).toBe(true); expect(g.validFinish([8, 3, 1, 2])).toBe(true); for (const f of [[8, 3], [8, 3, 1], [1, 1, 2, 3, 4, 5], [4], [], [1, 9], ['1', 2], 'ab']) expect(g.validFinish(f)).toBe(false);
+    const f = [3, 1, 2, 6, 5, 4]; expect(['3', '3-1', 'P3', 'P1', 'T1-3', 'T2-6', 'T3-6'].every((k) => g.wins(k, f))).toBe(true); expect(['1', '1-3', 'P2', 'T3-5', 'T4-5'].some((k) => g.wins(k, f))).toBe(false); expect(g.winningKeys(f)).toHaveLength(10); expect(f).toEqual([3, 1, 2, 6, 5, 4]);
   });
   it('recent videos are left out only while their pair stays on offer', () => {
     expect(g.freshVideos(lib, [1, 2, 3, 4, 5]).length).toBe(12);
@@ -47,9 +47,14 @@ describe('greyhound videos: clock and rules', () => {
 });
 
 it('preview: example odds for all eight dogs, the same during one round', () => {
-  const o = g.previewOdds(1635191, 0.7); expect(g.TRAPS.every((t) => o[t] > 1)).toBe(true); expect(Object.keys(o)).toHaveLength(64); expect(g.previewOdds(1635191, 0.7)).toEqual(o);
+  const o = g.previewOdds(1635191, 0.7); expect(g.TRAPS.every((t) => o[t] > 1)).toBe(true); expect(Object.keys(o)).toHaveLength(100); expect(g.previewOdds(1635191, 0.7)).toEqual(o);
 });
 
+it('with the known films every cell of the table has odds, in every race, for every RTP an admin would use', () => {
+  const all = JSON.parse(fs.readFileSync('server/greyhounds/results.json', 'utf8')); const films = Object.entries(all).filter(([k, v]) => k >= '20261226' && k !== '_' && v.f).map(([, v], i) => ({ id: i, file: 'x', finish: v.f, start_ms: 0, end_ms: 1 })); expect(films).toHaveLength(14);
+  const cells = g.TRAPS.flatMap((a) => [`P${a}`, ...g.TRAPS.filter((b) => b > a).map((b) => `T${a}-${b}`)]); expect(cells).toHaveLength(36); let empty = 0;
+  for (let i = 0; i < 3000; i += 1) { const o = g.oddsFor(g.buildRace(films, rnd).chances, 0.7); empty += cells.filter((k) => !o[k]).length; } expect(empty).toBeLessThan(110); // a near-certain bet pays under 1.01 and is not sold: under 1 in 1000
+});
 it('the same videos get other odds in the next race', () => {
   const odds = Array.from({ length: 20 }, () => g.oddsFor(g.buildRace(lib, rnd).chances, 0.7)); expect(new Set(odds.map((o) => o['1'])).size).toBeGreaterThan(15);
 });

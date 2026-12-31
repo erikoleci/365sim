@@ -21,10 +21,16 @@ export const bettingOpen = (round, now = Date.now()) => now >= round * CYCLE_MS 
 export const drawAllowed = (round, now = Date.now()) => now >= startOf(round) - CLOSE_MS;
 export const finishedAt = (round, picked) => startOf(round) + (picked.e - picked.s) + 700;
 
-/** The first places of a race, best first. Bets are on the 1st and the 2nd, so those two are enough; the rest is written when it is known. */
-export const validFinish = (f) => Array.isArray(f) && f.length >= 2 && f.length <= 8 && f.every((n) => TRAPS.includes(n)) && new Set(f).size === f.length;
-export const validBetKey = (k) => /^[1-8]$/.test(k) || (/^[1-8]-[1-8]$/.test(k) && k[0] !== k[2]);
-export const wins = (key, finish) => (key.length === 1 ? finish[0] === Number(key) : `${finish[0]}-${finish[1]}` === key);
+/** The first places of a race, best first. Bets reach down to the 4th place, so four are needed; the rest is written when it is known. */
+export const validFinish = (f) => Array.isArray(f) && f.length >= 4 && f.length <= 8 && f.every((n) => TRAPS.includes(n)) && new Set(f).size === f.length;
+// Bets: '3' = wins, '2-7' = 2 wins and 7 is 2nd, 'P3' = is 1st or 2nd, 'T2-7' = both are among the first four (small number first).
+/** Every bet that a race with these first four pays. */
+export const winningKeys = (f) => {
+  const [a, b] = f; const top = f.slice(0, 4).sort((x, y) => x - y);
+  return [String(a), `${a}-${b}`, `P${a}`, `P${b}`, ...top.flatMap((x, i) => top.slice(i + 1).map((y) => `T${x}-${y}`))];
+};
+export const validBetKey = (k) => /^P?[1-8]$/.test(k) || (/^[1-8]-[1-8]$/.test(k) && k[0] !== k[2]) || (/^T[1-8]-[1-8]$/.test(k) && k[1] < k[3]);
+export const wins = (key, finish) => winningKeys(finish).includes(key);
 
 export function libraryReady(videos) {
   return videos.length >= MIN_VIDEOS && new Set(videos.map((v) => v.finish[0])).size >= MIN_WINNERS;
@@ -44,7 +50,7 @@ export function buildRace(videos, rnd) {
   });
   const total = pool.reduce((a, v) => a + v.w, 0);
   const chances = {};
-  for (const v of pool) for (const k of [String(v.o[0]), `${v.o[0]}-${v.o[1]}`]) chances[k] = (chances[k] || 0) + v.w / total;
+  for (const v of pool) for (const k of winningKeys(v.o)) chances[k] = (chances[k] || 0) + v.w / total;
   return { pool, chances };
 }
 
@@ -84,6 +90,6 @@ export function freshVideos(videos, recentIds) {
 /** Example odds for the preview of the super admin, the same for the whole round. No bets are taken on them. */
 export function previewOdds(round, rtp) {
   let x = (round % 2147483646) + 1; const rnd = () => { x = (x * 48271) % 2147483647; return x / 2147483647; }; rnd();
-  const all = TRAPS.flatMap((a) => TRAPS.filter((b) => b !== a).map((b) => ({ id: 0, file: '', finish: [a, b], start_ms: 0, end_ms: 0 })));
+  const all = TRAPS.flatMap((a) => TRAPS.filter((b) => b !== a).map((b) => ({ id: 0, file: '', finish: [a, b, ...TRAPS.filter((x) => x !== a && x !== b).sort((x, y) => ((x * a + b) % 7) - ((y * a + b) % 7)).slice(0, 2)], start_ms: 0, end_ms: 0 })));
   return oddsFor(buildRace(all, rnd).chances, rtp);
 }

@@ -7,43 +7,39 @@ interface Props { onSetBalance: (balance: number, balanceEur?: number) => void; 
 export const TRAPS = [1, 2, 3, 4, 5, 6, 7, 8];
 const CYCLE_MS = 110000; // from one start to the next, as in server/greyhounds/engine.js
 const CHIPS: Record<GreyCur, number[]> = { ALL: [50, 100, 200, 500], EUR: [0.5, 1, 2, 5] };
-// The race colours are pictures, not CSS colours: a phone browser with its own dark mode repaints CSS colours (yellow turned brown), but not pictures.
-const LOOK: Record<number, [string, string]> = { 1: ['#d92027', '#fff'], 2: ['#fff', '#d92027'], 3: ['#fff', '#111'], 4: ['#1e5fc4', '#fff'], 5: ['#f5d312', '#111'], 6: ['#0b7a3b', '#fff'], 7: ['#1b1b1b', '#f5d312'], 8: ['#f06aa8', '#111'] };
-const trapSrc = (n: number) => {
-  const [bg, fg] = LOOK[n]; const bars = n === 2 ? '<path d="M0 6h52M0 19h52M0 32h52M0 45h52" stroke="#111" stroke-width="6.5"/>' : '';
-  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52"><rect width="52" height="52" fill="${bg}"/>${bars}<text x="26" y="39" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="37" fill="${fg}"${n === 2 ? ' stroke="#fff" stroke-width="5" paint-order="stroke"' : ''}>${n}</text></svg>`)}`;
-};
-export const Trap: React.FC<{ n: number }> = ({ n }) => <img className="gh-t" data-t={n} src={trapSrc(n)} alt={String(n)} draggable={false} />;
+// The race colours come as photo-like PNG files (public/greyhounds): the dark mode of a phone browser repaints CSS colours, SVG and flat icons, but not photos.
+export const Trap: React.FC<{ n: number }> = ({ n }) => <img className="gh-t" data-t={n} src={`/greyhounds/${n}.png`} alt={String(n)} draggable={false} />;
 const L = (n: number, c: GreyCur) => `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c === 'EUR' ? '€' : 'L'}`;
-const Bet: React.FC<{ k: string }> = ({ k }) => <i style={{ display: 'inline-flex', gap: 3 }}>{k.split('-').map((n) => <Trap key={n} n={Number(n)} />)}</i>;
+const Bet: React.FC<{ k: string }> = ({ k }) => <i style={{ display: 'inline-flex', gap: 3, alignItems: 'center', fontStyle: 'normal' }}>{(k.match(/\d/g) || []).map((n) => <Trap key={n} n={Number(n)} />)}{(k[0] === 'P' || k[0] === 'T') && <b>{k[0] === 'P' ? '1-2' : '1-4'}</b>}</i>;
 
 const show = (o: number) => (o >= 100 ? (Math.floor(o * 10) / 10).toFixed(1) : o.toFixed(2));
+const topKey = (a: number, b: number) => (a < b ? `T${a}-${b}` : `T${b}-${a}`);
 
-// The odds of one race: rows = the dog that comes 1st, columns = 2nd, the diagonal = winner only. Green = most likely, red = least likely.
+// The odds of one race. The table has no empty cell: the diagonal = the dog is 1st or 2nd, the other cells = both dogs are among the first four.
+// Under it: the winner, and the 1st and 2nd in their order - only those that the films can bring. Green = most likely, red = least likely.
 const Board: React.FC<{ odds: Record<string, number>; open?: boolean; amounts?: Record<string, number>; onPick?: (k: string) => void }> = ({ odds, open = false, amounts = {}, onPick }) => {
   const { t } = useI18n();
-  const keys = Object.keys(odds); const mark: Record<string, string> = {};
-  for (const list of [keys.filter((k) => k.length === 1), keys.filter((k) => k.length === 3)]) {
+  const keys = Object.keys(odds).sort(); const mark: Record<string, string> = {}; const winners = keys.filter((k) => k.length === 1); const exact = keys.filter((k) => k.length === 3);
+  for (const list of [winners, exact, keys.filter((k) => k[0] === 'P'), keys.filter((k) => k[0] === 'T')]) {
     if (list.length < 3) continue;
     const by = [...list].sort((a, b) => odds[a] - odds[b]); mark[by[0]] = 'low'; mark[by[by.length - 1]] = 'high';
   }
-  const full = keys.length === TRAPS.length * TRAPS.length;
-  const cell = (a: number, b: number) => {
-    const k = a === b ? `${a}` : `${a}-${b}`; const o = odds[k]; const cls = `gh-c ${a === b ? 'win' : ''} ${mark[k] || ''}`;
-    const second = !full && a !== b ? <Trap n={b} /> : null;
-    if (!onPick) return <span key={b} className={cls}>{second}{o ? show(o) : '–'}</span>;
-    return <button key={b} type="button" className={cls} disabled={!open || !o} aria-pressed={!!amounts[k]} aria-label={a === b ? t('Fituesi {a}', { a }) : t('I pari {a}, i dyti {b}', { a, b })} onClick={() => onPick(k)}>{second}{o ? show(o) : '–'}{amounts[k] > 0 && <em className="gh-amt">{amounts[k]}</em>}</button>;
+  const cell = (id: string, k: string, label: string, cls = '', head: React.ReactNode = null) => {
+    const o = odds[k]; const c = `gh-c ${cls} ${mark[k] || ''}`;
+    if (!onPick) return <span key={id} className={c}>{o ? show(o) : '–'}</span>;
+    return <button key={id} type="button" className={c} disabled={!open || !o} aria-pressed={!!amounts[k]} aria-label={label} onClick={() => onPick(k)}>{head}{o ? show(o) : '–'}{amounts[k] > 0 && <em className="gh-amt">{amounts[k]}</em>}</button>;
   };
-  // While some pairs have no film yet, a row shows only the bets that can really win and they fill its width; with every pair covered it is the 8 x 8 table.
-  if (!full) return (
-    <div className="gh-board gh-rows">{TRAPS.filter((a) => odds[a]).map((a) => <div key={a} className="gh-line"><span className="gh-h"><Trap n={a} /></span>{cell(a, a)}{TRAPS.filter((b) => b !== a && odds[`${a}-${b}`]).map((b) => cell(a, b))}</div>)}</div>
-  );
   return (
-    <div className="gh-board">
-      <span className="gh-corner"><b>{t('2-ti')} →</b><b>{t('1-ri')} ↓</b></span>
-      {TRAPS.map((n) => <span key={n} className="gh-h"><Trap n={n} /></span>)}
-      {TRAPS.map((a) => <React.Fragment key={a}><span className="gh-h"><Trap n={a} /></span>{TRAPS.map((b) => cell(a, b))}</React.Fragment>)}
-    </div>
+    <>
+      {onPick && <div className="gh-key"><span><i className="win" />{t('1-ri ose 2-ti')}</span><span><i />{t('Të dy në 4 të parët')}</span></div>}
+      <div className="gh-board">
+        <span className="gh-corner" />
+        {TRAPS.map((n) => <span key={n} className="gh-h"><Trap n={n} /></span>)}
+        {TRAPS.map((a) => <React.Fragment key={a}><span className="gh-h"><Trap n={a} /></span>{TRAPS.map((b) => (a === b ? cell(`${a}${b}`, `P${a}`, t('{a} i pari ose i dyti', { a }), 'win') : cell(`${a}${b}`, topKey(a, b), t('{a} dhe {b} në 4 të parët', { a, b }))))}</React.Fragment>)}
+      </div>
+      {onPick && <><div className="gh-key"><span>{t('Fituesi')}</span></div><div className="gh-exact">{winners.map((k) => cell(k, k, t('Fituesi {a}', { a: k }), '', <span><Trap n={Number(k)} /></span>))}</div>
+        <div className="gh-key"><span>{t('I pari dhe i dyti')}</span></div><div className="gh-exact">{exact.map((k) => cell(k, k, t('I pari {a}, i dyti {b}', { a: k[0], b: k[2] }), '', <span><Trap n={Number(k[0])} /><Trap n={Number(k[2])} /></span>))}</div></>}
+    </>
   );
 };
 
@@ -96,7 +92,8 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
   const wallet = cur === 'EUR' ? userBalanceEur : userBalance; const minBet = cur === 'EUR' ? s.minBetEur : s.minBet;
   const placed: Record<string, number> = {};
   s.tickets.filter((x) => x.round === s.round && x.currency === cur).forEach((x) => Object.entries(x.bets).forEach(([k, v]) => { placed[k] = (placed[k] || 0) + v; }));
-  const add = (k: string) => { setMsg(''); setDraft((d) => ({ ...d, [k]: Math.round(((d[k] || 0) + chip) * 100) / 100 })); };
+  // The first tap puts the chip on, the second takes it off.
+  const add = (k: string) => { setMsg(''); setDraft((d) => { if (!d[k]) return { ...d, [k]: chip }; const { [k]: _off, ...rest } = d; return rest; }); };
   const place = async () => {
     setBusy(true);
     try { const r = await greyBet(s.round, s.rtp, draft, cur); onSetBalance(r.balance, r.balanceEur); setDraft({}); setComb([]); setMsg(t('Basti u vendos. Suksese!')); }
@@ -108,9 +105,9 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
   // Comb: every order of the chosen dogs. The first dog only waits for a second one.
   const combine = (n: number) => {
     setMsg('');
-    if (comb.includes(n)) { setComb(comb.filter((x) => x !== n)); setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !(k.length === 3 && k.split('-').includes(String(n)) && comb.includes(Number(k[0])) && comb.includes(Number(k[2])))))); return; }
-    const pairs = comb.flatMap((m) => [`${m}-${n}`, `${n}-${m}`]).filter((k) => s.odds[k]);
-    setDraft((d) => { const x = { ...d }; pairs.forEach((k) => { x[k] = Math.round(((x[k] || 0) + chip) * 100) / 100; }); return x; });
+    if (comb.includes(n)) { setComb(comb.filter((x) => x !== n)); setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !(k[0] === 'T' && k.includes(String(n)) && comb.includes(Number(k[1])) && comb.includes(Number(k[3])))))); return; }
+    const pairs = comb.map((m) => topKey(m, n)).filter((k) => s.odds[k]);
+    setDraft((d) => ({ ...d, ...Object.fromEntries(pairs.map((k) => [k, chip])) }));
     setComb([...comb, n]);
     if (comb.length && !pairs.length) setMsg(t('Kjo dyshe nuk ka koeficient në këtë garë.'));
   };
@@ -136,7 +133,8 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
               {started && <button type="button" className="gh-snd" onClick={() => setMuted(!muted)} aria-label={muted ? t('Ndize zërin') : t('Fike zërin')}>{muted ? '🔇' : '🔊'}</button>}
               {ended && s.order && <div className="gh-res" aria-live="polite">
                 <div><i>{t('Fituesi')}</i><span><Trap n={s.order[0]} /></span><b>{s.odds[s.order[0]]?.toFixed(2) ?? '–'}</b></div>
-                <div><i>{t('Dyshja')}</i><span><Trap n={s.order[0]} /><Trap n={s.order[1]} /></span><b>{s.odds[`${s.order[0]}-${s.order[1]}`]?.toFixed(2) ?? '–'}</b></div>
+                <div><i>{t('I pari dhe i dyti')}</i><span><Trap n={s.order[0]} /><Trap n={s.order[1]} /></span><b>{s.odds[`${s.order[0]}-${s.order[1]}`]?.toFixed(2) ?? '–'}</b></div>
+                <div><i>{t('4 të parët')}</i><span>{s.order.slice(0, 4).map((n) => <Trap key={n} n={n} />)}</span></div>
                 {mine.length > 0 && <div className={won > 0 ? 'won' : ''}><i>{won > 0 ? t('Fitove') : t('Nuk fitove këtë herë')}</i><b>{(['ALL', 'EUR'] as const).filter((c) => wonIn(c) > 0).map((c) => L(wonIn(c), c)).join(' + ')}</b></div>}
                 <small>{t('Bastet hapen pas {n} s', { n: Math.max(0, Math.ceil((s.nextAt - now) / 1000)) })}</small></div>}
             </div>
@@ -147,7 +145,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
 
       <div className="gh-play">
         <Board odds={s.odds} open={open} amounts={amounts} onPick={add} />
-        <div className="gh-comb"><b title={t('Të gjitha radhët e qenve që zgjedh')}>Comb</b>{TRAPS.map((n) => <button key={n} type="button" disabled={!open} aria-pressed={comb.includes(n)} aria-label={`Comb ${n}`} onClick={() => combine(n)}><Trap n={n} /></button>)}</div>
+        <div className="gh-comb"><b >Comb</b>{TRAPS.map((n) => <button key={n} type="button" disabled={!open} aria-pressed={comb.includes(n)} aria-label={`Comb ${n}`} onClick={() => combine(n)}><Trap n={n} /></button>)}</div>
         <div className="gh-msg" role="status">{msg}</div>
       </div>
 

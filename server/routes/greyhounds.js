@@ -73,7 +73,7 @@ greyhoundGame.post('/bet', async (req, res) => {
   if (!allowsCurrency(acct, currency)) return res.status(400).json({ error: accountCurrencyError(acct) });
   if (!bets || typeof bets !== 'object' || Array.isArray(bets)) return res.status(400).json({ error: 'At least one bet is required' });
   const entries = Object.entries(bets);
-  if (!entries.length || entries.length > 64) return res.status(400).json({ error: 'At least one bet is required' });
+  if (!entries.length || entries.length > 110) return res.status(400).json({ error: 'At least one bet is required' });
   const race = await store.getRace(round);
   if (!race) return res.status(400).json({ error: 'Betting is closed for this race', code: 'CLOSED' });
   const { rtp, ...lek } = await getProfile(store.GAME, siteOfReq(req));
@@ -141,11 +141,11 @@ greyhoundAdmin.patch('/videos/:id', async (req, res) => {
   for (const f of ['startMs', 'endMs', 'coverTop']) if (Number.isInteger(b[f])) v[f] = b[f];
   if (Array.isArray(b.finish)) v.finish = b.finish;
   if (typeof b.active === 'boolean') v.active = b.active;
-  if (v.finish.length && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Shëno të paktën të parin dhe të dytin, me numra 1 deri në 8, secilin një herë' });
+  if (v.finish.length && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Shëno të paktën 4 të parët, me numra 1 deri në 8, secilin një herë' });
   const file = path.join(store.DIR, rows[0].file); const len = fs.existsSync(file) ? store.mp4Length(file) : 0;
   if (v.startMs < 0 || v.endMs > len + 50 || v.endMs - v.startMs < eng.MIN_LEN_MS || v.endMs - v.startMs > eng.MAX_LEN_MS) return res.status(400).json({ error: `Pjesa që luhet duhet të jetë ${eng.MIN_LEN_MS / 1000}-${eng.MAX_LEN_MS / 1000} sekonda, brenda videos` });
   if (v.coverTop < 0 || v.coverTop > 40) return res.status(400).json({ error: 'Shiriti i mbuluar duhet të jetë 0-40% e lartësisë' });
-  if (v.active && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Shëno të parin dhe të dytin para se ta aktivizosh' });
+  if (v.active && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Shëno 4 të parët para se ta aktivizosh' });
   if (v.active && !v.source) return res.status(400).json({ error: 'Shkruaj nga kush është videoja dhe kush ta ka dhënë lejen' });
   const { rows: up } = await pool.query('UPDATE greyhound_videos SET title=$2, source=$3, finish=$4, start_ms=$5, end_ms=$6, active=$7, cover_top=$8 WHERE id=$1 RETURNING *', [old.id, v.title, v.source, v.finish, v.startMs, v.endMs, v.active, v.coverTop]);
   logAudit(req.user, 'GREYHOUND_VIDEO_SET', null, { id: old.id, before: { finish: old.finish, active: old.active }, after: { finish: v.finish, active: v.active } }).catch(() => {});
