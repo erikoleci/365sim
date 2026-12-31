@@ -42,4 +42,10 @@ describe.skipIf(!URL_)('greyhound bets on PostgreSQL', () => {
   it('two bets at the same moment cannot spend the same credit', async () => {
     await s.getRace(round); const r = await Promise.all([bet({ 1: 700 }, 700), bet({ 2: 700 }, 700)]); expect(r.filter((x) => x.error).length).toBe(1); expect(await bal()).toBe(300);
   });
+  it('the one setting for the whole casino does not touch the RTP of Dog Race', async () => {
+    const c = await import('../server/casinoProfiles.js'); await c.resetProfile('greyhounds'); await c.saveGlobalProfile({ rtp: 0.01 });
+    expect((await c.getProfile('greyhounds')).rtp).toBe(0.7); expect((await c.getProfile('dogs')).rtp).toBe(0.01);
+    await c.saveProfile('greyhounds', { rtp: 0.8 }); await c.saveGlobalProfile({ rtp: 0.5 }); expect((await c.getProfile('greyhounds')).rtp).toBe(0.8);
+    await pool.query("DELETE FROM kv_store WHERE key LIKE 'casino%profile%'"); c.clearProfileCache();
+  });
 });

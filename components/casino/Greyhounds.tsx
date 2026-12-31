@@ -149,7 +149,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
         <div className="gh-list">
           {tab === 'res' ? s.results.map((r) => <div key={r.round} className="gh-row"><span>#{r.round}</span>{r.order.map((n) => <Trap key={n} n={n} />)}</div>)
             : s.tickets.length === 0 ? <div className="gh-row">{t('Asnjë biletë ende.')}</div>
-              : s.tickets.map((x) => <div key={x.id} className="gh-row"><span>#{x.round}</span>{Object.entries(x.bets).map(([k, v]) => <span key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Bet k={k} />{v} × {x.odds[k].toFixed(2)}</span>)}<span className="end" style={{ color: x.open ? '#7a6200' : x.payout > 0 ? '#0f7a42' : '#b3261e' }}>{x.open ? t('Në pritje') : x.payout > 0 ? `+${L(x.payout)}` : `−${L(x.stake)}`}</span></div>)}
+              : s.tickets.map((x) => <div key={x.id} className="gh-row"><span>#{x.round}</span>{Object.entries(x.bets).map(([k, v]) => <span key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Bet k={k} />{v} × {x.odds[k].toFixed(2)}</span>)}<span className="end" style={{ color: x.open ? '#ffd257' : x.payout > 0 ? '#4fdc86' : '#ff8a80' }}>{x.open ? t('Në pritje') : x.payout > 0 ? `+${L(x.payout)}` : `−${L(x.stake)}`}</span></div>)}
         </div>
         <div className="gh-note">{t('Gara reale, të regjistruara. Videoja zgjidhet rastësisht pasi mbyllen bastet. Kthimi te lojtari: {n}%. Vetëm kredite, jo para reale.', { n: Math.round(s.rtp * 1000) / 10 })}</div>
       </div>

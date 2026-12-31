@@ -10,7 +10,7 @@ import pool from '../db.js';
 import { requireAuth } from './auth.js';
 import { isSuperAdmin } from '../roles.js';
 import { logAudit } from '../auditLog.js';
-import { getProfile } from '../casinoProfiles.js';
+import { getProfile, saveProfile } from '../casinoProfiles.js';
 import { siteOf } from '../casinoSiteRtp.js';
 import { CASINO_MODES } from '../casinoAccess.js';
 import * as eng from '../greyhounds/engine.js';
@@ -95,7 +95,7 @@ const view = (v) => ({ id: Number(v.id), url: `/media/greyhounds/${v.file}`, tit
 async function overview() {
   const { rows } = await pool.query('SELECT * FROM greyhound_videos ORDER BY active, id DESC');
   const on = rows.filter((v) => v.active);
-  return { videos: rows.map(view), access: await store.getAccess(), ready: eng.libraryReady(on), minVideos: eng.MIN_VIDEOS, minWinners: eng.MIN_WINNERS, maxLenMs: eng.MAX_LEN_MS };
+  return { rtp: (await getProfile(store.GAME)).rtp, videos: rows.map(view), access: await store.getAccess(), ready: eng.libraryReady(on), minVideos: eng.MIN_VIDEOS, minWinners: eng.MIN_WINNERS, maxLenMs: eng.MAX_LEN_MS };
 }
 async function addFile(tmp, title) {
   if (!store.looksLikeMp4(tmp)) throw Object.assign(new Error('Skedari nuk është video MP4'), { status: 400 });
@@ -175,6 +175,15 @@ greyhoundAdmin.delete('/videos/:id', async (req, res) => {
   fs.rmSync(path.join(store.DIR, rows[0].file), { force: true });
   logAudit(req.user, 'GREYHOUND_VIDEO_DELETE', null, { id: Number(rows[0].id), title: rows[0].title }).catch(() => {});
   res.json({ ok: true });
+});
+
+// The return to the player of Dog Race. An admin who chose an RTP for his own players keeps that one for them.
+greyhoundAdmin.post('/rtp', async (req, res) => {
+  const rtp = req.body?.rtp;
+  if (typeof rtp !== 'number' || !Number.isFinite(rtp) || rtp < 0.3 || rtp > 0.95) return res.status(400).json({ error: 'Kthimi duhet të jetë nga 30% deri në 95%' });
+  const { before, after } = await saveProfile(store.GAME, { rtp });
+  logAudit(req.user, 'GREYHOUND_RTP', null, { before: before.rtp, after: after.rtp }).catch(() => {});
+  res.json(await overview());
 });
 
 greyhoundAdmin.post('/access', async (req, res) => {

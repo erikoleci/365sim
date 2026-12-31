@@ -157,4 +157,6 @@ export const enCasino: Record<string, string> = {
   "Mungonte një qen: mos e përdor": "A dog was missing: do not use it",
   "Dyshja": "Forecast",
   "Nuk fitove këtë herë": "No win this time",
+  "Kthimi te lojtari (RTP): {n}%": "Return to player (RTP): {n}%",
+  "Sa më i ulët, aq më të vegjël koeficientët. Vlen vetëm për Dog Race.": "The lower it is, the smaller the odds. Only for Dog Race.",
 };

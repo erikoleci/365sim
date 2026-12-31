@@ -133,10 +133,11 @@ export const clearProfileCache = () => { cache = null; };
 // One setting for every game (the super admin's "global"): hit frequency for the games that have one, RTP for every game whose
 // RTP can be set. A game's own saved values still win over it, so a single game can be tuned apart.
 const GLOBAL = '__global';
+const OWN_SECTION = new Set(['greyhounds']); // Dog Race is a section of its own: the casino's one-setting-for-all does not touch it
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const merge = (entry, overrides) => {
   const o = overrides?.[entry.key] || {};
-  const g = overrides?.[GLOBAL] || {};
+  const g = OWN_SECTION.has(entry.key) ? {} : overrides?.[GLOBAL] || {};
   const out = { ...entry.defaults };
   if (entry.kind === 'outcome' && fin(g.hitFrequency)) out.hitFrequency = g.hitFrequency;
   if (entry.kind !== 'bets' && fin(g.rtp)) out.rtp = g.rtp;
@@ -315,7 +316,7 @@ export async function saveGlobalProfile(input) {
   const before = await getGlobalProfile();
   const g = { ...(ov[GLOBAL] || {}), ...next };
   const trial = { ...ov, [GLOBAL]: g };
-  for (const k of Object.keys(trial)) if (k !== GLOBAL) { const { hitFrequency, rtp, ...rest } = trial[k]; trial[k] = rest; } // games follow the global
+  for (const k of Object.keys(trial)) if (k !== GLOBAL && !OWN_SECTION.has(k)) { const { hitFrequency, rtp, ...rest } = trial[k]; trial[k] = rest; } // games follow the global
   for (const k of Object.keys(trial)) if (k !== GLOBAL && !Object.keys(trial[k]).length) delete trial[k];
   await pool.query('INSERT INTO kv_store (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [KEY, JSON.stringify(trial)]);
   cache = trial; cacheAt = Date.now();
