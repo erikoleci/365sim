@@ -11,11 +11,11 @@ const seeded = (s) => { const r = mulberry32(s); return (n) => Math.floor(r() * 
 const by = (m) => MODEL_GAMES.filter((g) => g.model === m);
 const until = (g, ok, seed = 5) => { const rng = seeded(seed); for (let i = 0; i < 40000; i += 1) { const r = g.play(rng); if (ok(r)) return r; } throw new Error(`never seen in ${g.id}`); };
 
-describe('the 61 games with another way to play', () => {
+describe('the 110 games with another way to play', () => {
   it('three or more games for each of the first eleven models, one for each of the fifteen new ones, all different', () => {
-    expect(MODEL_GAMES).toHaveLength(61); expect(MODELS).toHaveLength(26); MODELS.forEach((m, i) => expect(by(m).length).toBeGreaterThanOrEqual(i < 11 ? 3 : 1));
-    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(99); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(99);
-    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(61);
+    expect(MODEL_GAMES).toHaveLength(110); expect(MODELS).toHaveLength(50); MODELS.forEach((m, i) => expect(by(m).length).toBeGreaterThanOrEqual(i < 11 ? 3 : 1));
+    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(115); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(115);
+    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(110);
   });
   it('a draft is only for the super admin', () => { const g = { draft: true }; expect(mayOpenSlot(g, false)).toBe(false); expect(mayOpenSlot(g, true)).toBe(true); expect(mayOpenSlot({}, false)).toBe(true); });
   it('the browser is not told the chances of single symbols', () => { for (const g of MODEL_GAMES) { const p = publicModelGame(g); expect(p.weights).toBeUndefined(); expect(p.coins).toBeUndefined(); expect(p.wild).toBeUndefined(); } });
@@ -28,7 +28,7 @@ describe('the 61 games with another way to play', () => {
         for (const f of r.frames) { if (f.grid) { expect(f.grid).toHaveLength(g.reels); f.grid.forEach((col, c) => { if (g.shape) expect(col).toHaveLength(g.shape[c]); else { expect(col.length).toBeGreaterThanOrEqual(2); expect(col.length).toBeLessThanOrEqual(6); } }); (f.wins || []).forEach((w) => w.cells.forEach(([c, y]) => expect([w.symbol, 'WILD']).toContain(f.grid[c][y]))); } expect(f.win).toBeGreaterThanOrEqual(0); }
       }
       expect(g.rtp).toBeGreaterThan(90); expect(g.rtp).toBeLessThan(100);
-      expect(Math.abs((paid / n) * 100 - g.rtp)).toBeLessThan(g.model === 'coins' || g.model === 'collect' ? 30 : 9); // rare, large prizes in a short run
+      expect(Math.abs((paid / n) * 100 - g.rtp)).toBeLessThan(['coins', 'collect', 'tower', 'sticky', 'cash', 'kicks', 'combo', 'wheels', 'purge', 'multiwild'].includes(g.model) ? 30 : 9); // rare, large prizes in a short run
     }, 60000);
     it(`${g.id}: with the house settings (win chance 20%, return 60%) it pays exactly that`, () => {
       const cal = getCalibration(`slot:${g.id}`); expect(cal).toBeTruthy(); const r1 = seeded(9); const r2 = mulberry32(10);
@@ -69,7 +69,7 @@ describe('the 61 games with another way to play', () => {
   it('black hole: it takes itself and the three small symbols, and nothing else', () => { let n = 0; each(one('hole'), 2000, (r) => r.frames.forEach((f) => { if (!f.hole) return; n += 1; const small = ['S1', 'S2', 'S3', 'SCATTER']; expect(f.gone.length).toBe(f.grid.flat().filter((s) => small.includes(s)).length); f.gone.forEach(([c, y]) => expect(small).toContain(f.grid[c][y])); })); expect(n).toBeGreaterThan(100); });
   it('forge: a melted group leaves one symbol of the next value', () => { const next = (s) => `S${Number(s[1]) + 1}`; each(one('forge'), 1500, (r) => r.frames.forEach((f, i) => { const n = r.frames[i + 1]; if (!n) return; f.made.forEach(([c, y], k) => { const w = f.wins.filter((x) => x.symbol !== 'S7')[k]; const below = f.gone.filter(([a, b]) => a === c && b > y).length; expect(n.grid[c][y + below]).toBe(next(w.symbol)); }); })); });
   it('ages: four equal parts, x1 x2 x3 x5', () => { const r = until(one('ages'), (x) => x.freeSpins === 8); expect(r.frames.slice(1).map((f) => f.mult)).toEqual([1, 1, 2, 2, 3, 3, 5, 5]); });
-  it('glass: every break in a row climbs one step', () => { const g = one('glass'); each(g, 2000, (r) => { let step = 0; r.frames.forEach((f) => { step = f.kind === 'fall' ? step + 1 : 0; expect(f.mult).toBe((f.free ? g.freeLadder : g.ladder)[Math.min(step, 4)]); }); }); });
+  it('glass: every break in a row climbs one step', () => { const g = MODEL_GAMES.find((x) => x.id === 'glass-breaker'); each(g, 2000, (r) => { let step = 0; r.frames.forEach((f) => { step = f.kind === 'fall' ? step + 1 : 0; expect(f.mult).toBe((f.free ? g.freeLadder : g.ladder)[Math.min(step, 4)]); }); }); });
   it('two worlds: doubled when both pay; day and night are equal in the free spins', () => { each(one('twin'), 5000, (r) => r.frames.forEach((f) => { const d = f.wins.some((w) => w.cells[0][0] < 3); const n = f.wins.some((w) => w.cells[0][0] > 2); expect(f.mult).toBe(d && n ? 2 : 1); f.wins.forEach((w) => expect(new Set(w.cells.map(([c]) => (c < 3 ? 0 : 1))).size).toBe(1)); if (f.free) expect(f.grid.slice(3)).toEqual(f.grid.slice(0, 3)); })); });
   it('hunt: a prize only when the monster has no life left', () => { let n = 0; each(one('monster'), 20000, (r) => { r.frames.forEach((f, i) => { if (f.kind === 'prize') { n += 1; expect(r.frames[i - 1].monster.hp).toBe(0); } else if (f.monster?.hp === 0) expect(r.frames[i + 1].kind).toBe('prize'); }); }); expect(n).toBeGreaterThan(20); });
   it('map: the ship moves by what was thrown and is paid where it stops', () => { let n = 0; each(one('map'), 20000, (r) => { let at = -1; r.frames.filter((f) => f.kind === 'step').forEach((f) => { n += 1; at = Math.min(13, at + f.roll); expect(f.at).toBe(at); expect(f.win).toBe(f.path[at]); expect(Math.max(...f.path)).toBe(f.path[13]); }); }); expect(n).toBeGreaterThan(200); });
@@ -84,4 +84,27 @@ describe('the 61 games with another way to play', () => {
     expect(giant).toBeGreaterThan(100); expect(bonus).toBeGreaterThan(5); expect(top).toBeLessThanOrEqual(100);
   });
   it('amounts are scaled everywhere in a frame', () => { expect(scaleFrame({ kind: 'wheel', index: 1, segments: [1, 2.5], win: 2.5 }, 10)).toMatchObject({ segments: [10, 25], win: 25 }); expect(scaleFrame({ kind: 'step', path: [1, 3], at: 1, win: 3 }, 10)).toMatchObject({ path: [10, 30], win: 30 }); });
+});
+
+// The words of the opening screen are made for every model at once: a game without a fixed shape must not break them.
+describe('the words of the model games', () => {
+  it('are there for every game', async () => {
+    const { modelFacts, howItPlays, freeNoteOf } = await import('../components/casino/slot2d/modelText.ts');
+    for (const g of MODEL_GAMES) { const pub = publicModelGame(g); expect(modelFacts(pub).every((x) => x && !/undefined|NaN/.test(x))).toBe(true); expect(howItPlays(pub).length).toBeGreaterThan(20); expect(typeof freeNoteOf(pub)).toBe('string'); }
+    expect(modelFacts(publicModelGame(MODEL_GAMES.find((g) => g.id === 'juicy-777-3d')))).toContain('27 ways');
+  });
+});
+
+// ./models3.js: what makes each of the new ways what it is.
+describe('the older games play in ways of their own', () => {
+  const g = (id) => MODEL_GAMES.find((x) => x.id === id);
+  it('book: the chosen symbol fills whole reels', () => { const r = until(g('pharaoh-gold'), (x) => x.frames.some((f) => f.kind === 'morph')); const f = r.frames.find((x) => x.kind === 'morph'); expect(f.grid.filter((l) => l.every((s) => s === f.chosen)).length).toBeGreaterThanOrEqual(2); });
+  it('lock: what is kept does not change, only the last board pays', () => { const r = until(g('diamond-rush'), (x) => x.frames.filter((f) => f.kind === 'lock').length > 1); r.frames.forEach((f, i) => { if (f.kind !== 'lock') return; f.keep.forEach(([c, y]) => expect(f.grid[c][y]).toBe(r.frames[i - 1].grid[c][y])); expect(r.frames[i - 1].win).toBe(0); }); });
+  it('linked reels show the same; the mirror is a mirror', () => { const f = until(g('lucky-dragon'), (x) => x.frames[0].linked?.length > 2).frames[0]; f.linked.forEach((c) => expect(f.grid[c]).toEqual(f.grid[f.linked[0]])); const m = until(g('golden-lady'), (x) => x.frames[0].linked).frames[0].grid; expect(m[4]).toEqual(m[0]); expect(m[3]).toEqual(m[1]); });
+  it('sticky wilds stay to the end', () => { const r = until(g('mystic-wolf'), (x) => x.freeSpins && x.frames.at(-1).stuck.length > 1); r.frames.forEach((f) => (f.stuck ?? []).forEach(([c, y]) => expect(f.grid[c][y]).toBe('WILD'))); });
+  it('swap and shuffle only move symbols', () => { const r = until(g('space-odyssey'), (x) => x.frames[1]?.kind === 'swap'); const sorted = (f) => f.grid.flat().sort(); expect(sorted(r.frames[1])).toEqual(sorted(r.frames[0])); const s = until(g('jester-jackpot'), (x) => x.frames[1]?.kind === 'morph'); expect(sorted(s.frames[1])).toEqual(sorted(s.frames[0])); });
+  it('mystery places all open as one symbol', () => { const r = until(g('merlin-spell'), (x) => x.frames[1]?.kind === 'morph'); const [a, b] = r.frames; const open = b.cells.map(([c, y]) => { expect(a.grid[c][y]).toBe('Q'); return b.grid[c][y]; }); expect(new Set(open).size).toBe(1); });
+  it('cash is paid only with the collector, and all of it', () => { const r = until(g('money-rush'), (x) => x.frames[1]?.kind === 'cash' && !x.freeSpins); const who = r.frames[0].grid.flat().filter((s) => s === 'WILD').length; expect(r.frames[1].win).toBeCloseTo(r.frames[0].coins.reduce((a, c) => a + c.value, 0) * who, 6); expect(until(g('money-rush'), (x) => x.frames[0].coins.length > 1 && x.frames.length === 1).frames[0].grid.flat()).not.toContain('WILD'); });
+  it('penalties: every goal in a row pays more, a miss pays nothing', () => { const f = until(g('football-fever'), (x) => x.frames[1]?.kicks?.slice(0, 2).every(Boolean)).frames[1]; expect(f.prizes[1]).toBeGreaterThan(f.prizes[0]); f.kicks.forEach((ok, i) => expect(f.prizes[i] > 0).toBe(ok)); });
+  it('combo: every win shifts up', () => { const r = until(g('night-racer'), (x) => x.frames.length > 3 && !x.frames.some((f) => f.flag)); r.frames.forEach((f, i) => { expect(f.mult).toBe(g('night-racer').gears[Math.min(5, i)]); expect(f.win > 0).toBe(i < r.frames.length - 1); }); });
 });

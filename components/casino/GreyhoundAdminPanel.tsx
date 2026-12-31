@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { greyDelete, greyLibrary, greyOpen, greySave, greyUpload, mediaUrl, type GreyLibrary, type GreyVideo } from '../../services/greyhounds';
+import { greyDelete, greyLibrary, greyAccess, greySave, greyUpload, mediaUrl, type GreyLibrary, type GreyVideo } from '../../services/greyhounds';
 import { useI18n } from '../../i18n';
 import { Trap } from './Greyhounds';
 import './greyhounds.css';
@@ -59,9 +59,10 @@ const GreyhoundAdminPanel: React.FC = () => {
     <div className="bg-brand-panel border border-brand-yellow/40 rounded p-4 space-y-3 text-xs">
       <div><div className="text-sm font-bold">{t('Gara qensh me video')}</div><div className="text-brand-textMuted">{t('{n} video aktive · {w} nga 6 fitues · {p} nga 30 dyshe', { n: on.length, w: winners, p: pairs })}</div></div>
       <div className="flex flex-wrap items-center gap-2"><span>{t('Kush e sheh')}</span>
-        <button aria-pressed={!lib.open} onClick={() => run(() => greyOpen(false))} className={`${btn} ${!lib.open ? '!bg-brand-yellow text-black font-bold' : ''}`}>{t('Vetëm unë')}</button>
-        <button aria-pressed={lib.open} disabled={!lib.ready} onClick={() => run(() => greyOpen(true))} className={`${btn} ${lib.open ? '!bg-brand-yellow text-black font-bold' : ''}`}>{t('Të gjithë')}</button>
+        {([['off', t('Askush')], ['super', t('Vetëm super admini')], ['all', t('Të gjithë')]] as const).map(([m, label]) => <button key={m} aria-pressed={lib.access === m} disabled={m === 'all' && !lib.ready} onClick={() => { if (m !== lib.access && (m !== 'all' || window.confirm(t('Gara e qenve hapet për të gjithë lojtarët. Vazhdo?')))) run(() => greyAccess(m)); }} className={`${btn} ${lib.access === m ? '!bg-brand-yellow text-black font-bold' : ''}`}>{label}</button>)}
         {!lib.ready && <span className="text-yellow-400">{t('Duhen të paktën {n} video me {w} fitues të ndryshëm.', { n: lib.minVideos, w: lib.minWinners })}</span>}</div>
+      {lib.access === 'all' && lib.casinoAccess !== 'all' && <div className="text-yellow-400">{t('Kazinoja vetë nuk është e hapur për të gjithë, ndaj lojtarët ende nuk e shohin garën.')}</div>}
+      {!lib.ready && lib.videos.length > 0 && <div className="text-brand-textMuted">{t('Pamja e provës: hape lojën te kazinoja dhe e sheh si duket me videot që ke. Bastet nuk merren ende.')}</div>}
       <div className="flex flex-wrap items-center gap-2">
         <label className={`${btn} !bg-green-700 font-bold cursor-pointer`}>{up ? `${t('Po ngarkohet')} ${up}` : t('Ngarko video (MP4)')}<input type="file" accept="video/mp4" multiple hidden disabled={!!up} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} /></label></div>
       {on.length > 0 && on.length < 60 && <div className="text-yellow-400">{t('Me pak video lojtarët i mësojnë garat përmendsh. Synohen të paktën 100.')}</div>}

@@ -115,7 +115,6 @@ const Lobby: React.FC<LobbyProps> = ({ balance, balanceEur, currency, isOpen, on
         <div className="cz-wallet" aria-label="Balance"><span>Balance</span><b>{currency === 'EUR' ? `${fmt(balanceEur)} €` : `${fmt(balance)} L`}</b>{currency === 'BOTH' && balanceEur > 0 && <b>{fmt(balanceEur)} €</b>}</div>
         <div className="cz-hero-t"><h2><small>Casino</small>365SIM</h2><p>Enter the experience</p>
           <div>{first && <button type="button" className="cz-cta" onClick={() => open(first)}>Play {first.name}</button>}<button type="button" className="cz-cta ghost" onClick={() => go('all')}>See all {all.length || ''} games</button></div></div>
-        <span className="cz-credit">Demo credits · no real money</span>
       </div>}
 
       <div className="cz-bar" ref={listRef}>

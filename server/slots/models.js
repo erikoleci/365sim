@@ -1,4 +1,4 @@
-// The slots that are not "reels with lines": twenty-six ways to play, fifteen of them in ./models2.js (list: ./modelGames.js).
+// The slots that are not "reels with lines": fifty ways to play, the later ones in ./models2.js and ./models3.js (list: ./modelGames.js).
 // Pure: randomness is injected (`rng(n)` -> integer in [0, n)). A round is a list of FRAMES in the order they are played; every
 // frame has a `win`, and together they are the round's total. All amounts are multiples of the TOTAL stake.
 //   kind 'spin'   new symbols on every reel          kind 'fall'   the winners went away, the rest fell, new ones dropped in
@@ -6,6 +6,7 @@
 //   kind 'wheel'  the multiplier wheel               kind 'pick'   hidden prizes: `prizes` in the order they are opened
 import { smoothLines, PAYLINES, WILD, SCATTER } from './engine.js';
 import * as more from './models2.js';
+import * as third from './models3.js';
 
 export const PAY = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'];
 export const COIN = SCATTER; // the special symbol of the coin games is a coin with a price
@@ -239,7 +240,9 @@ function blastRound(g, rng) {
 
 const PLAY = { cluster: clusterRound, ways: simpleRound, diamond: simpleRound, coins: coinRound, shifting: simpleRound, wheel: wheelRound, walking: walkRound, both: simpleRound, collect: collectRound, pick: pickRound, blast: blastRound,
   heads: more.headsRound, flight: more.flightRound, bubbles: more.bubblesRound, castle: more.castleRound, hole: more.holeRound, forge: more.forgeRound, ages: more.agesRound, glass: more.glassRound,
-  twin: more.twinRound, monster: more.monsterRound, map: more.mapRound, magnet: more.magnetRound, sky: more.skyRound, storm: more.stormRound, empire: more.empireRound };
+  twin: more.twinRound, monster: more.monsterRound, map: more.mapRound, magnet: more.magnetRound, sky: more.skyRound, storm: more.stormRound, empire: more.empireRound, giant: more.giantRound, rings: more.ringsRound, mega: more.megaRound, tower: more.towerRound,
+  book: third.bookRound, lock: third.lockRound, shots: third.shotsRound, linked: third.linkedRound, split: third.splitRound, swap: third.swapRound, sticky: third.stickyRound, purge: third.purgeRound, nudge: third.nudgeRound, wheels: third.wheelsRound,
+  cash: third.cashRound, mystery: third.mysteryRound, spots: third.spotsRound, multiwild: third.multiwildRound, anywhere: third.anywhereRound, shuffle: third.shuffleRound, stampede: third.stampedeRound, kicks: third.kicksRound, combo: third.comboRound, heroes: third.heroesRound };
 export const MODELS = Object.keys(PLAY);
 
 /** One round: { frames, freeSpins, totalMultiplier }. */

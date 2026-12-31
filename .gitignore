@@ -34,3 +34,6 @@ local-data/
 diagnose-pending.txt
 diagnose-events.txt
 verify-links.txt
+
+scripts/sound/*.sf2
+scripts/sound/info*.json

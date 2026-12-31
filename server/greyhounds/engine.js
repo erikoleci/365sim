@@ -68,3 +68,10 @@ export function freshVideos(videos, recentIds) {
   const left = videos.filter((v) => !skip.has(Number(v.id)));
   return libraryReady(left) ? left : videos;
 }
+
+/** Example odds for the preview of the super admin, the same for the whole round. No bets are taken on them. */
+export function previewOdds(round, rtp) {
+  let x = (round % 2147483646) + 1; const rnd = () => { x = (x * 48271) % 2147483647; return x / 2147483647; }; rnd();
+  const all = TRAPS.flatMap((a) => TRAPS.filter((b) => b !== a).map((b) => ({ id: 0, file: '', finish: [a, b], start_ms: 0, end_ms: 0 })));
+  return oddsFor(buildRace(all, rnd).chances, rtp);
+}

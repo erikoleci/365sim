@@ -37,7 +37,7 @@ describe('spins of the model games over the real route', () => {
   }, 60000);
   it('a player neither sees nor opens a draft', async () => {
     const drafts = MODEL_GAMES.filter((g) => g.draft); const u = (await call('u', 'GET', '/slot-games')).json.games; const s = (await call('s', 'GET', '/slot-games')).json.games;
-    expect(s).toHaveLength(99); expect(u).toHaveLength(99 - drafts.length); expect(u.some((g) => g.draft)).toBe(false);
+    expect(s).toHaveLength(115); expect(u).toHaveLength(115 - drafts.length); expect(u.some((g) => g.draft)).toBe(false);
     for (const g of drafts.slice(0, 3)) expect((await call('u', 'POST', `/slot-games/${g.id}/spin`, { stake: 100, currency: 'ALL' })).status).toBe(404);
   });
 });

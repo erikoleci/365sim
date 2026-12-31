@@ -51,7 +51,6 @@ export const enCasino: Record<string, string> = {
   "Të luajtura së fundi": "Recently played",
   "Historiku": "History",
   "Slote nga ofruesit": "Provider slots",
-  "Kredite virtuale, pa para reale": "Virtual credits, no real money",
   "{n} lojëra": "{n} games",
   "Pamje paraprake, vetëm për ty": "Preview, only for you.",
   "Emrat vijnë nga katalogu publik i AG ({d}). Asnjë lojë nuk hapet pa kredenciale, dhe lojtarët nuk e shohin këtë pjesë.": "The names come from AG's public catalogue ({d}). No game opens without credentials, and players do not see this section.",
@@ -127,4 +126,10 @@ export const enCasino: Record<string, string> = {
   "Aktive": "Active",
   "Mbylle": "Close",
   "Më pak": "Less",
+  "Vetëm super admini": "Super admin only",
+  "Gara e qenve hapet për të gjithë lojtarët. Vazhdo?": "The greyhound races open to all players. Continue?",
+  "Kazinoja vetë nuk është e hapur për të gjithë, ndaj lojtarët ende nuk e shohin garën.": "The casino itself is not open to everyone, so players do not see the races yet.",
+  "Pamja e provës: hape lojën te kazinoja dhe e sheh si duket me videot që ke. Bastet nuk merren ende.": "Preview: open the game in the casino to see how it looks with the videos you have. No bets are taken yet.",
+  "Provë: bastet nuk merren": "Preview: no bets",
+  "PROVË · vetëm super admini e sheh · koeficientët janë shembull": "PREVIEW · only the super admin sees this · example odds",
 };

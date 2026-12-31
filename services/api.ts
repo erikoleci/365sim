@@ -550,7 +550,7 @@ export async function adminFetchAgentCredit(range?: { from?: number | null; to?:
 
 export interface AdminPendingLeg {
   match_id: string; match_home: string; match_away: string; market_name: string; selection_name: string;
-  legs: number; bets: number; start_time: string; match_status: string; provider_dropped?: boolean; provider_hint?: 'dropped' | 'no_result' | null; result_home: number | null; result_away: number | null;
+  legs: number; bets: number; start_time: string; match_status: string; provider_dropped?: boolean; provider_hint?: 'dropped' | 'no_result' | null; /** The same match, played under another id and date of the provider. */ played?: { matchId: string; home: string; away: string; homeScore: number; awayScore: number; start: number } | null; result_home: number | null; result_away: number | null;
   tickets?: { betId: string; ticketNo: number | null; createdAt: number | string; stake: number | string; currency: string; odds: number | string; username: string; name: string; agent: string | null }[];
 }
 export async function adminFetchPendingLegs() {
@@ -935,19 +935,20 @@ export interface VideoSlotInfo {
   rtp: number; lines: number; reels?: number; rows?: number; boost?: number[]; paylines?: number[][]; paytable: Record<string, Record<string, number>>; scatterPay: Record<string, number>;
   freeSpins: Record<string, number>; category?: string; freeSpinMultiplier: number; wildExpand: boolean; scatterName: string; wildName: string;
   /** Games with another way to play (server/slots/models.js). */
-  model?: SlotModel; draft?: boolean; shape?: number[] | null; rules?: SlotRules;
+  model?: SlotModel; draft?: boolean; /** Drawn as a 3D machine with round reels. */ drum?: boolean; /** An older slot that got a new way to play: not shown as new. */ refit?: boolean; shape?: number[] | null; rules?: SlotRules;
 }
 export type SlotModel = 'cluster' | 'ways' | 'diamond' | 'coins' | 'shifting' | 'wheel' | 'walking' | 'both' | 'collect' | 'pick' | 'blast'
-  | 'heads' | 'flight' | 'bubbles' | 'castle' | 'hole' | 'forge' | 'ages' | 'glass' | 'twin' | 'monster' | 'map' | 'magnet' | 'sky' | 'storm' | 'empire';
-export interface SlotRules { baseRise: boolean; wildDouble: boolean; freeRise: boolean; freeWildReel: number | null; need: number; maxMult: number; jackpots: Record<string, number> | null; wheel: number[] | null; prizes: number[] | null; ladder: number[] | null; freeLadder: number[] | null; bonusSpins: number }
+  | 'heads' | 'flight' | 'bubbles' | 'castle' | 'hole' | 'forge' | 'ages' | 'glass' | 'twin' | 'monster' | 'map' | 'magnet' | 'sky' | 'storm' | 'empire' | 'giant' | 'rings' | 'mega' | 'tower'
+  | 'book' | 'lock' | 'shots' | 'linked' | 'split' | 'swap' | 'sticky' | 'purge' | 'nudge' | 'wheels' | 'cash' | 'mystery' | 'spots' | 'multiwild' | 'anywhere' | 'shuffle' | 'stampede' | 'kicks' | 'combo' | 'heroes';
+export interface SlotRules { baseRise: boolean; wildDouble: boolean; freeRise: boolean; freeWildReel: number | null; need: number; maxMult: number; jackpots: Record<string, number> | null; wheel: number[] | null; prizes: number[] | null; gears: number[] | null; top: number; chance: number; ladder: number[] | null; freeLadder: number[] | null; bonusSpins: number }
 /** One step of a round of a model game; every amount is money. */
 export interface SlotFrameData {
-  kind: 'spin' | 'fall' | 'walk' | 'hold' | 'wheel' | 'pick' | 'morph' | 'step' | 'prize'; win: number; grid?: string[][]; wins?: { symbol: string; count: number; pay: number; line?: number; cells: [number, number][] }[];
+  kind: 'spin' | 'fall' | 'walk' | 'hold' | 'wheel' | 'pick' | 'morph' | 'step' | 'prize' | 'turn' | 'lift' | 'lock' | 'swap' | 'cash' | 'kicks'; win: number; grid?: string[][]; wins?: { symbol: string; count: number; pay: number; line?: number; cells: [number, number][] }[];
   mult?: number; specials?: number; free?: { n: number; of: number }; drop?: number[]; moved?: [number, number][];
   coins?: { c: number; r: number; value: number; jackpot?: string }[]; lives?: number; end?: boolean; grand?: number;
   index?: number; segments?: number[]; prizes?: number[]; picks?: number; meter?: { got: number; need: number; level: number }; levelUp?: boolean; gone?: [number, number][]; blasts?: [number, number][];
   cells?: [number, number][]; bubbles?: { c: number; r: number; x: number }[]; hole?: [number, number]; made?: [number, number][]; age?: number; shatter?: boolean; magnet?: [number, number]; rowsGone?: number[]; bomb?: string;
-  giant?: { c: number; r: number; size: number }; monster?: { hp: number; max: number; level: number; hit: number }; level?: number; path?: number[]; roll?: number; at?: number; left?: number; rows?: number; grow?: boolean;
+  giant?: { c: number; r: number; size: number; name?: string }; keep?: number[] | [number, number][]; ring?: number; chosen?: string; linked?: number[]; reels?: [number, number]; stuck?: [number, number][]; out?: number; to?: [number, number]; kicks?: boolean[]; gear?: number; flag?: boolean; hero?: number; still?: boolean; from?: number; monster?: { hp: number; max: number; level: number; hit: number }; level?: number; path?: number[]; roll?: number; at?: number; left?: number; rows?: number; grow?: boolean;
 }
 export interface SlotModelRound { frames: SlotFrameData[]; payout: number; freeSpins: number; balance?: number; balanceEur?: number }
 export interface SlotSpin { grid: string[][]; wins: { line: number; symbol: string; count: number; pay: number }[]; scatters: number; free: boolean; win: number; boost?: number }

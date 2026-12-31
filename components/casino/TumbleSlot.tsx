@@ -91,7 +91,7 @@ const TumbleSlot: React.FC<Props> = ({ balance = 0, balanceEur = 0, accountCurre
     </>
   );
   return (
-    <SlotFrame name="Sugar Cascade" logo={artUrl('/slots/sugar-cascade/logo.webp')} bg={artUrl('/slots/sugar-cascade/bg.webp')} wideBg button="#e0468f" base="#2a0a35" night={!!free} counter={free ? `Free spin ${free.n} / ${free.of}` : undefined}
+    <SlotFrame id="sugar-cascade" name="Sugar Cascade" logo={artUrl('/slots/sugar-cascade/logo.webp')} bg={artUrl('/slots/sugar-cascade/bg.webp')} wideBg button="#e0468f" base="#2a0a35" night={!!free} counter={free ? `Free spin ${free.n} / ${free.of}` : undefined}
       loaded={loaded} icons={['GUMMY', 'SCATTER', 'CHOCO', 'LOLLI', 'DONUT'].map(pic)} facts={['6 × 5', '8+ symbols pay anywhere', 'Tumbling wins', 'Rising multiplier']}
       currency={currency} onCurrency={accountCurrency === 'BOTH' && info ? (c) => { setCurrency(c); setStake(info.stakes[c][3]); setWin(0); setMsg(''); } : undefined}
       wallet={wallet} shown={held ?? wallet} stake={stake} onStake={setStake} stakes={info?.stakes[currency] ?? [stake]} maxStake={currency === 'EUR' ? 10000000 : 100000000}

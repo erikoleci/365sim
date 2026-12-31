@@ -3,20 +3,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomInt, randomUUID } from 'node:crypto';
 import pool from '../db.js';
+import { CASINO_MODES, canOpenCasino } from '../casinoAccess.js';
 import * as eng from './engine.js';
 
 export const GAME = 'greyhounds';
 export const DIR = process.env.GREYHOUND_DIR || path.resolve('server/data/greyhounds');
 export const FILE_RE = /^[0-9a-f-]{36}\.mp4$/;
-const OPEN_KEY = 'greyhounds_open';
+const ACCESS_KEY = 'greyhounds_access';
 
-/** Players see the game only when the super admin has opened it. Unreadable -> closed. */
-export async function isOpen() {
-  try { const { rows } = await pool.query('SELECT value FROM kv_store WHERE key = $1', [OPEN_KEY]); return rows[0]?.value === '1'; } catch { return false; }
+/** Who sees the game, with the same three answers as the casino: 'off', 'super' (only the super admin) or 'all'. Not set or unreadable -> 'super'. */
+export async function getAccess() {
+  try { const { rows } = await pool.query('SELECT value FROM kv_store WHERE key = $1', [ACCESS_KEY]); return CASINO_MODES.includes(rows[0]?.value) ? rows[0].value : 'super'; } catch { return 'super'; }
 }
-export async function setOpen(open) {
-  await pool.query('INSERT INTO kv_store (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [OPEN_KEY, open ? '1' : '0']);
-  return !!open;
+export async function setAccess(mode) {
+  if (!CASINO_MODES.includes(mode)) throw new Error('invalid mode');
+  await pool.query('INSERT INTO kv_store (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [ACCESS_KEY, mode]);
+  return mode;
+}
+export const canSee = async (role) => canOpenCasino(await getAccess(), role);
+/** The super admin can look at the game with a single video, marked or not, before the library is big enough to play. */
+export async function previewVideo(round) {
+  const { rows } = await pool.query('SELECT file, finish, start_ms, end_ms FROM greyhound_videos ORDER BY id');
+  return rows.length ? rows[round % rows.length] : null;
 }
 export async function activeVideos() {
   const { rows } = await pool.query('SELECT id, file, finish, start_ms, end_ms FROM greyhound_videos WHERE active ORDER BY id');

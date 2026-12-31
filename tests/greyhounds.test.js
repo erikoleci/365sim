@@ -40,3 +40,7 @@ describe('greyhound videos: clock and rules', () => {
     expect(g.freshVideos(lib, [1, 2, 3, 4, 5]).length).toBe(8); expect(g.freshVideos(lib.slice(0, 6), [1, 2]).length).toBe(6);
   });
 });
+
+it('preview: example odds for all six dogs, the same during one round', () => {
+  const o = g.previewOdds(1635191, 0.7); expect(g.TRAPS.every((t) => o[t] > 1)).toBe(true); expect(Object.keys(o)).toHaveLength(36); expect(g.previewOdds(1635191, 0.7)).toEqual(o);
+});

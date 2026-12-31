@@ -1,4 +1,5 @@
 import { isProviderDropped, providerHint } from '../providerDropped.js';
+import { playedElsewhere, PLAYED_WINDOW_MS } from '../playedElsewhere.js';
 import { findProviderLabels } from '../providerLabels.js';
 import { buildDayAudit } from '../dayAudit.js';
 import { correctBatch, planTickets } from '../resultCorrection.js';
@@ -1429,7 +1430,7 @@ router.get('/pending-legs', async (req, res) => {
   const cutoff = new Date(Date.now() - 4 * 3600 * 1000).toISOString();
   const { rows } = await pool.query(
     `SELECT bs.match_id, bs.match_home, bs.match_away, bs.market_name, bs.selection_name,
-            COUNT(*)::int AS legs, COUNT(DISTINCT bs.bet_id)::int AS bets, MAX(m.start_time) AS start_time, MAX(m.status) AS match_status, MAX(m.fetched_at) AS fetched_at,
+            COUNT(*)::int AS legs, COUNT(DISTINCT bs.bet_id)::int AS bets, MAX(m.start_time) AS start_time, MAX(m.league) AS league, MAX(m.status) AS match_status, MAX(m.fetched_at) AS fetched_at,
             bool_or(m.live_minute IS NOT NULL OR m.live_home_score IS NOT NULL OR m.result_home IS NOT NULL) AS has_live,
             MAX(m.result_home) AS result_home, MAX(m.result_away) AS result_away,
             -- who placed each ticket and when, so the owner can tell the tickets apart
@@ -1442,6 +1443,16 @@ router.get('/pending-legs', async (req, res) => {
       ORDER BY MAX(m.start_time) DESC, bs.market_name LIMIT 500`, [cutoff]);
   const nowMs = Date.now();
   for (const r of rows) { r.provider_dropped = isProviderDropped(r, nowMs); r.provider_hint = providerHint(r, nowMs); }
+  // The provider may have played the match under another id and another DATE (Al Qanah - Petrojet 28.12 was still listed for 29.12): show that result.
+  const lost = rows.filter((r) => r.provider_hint);
+  if (lost.length) {
+    const times = lost.map((r) => Date.parse(r.start_time)).filter(Number.isFinite);
+    const { rows: finished } = times.length ? await pool.query(
+      `SELECT id, home_team, away_team, league, start_time, result_home, result_away FROM matches_cache
+        WHERE status = 'FINISHED' AND result_home IS NOT NULL AND result_away IS NOT NULL AND start_time::timestamptz BETWEEN $1::timestamptz AND $2::timestamptz`,
+      [new Date(Math.min(...times) - PLAYED_WINDOW_MS).toISOString(), new Date(Math.max(...times) + PLAYED_WINDOW_MS).toISOString()]) : { rows: [] };
+    for (const r of lost) r.played = playedElsewhere(r, finished);
+  }
   res.json({ legs: rows });
 });
 

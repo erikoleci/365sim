@@ -48,7 +48,7 @@ import * as liveDogs from '../liveDogs.js';
 import * as liveCrash from '../liveCrash.js';
 import * as liveKeno from '../liveKeno.js';
 import { greyhoundGame } from './greyhounds.js';
-import { isOpen as greyhoundsOpen } from '../greyhounds/store.js';
+import { canSee as canSeeGreyhounds } from '../greyhounds/store.js';
 import { normalizeCurrency, walletColumn, accountCurrencyOf, allowsCurrency, accountCurrencyError } from '../ledger.js';
 import { ALL_SLOTS, getAnySlot, playAnySlot, publicSlot, mayOpenSlot } from '../slots/all.js';
 import { scaleFrame } from '../slots/models.js';
@@ -62,7 +62,7 @@ router.use(requireAuth);
 // Who may open the casino is a switch of the super admin (casino_access): off / only the super admin / everybody.
 router.get('/access', async (req, res) => {
   const mode = await getCasinoAccess();
-  res.json({ mode, allowed: canOpenCasino(mode, req.user.role), disabledGames: await getDisabledGames(), ownOpen: await getOwnGamesOpen(), greyhounds: isSuperAdmin(req.user.role) || (await greyhoundsOpen()) });
+  res.json({ mode, allowed: canOpenCasino(mode, req.user.role), disabledGames: await getDisabledGames(), ownOpen: await getOwnGamesOpen(), greyhounds: await canSeeGreyhounds(req.user.role) });
 });
 router.use(async (req, res, next) => {
   const mode = await getCasinoAccess();

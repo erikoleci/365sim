@@ -50,7 +50,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
 
   if (!s) return <div className="gh"><div className="gh-box" style={{ gridColumn: '1/-1', textAlign: 'center' }}>{st ? t('Garat hapen sapo të ketë mjaft video.') : msg || '…'}</div></div>;
 
-  const open = now < s.closeAt && s.betting;
+  const before = now < s.closeAt; const open = before && s.betting;
   const left = Math.max(0, Math.ceil((s.startAt - now) / 1000));
   const total = Math.round(Object.values(draft).reduce((a, b) => a + b, 0) * 100) / 100;
   const placed: Record<string, number> = {};
@@ -73,11 +73,12 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
       <div>
         <div className="gh-screen">
           {video && <video ref={vid} key={s.round} src={mediaUrl(video.url)} muted={muted} playsInline preload="auto" style={{ visibility: started ? 'visible' : 'hidden' }} />}
-          {!started && <div className="gh-over"><span>{open ? t('Gara nis pas') : t('Bastet u mbyllën')}</span><b>{left}</b></div>}
+          {!started && <div className="gh-over"><span>{before ? t('Gara nis pas') : t('Bastet u mbyllën')}</span><b>{left}</b></div>}
           <span className="gh-tag">{t('Gara')} #{s.round} · {t('video e regjistruar')}</span>
           {started && <button type="button" className="gh-snd" onClick={() => setMuted(!muted)} aria-label={muted ? t('Ndize zërin') : t('Fike zërin')}>{muted ? '🔇' : '🔊'}</button>}
           {ended && s.order && <div className="gh-res">{s.order.map((n, i) => <span key={n} style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>{i + 1}. <Trap n={n} /></span>)}{won > 0 && <span>· {t('Fitove')} {L(won)}</span>}</div>}
         </div>
+        {s.preview && <div className="gh-msg">{t('PROVË · vetëm super admini e sheh · koeficientët janë shembull')}</div>}
         {ended && <div className="gh-msg" aria-live="polite">{t('Gara tjetër pas {n} s', { n: Math.max(0, Math.ceil((s.nextAt - now) / 1000)) })}</div>}
       </div>
 
@@ -87,7 +88,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
         <h4 style={{ marginTop: 12 }}>{t('Dyshja: i pari dhe i dyti, sipas radhës')}</h4>
         <div className="gh-pairs">{[1, 2, 3, 4, 5, 6].flatMap((a) => [1, 2, 3, 4, 5, 6].filter((b) => b !== a && s.odds[`${a}-${b}`]).map((b) => odd(`${a}-${b}`)))}</div>
         <div className="gh-chips" role="group" aria-label={t('Shuma')}>{CHIPS.map((c) => <button key={c} type="button" aria-pressed={chip === c} onClick={() => setChip(c)}>{c}</button>)}{total > 0 && <button type="button" style={{ background: '#777' }} onClick={() => setDraft({})}>{t('Hiq')}</button>}</div>
-        <button type="button" className="gh-go" disabled={!open || busy || total < s.minBet || total > userBalance} onClick={place}>{!open ? t('Prit garën tjetër') : total > userBalance ? t('Nuk ke kredit të mjaftueshëm') : total ? `${t('Vendos')} ${L(total)}` : t('Zgjidh qenin')}</button>
+        <button type="button" className="gh-go" disabled={!open || busy || total < s.minBet || total > userBalance} onClick={place}>{s.preview ? t('Provë: bastet nuk merren') : !open ? t('Prit garën tjetër') : total > userBalance ? t('Nuk ke kredit të mjaftueshëm') : total ? `${t('Vendos')} ${L(total)}` : t('Zgjidh qenin')}</button>
         <div className="gh-msg" role="status">{msg}</div>
         <div style={{ fontSize: 12, marginTop: 6 }}>{t('Gara reale, të regjistruara. Videoja zgjidhet rastësisht pasi mbyllen bastet. Kthimi te lojtari: {n}%. Vetëm kredite, jo para reale.', { n: Math.round(s.rtp * 1000) / 10 })}</div>
       </div>

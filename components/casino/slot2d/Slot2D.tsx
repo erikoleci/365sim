@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '../../../services/api';
 import { winTier } from '../BigWin';
 import { sfx, tone } from '../slotSound';
+import { cue } from '../slotAudio';
 import { useLiteMode } from '../../../utils/liteMode';
 import { slotArtInfo, type ArtInfo } from '../slotArt';
 import { slotTheme, THEME_LOOK, captionsOf, zoomOf, isFree, hasWideBg } from '../slotThemes';
@@ -61,8 +62,8 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
     }).then((img) => {
       if (off || !canvas.current) return;
       const e = new SlotReels(canvas.current, img, shown.current, lines, lite, { body: look.body, button: look.button, reel: look.reel, zoom: zoomOf(game.id), captions: captionsOf(game.id), free: !!pictures || isFree(game.id), boost: game.boost }, {
-        onReelStop: (_, col) => { if (col.includes('SCATTER')) { tone(880, 0.25, 'triangle', 0.09); tone(1320, 0.3, 'triangle', 0.07, 0.08); } else sfx.stop(); },
-        onTease: () => { for (let i = 0; i < 14; i += 1) tone(240 + i * 34, 0.1, 'sawtooth', 0.025, i * 0.12); },
+        onReelStop: (r, col) => { sfx.stop(r); if (col.includes('SCATTER')) { if (!cue('scatter')) { tone(880, 0.25, 'triangle', 0.09); tone(1320, 0.3, 'triangle', 0.07, 0.08); } } else if (col.includes('WILD')) cue('wild'); },
+        onTease: () => { if (!cue('feature')) for (let i = 0; i < 14; i += 1) tone(240 + i * 34, 0.1, 'sawtooth', 0.025, i * 0.12); },
       });
       engine.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); void e.warm().then(() => { if (!off) setLoaded(1); });
     }).catch((e) => { if (!off) setMsg(e.message); });
@@ -143,7 +144,7 @@ const Slot2D: React.FC<Props> = ({ game, stakes, balance, balanceEur, accountCur
   );
 
   return (
-    <SlotFrame onRetry={() => { setMsg(''); setLoaded(0); setTries((x) => x + 1); }} name={game.name} logo={pictures?.logo ?? (art?.logo ? url('logo') : undefined)} bg={pictures?.bg ?? (art?.bg ? url('bg') : artUrl(`/slots/${game.id}.jpg`))} softBg={!pictures && !art?.bg} wideBg={hasWideBg(game.id)}
+    <SlotFrame id={game.id} onRetry={() => { setMsg(''); setLoaded(0); setTries((x) => x + 1); }} name={game.name} logo={pictures?.logo ?? (art?.logo ? url('logo') : undefined)} bg={pictures?.bg ?? (art?.bg ? url('bg') : artUrl(`/slots/${game.id}.jpg`))} softBg={!pictures && !art?.bg} wideBg={hasWideBg(game.id)}
       button={look.button} base={game.color[1]} night={!!free} counter={free && free.n > 0 ? `Free spin ${free.n} / ${free.of} · ×${game.freeSpinMultiplier}` : undefined}
       loaded={loaded} icons={[plain[1], has('WILD') ? 'WILD' : plain[4], plain[0], has('SCATTER') ? 'SCATTER' : plain[3], plain[2]].map(url)} facts={facts}
       currency={currency} onCurrency={accountCurrency === 'BOTH' && !play ? (c) => { setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); } : undefined}

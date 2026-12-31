@@ -17,14 +17,14 @@
  },
  "aztec-sun": {
   "keys": [
-   "CALENDAR",
-   "CORN",
-   "GOLDMASK",
-   "JAGUAR",
-   "MASK",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
-   "SERPENT",
-   "TEMPLE",
    "WILD"
   ],
   "ext": "webp",
@@ -145,13 +145,45 @@
  },
  "candy-blast": {
   "keys": [
-   "CAKE",
-   "CHOCO",
-   "CUPCAKE",
-   "DONUT",
-   "GUMMY",
-   "ICECREAM",
-   "LOLLI",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "candy-gold-rush": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "candy-reels-3d": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
    "WILD"
   ],
@@ -305,15 +337,15 @@
  },
  "diamond-rush": {
   "keys": [
-   "BLUE",
-   "CROWN",
-   "DIAMOND",
-   "GREEN",
-   "PURPLE",
-   "RING",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
-   "WILD",
-   "YELLOW"
+   "WILD"
   ],
   "ext": "webp",
   "bg": true,
@@ -336,6 +368,22 @@
   "logo": true
  },
  "disco-nights": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "donut-heaven": {
   "keys": [
    "S1",
    "S2",
@@ -495,6 +543,22 @@
   "bg": true,
   "logo": true
  },
+ "fluffy-giants": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "football-fever": {
   "keys": [
    "S1",
@@ -559,7 +623,39 @@
   "bg": true,
   "logo": true
  },
+ "gem-pop": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "ghost-hotel": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "giant-777": {
   "keys": [
    "S1",
    "S2",
@@ -639,6 +735,22 @@
   "bg": true,
   "logo": true
  },
+ "golden-fruits": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "golden-koi": {
   "keys": [
    "S1",
@@ -669,6 +781,22 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "gummy-bear-party": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "hall-of-legends": {
@@ -735,6 +863,22 @@
   "bg": true,
   "logo": true
  },
+ "jackpot-tower": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "jelly-pop": {
   "keys": [
    "S1",
@@ -781,6 +925,38 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "juice-splash": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "juicy-777-3d": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "jungle-safari": {
@@ -865,14 +1041,30 @@
  },
  "lucky-dragon": {
   "keys": [
-   "BAMBOO",
-   "COOKIE",
-   "DRAGON",
-   "ENVELOPE",
-   "FISH",
-   "LANTERN",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
-   "TIGER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "lucky-gifts": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
    "WILD"
   ],
   "ext": "webp",
@@ -1046,15 +1238,15 @@
  },
  "mystic-wolf": {
   "keys": [
-   "ARROW",
-   "BEAR",
-   "EAGLE",
-   "FEATHER",
-   "PAW",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
-   "TOTEM",
-   "WILD",
-   "WOLF"
+   "WILD"
   ],
   "ext": "webp",
   "bg": true,
@@ -1146,14 +1338,30 @@
  },
  "pharaoh-gold": {
   "keys": [
-   "BEETLE",
-   "EYE",
-   "FALCON",
-   "JAR",
-   "PALM",
-   "PHARAOH",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
-   "SNAKE",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "piggy-fortune": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
    "WILD"
   ],
   "ext": "webp",
@@ -1174,6 +1382,22 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "rainbow-sevens": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "retro-diner": {
@@ -1288,6 +1512,22 @@
   "bg": true,
   "logo": true
  },
+ "royal-rings": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "samurai-blade": {
   "keys": [
    "S1",
@@ -1322,14 +1562,14 @@
  },
  "space-odyssey": {
   "keys": [
-   "ALIEN",
-   "COMET",
-   "GALAXY",
-   "MOON",
-   "ROCKET",
-   "SATURN",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
-   "STAR",
    "WILD"
   ],
   "ext": "webp",
@@ -1353,6 +1593,22 @@
   "logo": true
  },
  "storm-chasers": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "sugar-kingdom": {
   "keys": [
    "S1",
    "S2",
@@ -1510,14 +1766,14 @@
  },
  "viking-fortune": {
   "keys": [
-   "AXE",
-   "HORN",
-   "ODIN",
-   "RAVEN",
-   "RUNE",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
-   "SHIELD",
-   "SHIP",
    "WILD"
   ],
   "ext": "webp",
@@ -1558,13 +1814,13 @@
  },
  "wild-west-gold": {
   "keys": [
-   "BEER",
-   "BOOT",
-   "CACTUS",
-   "COWBOY",
-   "GOLD",
-   "GUN",
-   "HORSE",
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
    "SCATTER",
    "WILD"
   ],

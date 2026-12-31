@@ -102,7 +102,7 @@ const AgCasino: React.FC<Props> = ({ api = AG_API, title = 'AG GAME', startWith 
   return (
     <section className="ag">
       <header className="ag-head">
-        <div><h2>{title}</h2><p>{t('Kredite virtuale, pa para reale')}{lobby ? ` · ${t('{n} lojëra', { n: lobby.total.toLocaleString(getLocale()) })}` : ''}</p></div>
+        <div><h2>{title}</h2><p>{lobby ? t('{n} lojëra', { n: lobby.total.toLocaleString(getLocale()) }) : ''}</p></div>
         <div className="ag-wallet">
           <span className="tabular-nums">{balanceText}</span>
           {wallets.length > 1 && <span className="ag-cur" role="group" aria-label={t('Monedha')}>{wallets.map((c) => <button key={c} type="button" aria-pressed={wallet === c} onClick={() => setPicked(c)}>{sym(c)}</button>)}</span>}

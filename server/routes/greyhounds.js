@@ -12,6 +12,7 @@ import { isSuperAdmin } from '../roles.js';
 import { logAudit } from '../auditLog.js';
 import { getProfile } from '../casinoProfiles.js';
 import { siteOf } from '../casinoSiteRtp.js';
+import { CASINO_MODES, getCasinoAccess } from '../casinoAccess.js';
 import * as eng from '../greyhounds/engine.js';
 import * as store from '../greyhounds/store.js';
 
@@ -21,7 +22,7 @@ const siteOfReq = (req) => siteOf({ id: req.user.id, role: req.user.role, admin_
 // ---- the game ----
 export const greyhoundGame = express.Router();
 greyhoundGame.use(async (req, res, next) => {
-  if (isSuperAdmin(req.user.role) || (await store.isOpen())) return next();
+  if (await store.canSee(req.user.role)) return next();
   return res.status(403).json({ error: 'This game is not available right now', code: 'GAME_DISABLED' });
 });
 
@@ -31,7 +32,17 @@ greyhoundGame.get('/state', async (req, res) => {
   const race = await store.getRace(round);
   const { rows: u } = await pool.query('SELECT balance FROM users WHERE id = $1', [req.user.id]);
   const balance = Number(u[0]?.balance ?? 0);
-  if (!race) return res.json({ ready: false, serverNow: now, balance });
+  if (!race) {
+    const v = isSuperAdmin(req.user.role) ? await store.previewVideo(round) : null;
+    if (!v) return res.json({ ready: false, serverNow: now, balance });
+    const { rtp, minBet } = await getProfile(store.GAME, siteOfReq(req)); const s = v.start_ms; const e = v.end_ms;
+    return res.json({
+      ready: true, preview: true, serverNow: now, round, startAt: eng.startOf(round), closeAt: eng.startOf(round) - eng.CLOSE_MS, nextAt: (round + 1) * eng.CYCLE_MS,
+      betting: false, rtp, minBet, odds: eng.previewOdds(round, rtp), balance, results: [], tickets: [],
+      video: eng.drawAllowed(round, now) ? { url: `/media/greyhounds/${v.file}`, from: s / 1000, to: e / 1000 } : null,
+      order: v.finish.length && now >= eng.finishedAt(round, { s, e }) ? v.finish : null,
+    });
+  }
   const { rtp, minBet } = await getProfile(store.GAME, siteOfReq(req));
   const picked = eng.drawAllowed(round, now) ? await store.drawRace(round) : null;
   const over = !!picked && now >= eng.finishedAt(round, picked);
@@ -83,7 +94,7 @@ const view = (v) => ({ id: Number(v.id), url: `/media/greyhounds/${v.file}`, tit
 async function overview() {
   const { rows } = await pool.query('SELECT * FROM greyhound_videos ORDER BY active, id DESC');
   const on = rows.filter((v) => v.active);
-  return { videos: rows.map(view), open: await store.isOpen(), ready: eng.libraryReady(on), minVideos: eng.MIN_VIDEOS, minWinners: eng.MIN_WINNERS, maxLenMs: eng.MAX_LEN_MS };
+  return { videos: rows.map(view), access: await store.getAccess(), casinoAccess: await getCasinoAccess(), ready: eng.libraryReady(on), minVideos: eng.MIN_VIDEOS, minWinners: eng.MIN_WINNERS, maxLenMs: eng.MAX_LEN_MS };
 }
 async function addFile(tmp, title) {
   if (!store.looksLikeMp4(tmp)) throw Object.assign(new Error('Skedari nuk është video MP4'), { status: 400 });
@@ -149,11 +160,12 @@ greyhoundAdmin.delete('/videos/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-greyhoundAdmin.post('/open', async (req, res) => {
-  const open = req.body?.open === true;
-  if (open && !(await overview()).ready) return res.status(400).json({ error: `Duhen të paktën ${eng.MIN_VIDEOS} video aktive me ${eng.MIN_WINNERS} fitues të ndryshëm` });
-  await store.setOpen(open);
-  logAudit(req.user, 'GREYHOUND_OPEN', null, { open }).catch(() => {});
+greyhoundAdmin.post('/access', async (req, res) => {
+  const mode = req.body?.mode;
+  if (!CASINO_MODES.includes(mode)) return res.status(400).json({ error: 'Zgjedhje e panjohur' });
+  if (mode === 'all' && !(await overview()).ready) return res.status(400).json({ error: `Duhen të paktën ${eng.MIN_VIDEOS} video aktive me ${eng.MIN_WINNERS} fitues të ndryshëm` });
+  await store.setAccess(mode);
+  logAudit(req.user, 'GREYHOUND_ACCESS', null, { mode }).catch(() => {});
   res.json(await overview());
 });
 

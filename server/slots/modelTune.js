@@ -243,5 +243,201 @@ export const TUNE = {
  "olympus-empire": {
   "t": 0.23175,
   "rtp": 91
+ },
+ "juicy-777-3d": {
+  "t": 0.20252,
+  "rtp": 94.7
+ },
+ "candy-reels-3d": {
+  "t": 3.8222,
+  "rtp": 94.5
+ },
+ "gummy-bear-party": {
+  "t": 0.55103,
+  "rtp": 95.6
+ },
+ "donut-heaven": {
+  "t": 0.037578,
+  "rtp": 95.5
+ },
+ "candy-gold-rush": {
+  "t": 3.404,
+  "rtp": 97.9
+ },
+ "piggy-fortune": {
+  "t": 0.6757,
+  "rtp": 97
+ },
+ "rainbow-sevens": {
+  "t": 0.026259,
+  "rtp": 94.6
+ },
+ "golden-fruits": {
+  "t": 2.6035,
+  "rtp": 95.4
+ },
+ "juice-splash": {
+  "t": 0.020541,
+  "rtp": 95.7
+ },
+ "gem-pop": {
+  "t": 0.54697,
+  "rtp": 95.9
+ },
+ "lucky-gifts": {
+  "t": 1.4175,
+  "rtp": 98.8
+ },
+ "sugar-kingdom": {
+  "t": 0.013662,
+  "rtp": 95.2
+ },
+ "giant-777": {
+  "t": 0.77143,
+  "rtp": 95.4
+ },
+ "royal-rings": {
+  "t": 1.7328,
+  "rtp": 94.3
+ },
+ "fluffy-giants": {
+  "t": 2.555,
+  "rtp": 95.3
+ },
+ "jackpot-tower": {
+  "t": 1.426,
+  "rtp": 94
+ },
+ "pharaoh-gold": {
+  "t": 8.6641,
+  "rtp": 94.5
+ },
+ "diamond-rush": {
+  "t": 1.6665,
+  "rtp": 95.9
+ },
+ "wild-west-gold": {
+  "t": 5.0045,
+  "rtp": 95.6
+ },
+ "lucky-dragon": {
+  "t": 0.021226,
+  "rtp": 95.6
+ },
+ "viking-fortune": {
+  "t": 0.11855,
+  "rtp": 94.9
+ },
+ "space-odyssey": {
+  "t": 11.427,
+  "rtp": 94.4
+ },
+ "mystic-wolf": {
+  "t": 9.3061,
+  "rtp": 96.5
+ },
+ "candy-blast": {
+  "t": 0.0077901,
+  "rtp": 95.5
+ },
+ "aztec-sun": {
+  "t": 7.4994,
+  "rtp": 92.3
+ },
+ "blazing-sevens": {
+  "t": 10.807,
+  "rtp": 95.6
+ },
+ "fruit-carnival": {
+  "t": 1.9478,
+  "rtp": 94.4
+ },
+ "money-rush": {
+  "t": 3.4341,
+  "rtp": 94.5
+ },
+ "merlin-spell": {
+  "t": 3.4452,
+  "rtp": 95.4
+ },
+ "ocean-pearls": {
+  "t": 10.45,
+  "rtp": 94.9
+ },
+ "desert-explorer": {
+  "t": 3.9061,
+  "rtp": 94.7
+ },
+ "golden-lady": {
+  "t": 8.9653,
+  "rtp": 95
+ },
+ "emerald-clover": {
+  "t": 5.1234,
+  "rtp": 92.5
+ },
+ "royal-gems": {
+  "t": 3.5411,
+  "rtp": 94.7
+ },
+ "jester-jackpot": {
+  "t": 7.4265,
+  "rtp": 96.3
+ },
+ "pirate-treasure": {
+  "t": 4.5218,
+  "rtp": 93.4
+ },
+ "arctic-fortune": {
+  "t": 2.5514,
+  "rtp": 94.9
+ },
+ "jungle-safari": {
+  "t": 3.7737,
+  "rtp": 95.4
+ },
+ "samurai-blade": {
+  "t": 0.032138,
+  "rtp": 95.9
+ },
+ "football-fever": {
+  "t": 2.7486,
+  "rtp": 95.6
+ },
+ "gold-miner": {
+  "t": 2.1825,
+  "rtp": 95.2
+ },
+ "lucky-seven-wheel": {
+  "t": 2.8373,
+  "rtp": 95.5
+ },
+ "night-racer": {
+  "t": 4.5015,
+  "rtp": 94.8
+ },
+ "emerald-vault": {
+  "t": 8.5558,
+  "rtp": 94.5
+ },
+ "royal-fruits": {
+  "t": 2.7276,
+  "rtp": 98
+ },
+ "wild-kingdom": {
+  "t": 3.3522,
+  "rtp": 94
+ },
+ "hall-of-legends": {
+  "t": 1.617,
+  "rtp": 95
+ },
+ "fruit-tower": {
+  "t": 2.5907,
+  "rtp": 92.6
+ },
+ "clover-cash": {
+  "t": 2.3446,
+  "rtp": 94.8
  }
 };
