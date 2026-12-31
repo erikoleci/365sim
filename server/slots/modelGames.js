@@ -1,4 +1,4 @@
-// The 61 games of ./models.js and ./models2.js. `t` is the factor that brings a game's natural return to about 95% (measured by
+// The 77 games of ./models.js and ./models2.js. `t` is the factor that brings a game's natural return to about 95% (measured by
 // `node scripts/tuneModels.mjs`); like in every slot the super admin's profile decides what is really paid.
 // A game that is not in READY is a draft (its pictures are not finished): only the super admin sees and can open it.
 import { PAY, smoothLines, PAYLINES, playModelRound, TIERS, MODELS } from './models.js';
@@ -8,7 +8,8 @@ const READY = new Set(`honey-meadow sushi-drop flower-market marble-olympus roma
   bank-robbers steam-city dino-valley storm-chasers retro-diner disco-nights vinyl-club vampire-manor ghost-hotel butterfly-garden crystal-swan fox-forest
   detective-street royal-kitchen eagle-castle wine-cellar deep-submarine golden-bull midas-palace gold-forge golden-koi karat-24 jelly-town lollipop-land cookie-village ice-cream-drop jelly-pop bubble-reef balloon-party
   fire-ice-7 chrome-777 royal-diamond-7 rock-stage chocolate-river thousand-nights mad-laboratory
-  kulshedra zana-e-maleve syri-i-kalter kalaja-e-arte black-hole dragon-forge time-machine glass-breaker twin-worlds monster-hunt treasure-map magnet-mania sky-kingdom sweet-candy-storm olympus-empire`.split(/\s+/));
+  kulshedra zana-e-maleve syri-i-kalter kalaja-e-arte black-hole dragon-forge time-machine glass-breaker twin-worlds monster-hunt treasure-map magnet-mania sky-kingdom sweet-candy-storm olympus-empire
+  juicy-777-3d candy-reels-3d gummy-bear-party donut-heaven candy-gold-rush piggy-fortune rainbow-sevens golden-fruits juice-splash gem-pop lucky-gifts sugar-kingdom giant-777 royal-rings fluffy-giants jackpot-tower`.split(/\s+/));
 
 // Pay shapes: [first count, ..., last count] per symbol, in stakes, before tuning.
 const FLAT = [[1, 2.5, 6], [1, 2.5, 6], [1.3, 3.5, 9], [1.5, 4, 11], [2, 6, 18], [3, 9, 30], [5, 15, 60]];
@@ -54,12 +55,16 @@ Object.assign(BASE, {
   sky: { reels: 5, pays: 'ways', wild: 2.6, wildReels: [1, 2, 3], special: 2.6, freeSpins: { 3: 6, 4: 8, 5: 10 }, weights: EVEN, pay: MID },
   storm: { reels: 8, shape: [8, 8, 8, 8, 8, 8, 8, 8], pays: 'cluster', wild: 0.9, special: 0.75, bonusSpins: 10, ladder: [1, 2, 3, 5], weights: WIDE, pay: MID },
   empire: { reels: 8, shape: Array(8).fill(10), pays: 'cluster', tiers: [8, 10, 13, 18, 26], wild: 1.2, special: 0, giant: 150, bonusSpins: 5, bolts: [[2, 40], [3, 26], [5, 17], [10, 10], [25, 4.5], [50, 1.8], [100, 0.7]], weights: [30, 25, 17, 11, 7, 4, 2.5], pay: MID },
+  giant: { reels: 3, shape: [1, 1, 1], pays: 'lines', lineCount: 1, wild: 7, special: 5, specialReels: [1], chance: 420, bonusSpins: 7, weights: [22, 19, 16, 13, 11, 9, 7], pay: [[1, 1, 3], [1, 1, 4], [1, 1, 6], [1, 1, 9], [1, 1, 14], [1, 1, 28], [1, 1, 77]] },
+  rings: { reels: 3, shape: [5, 5, 5], pays: 'lines', fixed: [0, 1, 2, 3, 4].map((r) => [r, r, r]), wild: 6, wildReels: [1, 2], special: 3.4, turn: 300, freeSpins: { 3: 6, 4: 8, 5: 12 }, weights: [22, 19, 16, 13, 10, 8, 6], pay: [[1, 1, 3], [1, 1, 4], [1, 1, 6], [1, 1, 9], [1, 1, 16], [1, 1, 34], [1, 1, 100]] },
+  mega: { reels: 5, shape: [3, 3, 3, 3, 3], pays: 'lines', lineCount: 20, wild: 2.6, wildReels: [1, 2, 3], special: 2.6, mega: 130, megaWeights: [20, 19, 17, 14, 11, 8, 5, 4, 3], freeSpins: { 3: 6, 4: 8, 5: 10 }, weights: EVEN, pay: MID },
+  tower: { reels: 3, shape: [3, 3, 3], pays: 'lines', fixed: [[1, 1, 1], [0, 0, 0], [2, 2, 2], [0, 1, 2], [2, 1, 0]], wild: 6, wildReels: [1, 2], special: 2.6, lift: 620, prizes: [2, 3, 5, 8, 12, 20, 35, 60, 120, 500], weights: [22, 19, 16, 13, 10, 8, 6], pay: [[1, 1, 3], [1, 1, 4], [1, 1, 6], [1, 1, 9], [1, 1, 16], [1, 1, 34], [1, 1, 100]] },
 });
 const TWIN_LINES = [[1, 1, 1], [0, 0, 0], [2, 2, 2], [0, 1, 2], [2, 1, 0]]; // of each side
 const def = (id, model, name, tagline, volatility, color, category, icons, names, more = {}) => {
   const o = { ...BASE[model], ...more }; const { rtp, t } = TUNE[id] ?? { rtp: 95, t: 1 };
   const counts = o.pays === 'cluster' ? o.tiers ?? TIERS : o.twin ? [3] : Array.from({ length: o.reels - 2 }, (_, i) => i + 3);
-  const paylines = o.pays !== 'lines' ? [] : o.twin ? [...TWIN_LINES, ...TWIN_LINES] : o.lineCount === 1 ? [Array(o.reels).fill(0)] : o.reels === 5 && o.shape[0] === 3 && o.lineCount === 10 ? PAYLINES : smoothLines(o.reels, o.lineCount, o.shape[0]);
+  const paylines = o.pays !== 'lines' ? [] : o.fixed ? o.fixed : o.twin ? [...TWIN_LINES, ...TWIN_LINES] : o.lineCount === 1 ? [Array(o.reels).fill(0)] : o.reels === 5 && o.shape[0] === 3 && o.lineCount === 10 ? PAYLINES : smoothLines(o.reels, o.lineCount, o.shape[0]);
   const times = (v) => Number((v * t).toFixed(5));
   const g = {
     ...o, id, model, name, tagline, volatility, color, category, draft: !READY.has(id), rtp,
@@ -139,6 +144,24 @@ export const MODEL_GAMES = [
   def('sky-kingdom', 'sky', 'Sky Kingdom', 'Every win lets the reels grow', 'High', ['#4a93d0', '#14264a'], F, ['☁️', '🪶', '🔷', '🎈', '🕊️', '🪕', '🧔', '🌈', '⛩️'], ['Sun gem', 'Golden gate']),
   def('sweet-candy-storm', 'storm', 'Sweet Candy Storm', 'Stripes clear rows, colour bombs clear colours', 'Medium', ['#e0468f', '#3a1450'], C, ['❤️', '🟠', '⭐', '🍀', '🔷', '🌸', '🧸', '🌈', '🍭'], ['Rainbow ball', 'Lollipop']),
   def('olympus-empire', 'empire', 'Olympus Empire', 'Eighty symbols and a climb to the throne', 'High', ['#c8962a', '#101a3c'], F, ['🔷', '💚', '🔴', '🌿', '🏆', '🎵', '⛑️', '🧔', '⚡'], ['Thunder king', 'Lightning']),
+  // 103-114: candy, gold and fruit. The first two are drawn as a 3D machine (`drum`).
+  def('juicy-777-3d', 'ways', 'Juicy 777 3D', 'A shining 3D machine, 27 ways, sevens all around', 'Medium', ['#e0208f', '#2a0a5a'], C, ['🍒', '🍋', '🍊', '🟣', '🍇', '🔔', '7️⃣', '⭐', '🎁'], ['Golden star', 'Gift box'], { drum: true, reels: 3, shape: [3, 3, 3], wild: 5, wildReels: [1, 2], special: 6, freeSpins: { 3: 8, 4: 10, 5: 12 }, freeMult: 2, pay: [[1, 1, 2], [1, 1, 2.4], [1, 1, 3], [1, 1, 4], [1, 1, 7], [1, 1, 14], [1, 1, 40]] }),
+  def('candy-reels-3d', 'both', 'Candy Reels 3D', 'Round 3D reels of candy, paid from both sides', 'Medium', ['#ff4fa8', '#3a1470'], C, ['🫘', '🍬', '🟠', '🦯', '💗', '💜', '7️⃣', '🍭', '🍫'], ['Rainbow lollipop', 'Candy box'], { drum: true, freeMult: 2 }),
+  def('gummy-bear-party', 'cluster', 'Gummy Bear Party', 'Bears dance in groups, every fall pays more', 'Medium', ['#3fb8e8', '#4a1a7a'], C, ['🟠', '🐟', '⭐', '🍏', '❤️', '🐻', '🧸', '🐻‍❄️', '🫙'], ['Golden bear', 'Bear jar'], { baseRise: true }),
+  def('donut-heaven', 'diamond', 'Donut Heaven', '720 ways above the clouds, triple free spins', 'Medium', ['#ff6fae', '#5a1f5a'], C, ['🍪', '🟢', '🌸', '🍫', '🧁', '🍦', '🍩', '🟡', '🎁'], ['Golden donut', 'Bakery box'], { freeMult: 3 }),
+  def('candy-gold-rush', 'coins', 'Candy Gold Rush', 'Sweets wrapped in gold and four jackpots', 'High', ['#e83f9a', '#4a0f5a'], C, ['💙', '💚', '💗', '🦯', '🧈', '👑', '🧰', '🌟', '🪙'], ['Golden star', 'Candy coin'], { special: 14.6, respinCoin: 74, pay: STEEP }),
+  def('piggy-fortune', 'pick', 'Piggy Fortune', 'Twelve piggy banks, three are yours', 'High', ['#2fa84a', '#123a6a'], C, ['🧲', '🍀', '🔑', '🪙', '🧈', '💰', '🐷', '💎', '🐖'], ['Diamond', 'Piggy bank'], { prizes: [2, 2, 3, 3, 4, 5, 6, 8, 12, 20, 40, 120] }),
+  def('rainbow-sevens', 'ways', 'Rainbow Sevens', '1024 ways through all the colours', 'High', ['#8a4cf0', '#14307a'], C, ['🟦', '🟩', '🔔', '7️⃣', '7️⃣', '7️⃣', '7️⃣', '🌈', '🍯'], ['Rainbow seven', 'Pot of gold'], { wildDouble: true, freeRise: true }),
+  def('golden-fruits', 'walking', 'Golden Fruits', 'The golden pineapple walks from reel to reel', 'Medium', ['#1fa08a', '#0f3a5a'], C, ['🍒', '🍋', '🍊', '🟣', '🍉', '🍓', '7️⃣', '🍍', '🥣'], ['Golden pineapple', 'Fruit bowl'], { freeMult: 2 }),
+  def('juice-splash', 'bubbles', 'Juice Splash', 'Juice bubbles multiply the prizes', 'Medium', ['#ff7a1f', '#7a1450'], C, ['🟢', '🍋', '🍏', '🫐', '🍊', '🍇', '🍓', '🧃', '🫧'], ['Rainbow juice', 'Juice bubble']),
+  def('gem-pop', 'blast', 'Gem Pop', 'Golden bombs and rainbow gems, up to x12', 'High', ['#2fb0e0', '#3a1a8a'], F, ['🟠', '🟡', '💚', '💧', '🟣', '💗', '❤️', '💣', '🌈'], ['Golden bomb', 'Rainbow gem'], { maxMult: 12, wild: 1.5, pay: STEEP }),
+  def('lucky-gifts', 'collect', 'Lucky Gifts', 'Golden tickets turn small gifts into big ones', 'Medium', ['#e8304f', '#1f4a8a'], C, ['🎈', '🎺', '🎲', '🎂', '🎁', '🎁', '🎁', '⭐', '🎫'], ['Party star', 'Golden ticket'], { need: 3, special: 2.4 }),
+  def('sugar-kingdom', 'sky', 'Sugar Kingdom', 'Every win builds the candy castle higher', 'High', ['#f07ac0', '#5a3ab0'], F, ['🍬', '🌹', '🧁', '🍰', '🏰', '🦄', '👸', '🍭', '🚪'], ['Rainbow sceptre', 'Gingerbread gate']),
+  // 115-118: slots with a screen of their own (./models2.js)
+  def('giant-777', 'giant', 'Giant 777', 'Three giant reels, second chances, a lit stage', 'High', ['#2f6fe8', '#2a0a4a'], C, ['🍒', '🟦', '🟪', '🟥', '🔔', '7️⃣', '7️⃣', '💎', '⭐'], ['Diamond seven', 'Stage star'], { drum: true }),
+  def('royal-rings', 'rings', 'Royal Rings', 'Three golden rings turn around one star', 'Medium', ['#18a8b8', '#3a1a6a'], F, ['☁️', '🐚', '🌙', '🍃', '💗', '☀️', '👑', '🌟', '🧭'], ['Golden star', 'Compass']),
+  def('fluffy-giants', 'mega', 'Fluffy Giants', 'Three reels become one giant symbol', 'Medium', ['#e85aa8', '#2a2a8a'], C, ['🍋', '🍄', '🌸', '👾', '👹', '👻', '👑', '🌈', '🥚'], ['Rainbow fluff', 'Giant egg']),
+  def('jackpot-tower', 'tower', 'Jackpot Tower', 'The golden lift climbs to the jackpot', 'High', ['#c23fb0', '#14164a'], C, ['💳', '🕶️', '⌚', '🏎️', '🛥️', '✈️', '💎', '🛗', '🔼'], ['Golden lift', 'Up button']),
 ];
 export const isModelGame = (g) => !!g?.model;
 
@@ -146,6 +169,6 @@ export const isModelGame = (g) => !!g?.model;
 export const publicModelGame = (g) => ({
   id: g.id, name: g.name, tagline: g.tagline, volatility: g.volatility, color: g.color, category: g.category, draft: !!g.draft, symbols: g.symbols, model: g.model, order: MODELS.indexOf(g.model),
   rtp: g.rtp, reels: g.reels, shape: g.shape ?? null, lines: g.lines, paylines: g.paylines, paytable: g.paytable, scatterPay: {}, freeSpins: g.freeSpins ?? {}, freeSpinMultiplier: g.freeMult ?? 1,
-  wildExpand: !!g.wildExpand, wildName: g.wildName, scatterName: g.scatterName,
+  wildExpand: !!g.wildExpand, ...(g.drum ? { drum: true } : {}), wildName: g.wildName, scatterName: g.scatterName,
   rules: { baseRise: !!g.baseRise, wildDouble: !!g.wildDouble, freeRise: !!g.freeRise, freeWildReel: g.freeWildReel ?? null, need: g.need ?? 0, maxMult: g.maxMult ?? 0, jackpots: g.jackpots ?? null, wheel: g.wheel ?? null, freeLadder: g.freeLadder ?? null, ladder: g.ladder ?? null, bonusSpins: g.bonusSpins ?? 0, prizes: g.prizes ? [...g.prizes].sort((a, b) => a - b) : null },
 });

@@ -1,4 +1,4 @@
-// The slots that are not "reels with lines": twenty-six ways to play, fifteen of them in ./models2.js (list: ./modelGames.js).
+// The slots that are not "reels with lines": thirty ways to play, nineteen of them in ./models2.js (list: ./modelGames.js).
 // Pure: randomness is injected (`rng(n)` -> integer in [0, n)). A round is a list of FRAMES in the order they are played; every
 // frame has a `win`, and together they are the round's total. All amounts are multiples of the TOTAL stake.
 //   kind 'spin'   new symbols on every reel          kind 'fall'   the winners went away, the rest fell, new ones dropped in
@@ -239,7 +239,7 @@ function blastRound(g, rng) {
 
 const PLAY = { cluster: clusterRound, ways: simpleRound, diamond: simpleRound, coins: coinRound, shifting: simpleRound, wheel: wheelRound, walking: walkRound, both: simpleRound, collect: collectRound, pick: pickRound, blast: blastRound,
   heads: more.headsRound, flight: more.flightRound, bubbles: more.bubblesRound, castle: more.castleRound, hole: more.holeRound, forge: more.forgeRound, ages: more.agesRound, glass: more.glassRound,
-  twin: more.twinRound, monster: more.monsterRound, map: more.mapRound, magnet: more.magnetRound, sky: more.skyRound, storm: more.stormRound, empire: more.empireRound };
+  twin: more.twinRound, monster: more.monsterRound, map: more.mapRound, magnet: more.magnetRound, sky: more.skyRound, storm: more.stormRound, empire: more.empireRound, giant: more.giantRound, rings: more.ringsRound, mega: more.megaRound, tower: more.towerRound };
 export const MODELS = Object.keys(PLAY);
 
 /** One round: { frames, freeSpins, totalMultiplier }. */

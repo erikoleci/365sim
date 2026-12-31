@@ -11,11 +11,11 @@ const seeded = (s) => { const r = mulberry32(s); return (n) => Math.floor(r() * 
 const by = (m) => MODEL_GAMES.filter((g) => g.model === m);
 const until = (g, ok, seed = 5) => { const rng = seeded(seed); for (let i = 0; i < 40000; i += 1) { const r = g.play(rng); if (ok(r)) return r; } throw new Error(`never seen in ${g.id}`); };
 
-describe('the 61 games with another way to play', () => {
+describe('the 77 games with another way to play', () => {
   it('three or more games for each of the first eleven models, one for each of the fifteen new ones, all different', () => {
-    expect(MODEL_GAMES).toHaveLength(61); expect(MODELS).toHaveLength(26); MODELS.forEach((m, i) => expect(by(m).length).toBeGreaterThanOrEqual(i < 11 ? 3 : 1));
-    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(99); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(99);
-    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(61);
+    expect(MODEL_GAMES).toHaveLength(77); expect(MODELS).toHaveLength(30); MODELS.forEach((m, i) => expect(by(m).length).toBeGreaterThanOrEqual(i < 11 ? 3 : 1));
+    expect(new Set(ALL_SLOTS.map((g) => g.id)).size).toBe(115); expect(new Set(ALL_SLOTS.map((g) => g.name)).size).toBe(115);
+    expect(new Set(MODEL_GAMES.map((g) => JSON.stringify(g.paytable))).size).toBe(77);
   });
   it('a draft is only for the super admin', () => { const g = { draft: true }; expect(mayOpenSlot(g, false)).toBe(false); expect(mayOpenSlot(g, true)).toBe(true); expect(mayOpenSlot({}, false)).toBe(true); });
   it('the browser is not told the chances of single symbols', () => { for (const g of MODEL_GAMES) { const p = publicModelGame(g); expect(p.weights).toBeUndefined(); expect(p.coins).toBeUndefined(); expect(p.wild).toBeUndefined(); } });
@@ -28,7 +28,7 @@ describe('the 61 games with another way to play', () => {
         for (const f of r.frames) { if (f.grid) { expect(f.grid).toHaveLength(g.reels); f.grid.forEach((col, c) => { if (g.shape) expect(col).toHaveLength(g.shape[c]); else { expect(col.length).toBeGreaterThanOrEqual(2); expect(col.length).toBeLessThanOrEqual(6); } }); (f.wins || []).forEach((w) => w.cells.forEach(([c, y]) => expect([w.symbol, 'WILD']).toContain(f.grid[c][y]))); } expect(f.win).toBeGreaterThanOrEqual(0); }
       }
       expect(g.rtp).toBeGreaterThan(90); expect(g.rtp).toBeLessThan(100);
-      expect(Math.abs((paid / n) * 100 - g.rtp)).toBeLessThan(g.model === 'coins' || g.model === 'collect' ? 30 : 9); // rare, large prizes in a short run
+      expect(Math.abs((paid / n) * 100 - g.rtp)).toBeLessThan(['coins', 'collect', 'tower'].includes(g.model) ? 30 : 9); // rare, large prizes in a short run
     }, 60000);
     it(`${g.id}: with the house settings (win chance 20%, return 60%) it pays exactly that`, () => {
       const cal = getCalibration(`slot:${g.id}`); expect(cal).toBeTruthy(); const r1 = seeded(9); const r2 = mulberry32(10);
@@ -84,4 +84,13 @@ describe('the 61 games with another way to play', () => {
     expect(giant).toBeGreaterThan(100); expect(bonus).toBeGreaterThan(5); expect(top).toBeLessThanOrEqual(100);
   });
   it('amounts are scaled everywhere in a frame', () => { expect(scaleFrame({ kind: 'wheel', index: 1, segments: [1, 2.5], win: 2.5 }, 10)).toMatchObject({ segments: [10, 25], win: 25 }); expect(scaleFrame({ kind: 'step', path: [1, 3], at: 1, win: 3 }, 10)).toMatchObject({ path: [10, 30], win: 30 }); });
+});
+
+// The words of the opening screen are made for every model at once: a game without a fixed shape must not break them.
+describe('the words of the model games', () => {
+  it('are there for every game', async () => {
+    const { modelFacts, howItPlays, freeNoteOf } = await import('../components/casino/slot2d/modelText.ts');
+    for (const g of MODEL_GAMES) { const pub = publicModelGame(g); expect(modelFacts(pub).every((x) => x && !/undefined|NaN/.test(x))).toBe(true); expect(howItPlays(pub).length).toBeGreaterThan(20); expect(typeof freeNoteOf(pub)).toBe('string'); }
+    expect(modelFacts(publicModelGame(MODEL_GAMES.find((g) => g.id === 'juicy-777-3d')))).toContain('27 ways');
+  });
 });

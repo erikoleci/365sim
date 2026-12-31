@@ -59,7 +59,7 @@ describe('who can touch the casino maths', () => {
   });
   it('the super admin reads all games (26 + 99 slots) with settings, preview, rules and measured results', async () => {
     const body = await (await call('GET', '/casino/profiles', SUPER)).json();
-    expect(body.profiles).toHaveLength(125);
+    expect(body.profiles).toHaveLength(141);
     expect(body.profiles.every((p) => p.values && p.defaults && p.kind)).toBe(true);
     const wheel = body.profiles.find((p) => p.key === 'wheel');
     expect(wheel.preview.rtp).toBeCloseTo(0.3, 6); expect(wheel.measured.rounds).toBe(10);

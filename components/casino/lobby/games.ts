@@ -14,14 +14,14 @@ export const CATS: { id: CatId; label: string }[] = [
 ];
 
 const LISTS: Partial<Record<Theme, string>> = {
-  adventure: 'kalaja-e-arte treasure-map monster-hunt dragon-forge kulshedra wild-west-gold viking-fortune merlin-spell emerald-clover samurai-blade desert-explorer pirate-treasure arctic-fortune jungle-safari gold-miner emerald-vault roman-arena bank-robbers dino-valley eagle-castle thousand-nights gold-forge steam-city storm-chasers maharaja-palace crystal-swan lucky-dragon jester-jackpot aztec-sun',
-  myth: 'kulshedra zana-e-maleve olympus-empire twin-worlds sky-kingdom pharaoh-gold viking-fortune hall-of-legends marble-olympus midas-palace lucky-dragon golden-lady aztec-sun golden-koi thousand-nights mystic-wolf',
+  adventure: 'fluffy-giants sugar-kingdom kalaja-e-arte treasure-map monster-hunt dragon-forge kulshedra wild-west-gold viking-fortune merlin-spell emerald-clover samurai-blade desert-explorer pirate-treasure arctic-fortune jungle-safari gold-miner emerald-vault roman-arena bank-robbers dino-valley eagle-castle thousand-nights gold-forge steam-city storm-chasers maharaja-palace crystal-swan lucky-dragon jester-jackpot aztec-sun',
+  myth: 'royal-rings kulshedra zana-e-maleve olympus-empire twin-worlds sky-kingdom pharaoh-gold viking-fortune hall-of-legends marble-olympus midas-palace lucky-dragon golden-lady aztec-sun golden-koi thousand-nights mystic-wolf',
   scifi: 'black-hole time-machine magnet-mania space-odyssey steam-city mad-laboratory neon-fruits storm-chasers deep-submarine crash livecrash',
-  luxury: 'glass-breaker hot-fruits diamond-rush blazing-sevens fire-fruits-40 mega-hot-100 fruit-carnival money-rush royal-gems lucky-seven-wheel boost-sevens royal-fruits fruit-tower clover-cash karat-24 golden-bull chrome-777 royal-diamond-7 fire-ice-7 night-express wine-cellar midas-palace golden-lady slots holdwin roulette baccarat',
-  music: 'rock-stage disco-nights vinyl-club flamenco-fire retro-diner jester-jackpot balloon-party football-fever night-racer',
+  luxury: 'giant-777 jackpot-tower royal-rings juicy-777-3d rainbow-sevens golden-fruits piggy-fortune candy-gold-rush gem-pop lucky-gifts glass-breaker hot-fruits diamond-rush blazing-sevens fire-fruits-40 mega-hot-100 fruit-carnival money-rush royal-gems lucky-seven-wheel boost-sevens royal-fruits fruit-tower clover-cash karat-24 golden-bull chrome-777 royal-diamond-7 fire-ice-7 night-express wine-cellar midas-palace golden-lady slots holdwin roulette baccarat',
+  music: 'lucky-gifts gummy-bear-party rock-stage disco-nights vinyl-club flamenco-fire retro-diner jester-jackpot balloon-party football-fever night-racer',
   mystery: 'monster-hunt vampire-manor ghost-hotel detective-street mad-laboratory mystic-wolf night-express bank-robbers merlin-spell',
   nature: 'syri-i-kalter zana-e-maleve ocean-pearls jungle-safari mystic-wolf wild-kingdom honey-meadow flower-market fisherman-bay butterfly-garden crystal-swan fox-forest eagle-castle dino-valley golden-koi bubble-reef arctic-fortune horses dogs',
-  food: 'sweet-candy-storm sushi-drop cocktail-beach royal-kitchen wine-cellar retro-diner candy-blast jelly-town lollipop-land chocolate-river ice-cream-drop jelly-pop cookie-village hot-fruits royal-fruits neon-fruits fire-fruits-40 fruit-carnival fruit-tower tumble',
+  food: 'candy-reels-3d gummy-bear-party donut-heaven candy-gold-rush golden-fruits juice-splash sugar-kingdom juicy-777-3d sweet-candy-storm sushi-drop cocktail-beach royal-kitchen wine-cellar retro-diner candy-blast jelly-town lollipop-land chocolate-river ice-cream-drop jelly-pop cookie-village hot-fruits royal-fruits neon-fruits fire-fruits-40 fruit-carnival fruit-tower tumble',
 };
 const BY_ID = new Map<string, Theme[]>();
 for (const [t, ids] of Object.entries(LISTS)) for (const id of ids.split(' ')) BY_ID.set(id, [...(BY_ID.get(id) || []), t as Theme]);

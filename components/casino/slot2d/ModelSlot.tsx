@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../../services/api';
 import { winTier } from '../BigWin';
-import { sfx, tone } from '../slotSound';
+import { sfx, tone as beep } from '../slotSound';
+import { cue } from '../slotAudio';
 import { useLiteMode } from '../../../utils/liteMode';
 import { slotArtInfo, type ArtInfo } from '../slotArt';
 import { artUrl } from '../artUrl';
 import { Board, mix, type BoardStyle, type Coin } from './boardEngine';
+import { Rings } from './ringEngine';
 import { freeNoteOf, howItPlays, modelFacts } from './modelText';
 import { loadPicture } from './pictures';
 import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './SlotFrame';
@@ -13,12 +15,14 @@ import SlotFrame, { BIG, money, sleep, useBanner, type Cur } from './SlotFrame';
 // The slots with another way to play (server/slots/models.js): falling groups, ways, coins, wheel, walking wilds, hidden prizes...
 // The server draws the whole round as a list of frames; this screen plays them one after the other and adds nothing of its own.
 const STYLE: Record<api.SlotModel, BoardStyle> = { cluster: 'cells', ways: 'pillars', diamond: 'steps', coins: 'vault', shifting: 'tall', wheel: 'windows', walking: 'frames', both: 'glass', collect: 'gauge', pick: 'stone', blast: 'candy',
-  heads: 'cells', flight: 'frames', bubbles: 'glass', castle: 'stone', hole: 'pillars', forge: 'vault', ages: 'gauge', glass: 'glass', twin: 'glass', monster: 'frames', map: 'pillars', magnet: 'cells', sky: 'tall', storm: 'candy', empire: 'cells' };
+  heads: 'cells', flight: 'frames', bubbles: 'glass', castle: 'stone', hole: 'pillars', forge: 'vault', ages: 'gauge', glass: 'glass', twin: 'glass', monster: 'frames', map: 'pillars', magnet: 'cells', sky: 'tall', storm: 'candy', empire: 'cells', giant: 'drum', rings: 'glass', mega: 'candy', tower: 'vault' };
 const KEYS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'];
 const shapeOf = (g: api.VideoSlotInfo) => g.shape ?? (g.model === 'sky' ? [3, 3, 3, 3, 3] : null) ?? [3, 5, 6, 4, 6, 2];
+/** The sound of whatever is special in this game. Quick ticks (the wheel, the steps of the ship) stay small tones of their own. */
+const tone: typeof beep = (freq, dur, ...rest) => { if (dur < 0.15 || !cue('feature')) beep(freq, dur, ...rest); };
 const idle = (g: api.VideoSlotInfo) => shapeOf(g).map((h, c) => Array.from({ length: h }, (_, r) => KEYS[(c * 3 + r * 2) % 7]));
 
-const GROUPS = new Set<api.SlotModel>(['cluster', 'blast', 'heads', 'forge', 'magnet', 'storm', 'empire']); const LINES = new Set<api.SlotModel>(['coins', 'walking', 'both', 'collect', 'pick', 'wheel', 'flight', 'castle', 'twin', 'monster', 'map']);
+const GROUPS = new Set<api.SlotModel>(['cluster', 'blast', 'heads', 'forge', 'magnet', 'storm', 'empire']); const LINES = new Set<api.SlotModel>(['coins', 'walking', 'both', 'collect', 'pick', 'wheel', 'flight', 'castle', 'twin', 'monster', 'map', 'giant', 'rings', 'mega', 'tower']);
 const AGE = ['The present', 'Ancient Egypt', 'The middle ages', 'The future'];
 const towersOf = (id: string) => { try { return Number(localStorage.getItem(`castle:${id}`)) || 0; } catch { return 0; } };
 
@@ -64,6 +68,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
   const [scene, setScene] = useState(0); // the age, or the level of the climb: another backdrop
   const [foe, setFoe] = useState<api.SlotFrameData['monster'] | null>(null); const [hit, setHit] = useState(0);
   const [sail, setSail] = useState<{ path: number[]; at: number; roll: number; left: number; seen: number[] } | null>(null);
+  const [lift, setLift] = useState<number | null>(null); // the floor of the golden lift
   const [fairy, setFairy] = useState(false); const [towers, setTowers] = useState(() => towersOf(game.id));
   const [burst, setBurst] = useState({ id: 0, power: 0 });
   const { banner, announce, skip } = useBanner();
@@ -82,9 +87,10 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
       const extra = (info?.keys ?? []).filter((k) => /^A\d/.test(k)); const pics = Object.fromEntries(await Promise.all([...names, ...extra].map(async (k): Promise<[string, HTMLImageElement | HTMLCanvasElement]> => { const p = info?.keys.includes(k) ? await loadPicture(artUrl(`/slots/sym/${game.id}/${k}.${info.ext}`), () => !off) : drawn(game.symbols[k]); n += 1; if (!off) setLoaded(n / (names.length + 1)); return [k, p]; })));
       if (off || !canvas.current) return;
       setArt(info); setIcons(Object.fromEntries(Object.entries(pics).map(([k, p]) => [k, p instanceof HTMLCanvasElement ? p.toDataURL() : p.src])));
-      const e = new Board(canvas.current, pics, last.current, {
-        style: STYLE[model], color: game.color, lite, split: model === 'twin', coinText: (c: Coin) => c.jackpot ?? short(c.value), captions: model === 'blast' || model === 'storm' ? {} : model === 'empire' ? { WILD: 'WILD' } : { WILD: 'WILD', ...(model === 'coins' ? {} : { ...(['hole', 'forge', 'magnet', 'heads'].includes(model) ? {} : { SCATTER: model === 'wheel' ? 'WHEEL' : model === 'map' ? 'MAP' : 'BONUS' }) }) },
-        onStop: (_, col) => { if (col.includes('SCATTER')) tone(880, 0.22, 'triangle', 0.08); else sfx.stop(); },
+      const make = (o: ConstructorParameters<typeof Board>[3]) => (model === 'rings' ? new Rings(canvas.current!, pics, last.current, o) as unknown as Board : new Board(canvas.current!, pics, last.current, o));
+      const e = make({
+        style: game.drum ? 'drum' : STYLE[model], color: game.color, lite, split: model === 'twin', coinText: (c: Coin) => c.jackpot ?? short(c.value), captions: ['blast', 'storm', 'giant', 'rings'].includes(model) ? {} : model === 'tower' ? { WILD: 'WILD' } : model === 'empire' ? { WILD: 'WILD' } : { WILD: 'WILD', ...(model === 'coins' ? {} : { ...(['hole', 'forge', 'magnet', 'heads'].includes(model) ? {} : { SCATTER: model === 'wheel' ? 'WHEEL' : model === 'map' ? 'MAP' : 'BONUS' }) }) },
+        onStop: (c, col) => { sfx.stop(c); if (col.includes('SCATTER')) { if (!cue('scatter')) beep(880, 0.22, 'triangle', 0.08); } else if (col.includes('WILD')) cue('wild'); },
       });
       board.current = e; ro = new ResizeObserver(() => e.resize()); ro.observe(canvas.current); void e.warm().then(() => { if (!off) setLoaded(1); });
     }).catch((e) => { if (!off) setMsg(e.message); });
@@ -117,7 +123,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
   const spin = async (quick: boolean): Promise<boolean> => {
     const e = board.current; if (running.current || !e) return false;
     running.current = true; speed.current = quick ? 2.6 : 1; e.setSpeed(speed.current);
-    setBusy(true); setMsg(''); setWin(0); setMult(1); setTurn(null); setScene(0); setFoe(null); e.setSwap({}); if (model === 'heads' || model === 'empire') setMeter({ got: 0, need: rules.need || 4, level: 0 }); setHeld(Math.round((wallet - stake) * 100) / 100); e.start(); sfx.spin();
+    setBusy(true); setMsg(''); setWin(0); setMult(1); setTurn(null); setScene(0); setFoe(null); setLift(null); e.setSwap({}); if (model === 'heads' || model === 'empire') setMeter({ got: 0, need: rules.need || 4, level: 0 }); setHeld(Math.round((wallet - stake) * 100) / 100); e.start(); sfx.spin();
     let res: api.SlotModelRound;
     try { [res] = await Promise.all([api.casinoSlotModelSpin(game.id, stake, currency), sleep(quick ? 200 : 520)]); } catch (err: any) {
       if (alive.current) { e.set(last.current); setMsg(err?.message || 'Connection problem. Please try again.'); setHeld(null); setBusy(false); }
@@ -134,14 +140,19 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
       if (!alive.current) { settle(); return false; }
       if (f.free && !inFree) {
         inFree = true; const g = prev!.grid!; if (model !== 'empire') e.show([], cellsOf(g, 'SCATTER')); sfx.win(true); await wait(1100);
-        await announce({ title: model === 'heads' ? 'Seven heads down' : model === 'empire' ? 'The throne' : model === 'monster' ? 'The hunt begins' : 'Free spins', value: f.free.of, money: false, note: freeNote }, 2600); if (model === 'collect' || model === 'castle') setMeter({ got: 0, need: rules.need, level: 0 }); if (model === 'heads') setMeter(null); if (model === 'monster') setScene(1); if (model === 'monster') setFoe({ hp: rules.need, max: rules.need, level: 0, hit: 0 });
+        await announce({ title: model === 'giant' ? 'The stage is lit' : model === 'heads' ? 'Seven heads down' : model === 'empire' ? 'The throne' : model === 'monster' ? 'The hunt begins' : 'Free spins', value: f.free.of, money: false, note: freeNote }, 2600); if (model === 'collect' || model === 'castle') setMeter({ got: 0, need: rules.need, level: 0 }); if (model === 'heads') setMeter(null); if (model === 'monster') setScene(1); if (model === 'monster') setFoe({ hp: rules.need, max: rules.need, level: 0, hit: 0 });
       }
       if (f.free) setFree(f.free);
       if (f.age !== undefined && f.age !== prev?.age) { setScene(f.age); e.setSwap(f.age && art?.keys.includes(`A${f.age}S7`) ? { S5: `A${f.age}S5`, S6: `A${f.age}S6`, S7: `A${f.age}S7` } : {}); if (f.age) { sfx.win(true); await announce({ title: AGE[f.age], value: f.mult ?? 1, money: false, note: `All prizes ×${f.mult}` }, 1700); } }
       if (f.level !== undefined && f.kind !== 'prize' && f.level > (prev?.level ?? 0) && !f.free) { setScene(f.level); tone(200, 0.6, 'sawtooth', 0.06, 0, 700); }
       setMult(f.bubbles ? 1 : f.mult ?? 1);
-      if (f.kind === 'spin') { if (i > 0) { e.start(); sfx.spin(); await wait(380); } await e.stop(f.grid!, f.coins); if (f.giant) { tone(70, 0.4, 'sawtooth', 0.14, 0.1, 40); await e.dropGiant(f.giant); } if (f.bubbles) { tone(600, 0.5, 'sine', 0.07, 0, 1200); if (model === 'empire') { tone(60, 0.5, 'sawtooth', 0.12, 0, 30); } await e.bubble(f.bubbles, model === 'empire'); setMult(f.mult ?? 1); await wait(250); } }
-      else if (f.kind === 'fall') {
+      if (f.kind === 'spin') { if (i > 0) { if (f.keep) { e.show([], f.keep.map((c): [number, number] => [c, 0])); tone(300, 0.5, 'sawtooth', 0.06, 0, 900); await wait(750); } e.start(f.keep); sfx.spin(); await wait(f.keep ? 700 : 380); } const own = f.giant?.name ? f.grid!.map((l, c) => (c >= f.giant!.c && c < f.giant!.c + f.giant!.size ? l.map((_, r) => KEYS[(c * 2 + r * 3 + i) % 7]) : l)) : f.grid!; await e.stop(own, f.coins); if (f.giant) { tone(70, 0.4, 'sawtooth', 0.14, 0.1, 40); await e.dropGiant(f.giant); if (f.giant.name) e.put(f.grid!); } if (f.bubbles) { tone(600, 0.5, 'sine', 0.07, 0, 1200); if (model === 'empire') { tone(60, 0.5, 'sawtooth', 0.12, 0, 30); } await e.bubble(f.bubbles, model === 'empire'); setMult(f.mult ?? 1); await wait(250); } }
+      else if (f.kind === 'turn') { tone(420, 0.4, 'triangle', 0.08, 0, 760); await (e as unknown as Rings).turn(f.grid!, f.ring!); sfx.stop(2); }
+      else if (f.kind === 'lift') {
+        e.show([], cellsOf(prev!.grid!, 'SCATTER')); sfx.win(true); await wait(900);
+        for (let k = f.from!; k <= f.at! && alive.current; k += 1) { setLift(k); beep(330 * 1.12 ** k, 0.14, 'triangle', 0.09); await wait(420 + k * 45); }
+        setBurst((x) => ({ id: x.id + 1, power: f.at! > 5 ? 3 : 1.5 })); await announce({ title: f.at === rules.prizes!.length - 1 ? 'Jackpot' : `Floor ${f.at! + 1}`, value: f.win, money: true, note: 'The lift stops here' }, 2400);
+      } else if (f.kind === 'fall') {
         const gone = prev!.gone ?? prev!.wins!.flatMap((w) => w.cells);
         if (prev!.hole) { tone(120, 0.7, 'sawtooth', 0.1, 0, 40); await e.suck(gone, prev!.hole); }
         if (prev!.blasts) { tone(90, 0.35, 'sawtooth', 0.12, 0, 40); await e.blast(prev!.blasts); }
@@ -172,7 +183,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
     }
     if (!alive.current) { settle(); return false; }
     setWin(res.payout); settle(); setHeld(null);
-    const tier = winTier(res.payout, stake); const special = inFree || res.frames.some((f) => ['hold', 'pick', 'step'].includes(f.kind));
+    const tier = winTier(res.payout, stake); const special = inFree || res.frames.some((f) => ['hold', 'pick', 'step', 'lift'].includes(f.kind));
     if (special && res.payout > 0) { setBurst((x) => ({ id: x.id + 1, power: 2 })); await announce({ title: inFree ? 'Free spins' : BIG[tier] || 'You win', value: res.payout, money: true, note: 'Total win' }, 3000); } else if (tier > 0) { await wait(500); setBurst((x) => ({ id: x.id + 1, power: 1 + tier })); await announce({ title: BIG[tier], value: res.payout, money: true }, 3400); }
     if (!alive.current) return false;
     if (res.frames.some((f) => f.kind === 'hold')) board.current?.set(last.current);
@@ -197,7 +208,7 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
       {rules.jackpots && <p>Jackpots: {Object.entries(rules.jackpots).map(([k, v]) => `${k} ${cash(v)}`).join(' · ')}</p>}
       {rules.wheel && <p>The wheel: {rules.wheel.map((v) => cash(v)).join(' · ')}. Every part has the same chance.</p>}
       {rules.bonusSpins > 0 && <p>{model === 'storm' ? `Three ${game.scatterName.toLowerCase()}s give ${rules.bonusSpins} free spins. ` : `${rules.bonusSpins} free spins. `}{freeNote}.</p>}
-      {rules.prizes && <p>{model === 'pick' ? 'The twelve prizes (with three symbols):' : model === 'map' ? 'The islands:' : 'The four monsters:'} {rules.prizes.map((v) => cash(v)).join(' · ')}</p>}
+      {rules.prizes && <p>{model === 'pick' ? 'The twelve prizes (with three symbols):' : model === 'map' ? 'The islands:' : model === 'tower' ? 'The ten floors:' : 'The four monsters:'} {rules.prizes.map((v) => cash(v)).join(' · ')}</p>}
       <p>Return to player: {game.rtp}% in the long run. The highest win of a round is limited by the house.</p>
       {game.lines > 1 && model !== 'twin' && <><h3>{game.lines} lines</h3><div className="s2-lines">{(game.paylines ?? []).map((l, i) => { const h = game.shape![0]; return <svg key={i} viewBox={`0 0 ${l.length * 22} ${h * 22}`} role="img" aria-label={`Line ${i + 1}`}>{l.flatMap((row, c) => Array.from({ length: h }, (_, r) => <rect key={`${c}${r}`} x={c * 22 + 2} y={r * 22 + 2} width="18" height="18" rx="5" fill={row === r ? '#ffc928' : 'rgba(255,255,255,.16)'} />))}</svg>; })}</div></>}
     </>
@@ -205,18 +216,19 @@ const ModelSlot: React.FC<Props> = ({ game, stakes, balance, balanceEur, account
   const plainBg = useMemo(() => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none"><defs><radialGradient id="a" cx=".5" cy=".38" r=".8"><stop offset="0" stop-color="${mix(a, '#ffffff', 0.12)}"/><stop offset=".45" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs><rect width="1600" height="900" fill="url(#a)"/></svg>`)}`, [a, b]);
   const wheel = rules.wheel?.map((v) => Math.round(v * stake * 100) / 100);
   return (
-    <SlotFrame onRetry={() => { setMsg(''); setLoaded(0); setTries((x) => x + 1); }} name={game.name} logo={art?.logo ? artUrl(`/slots/sym/${game.id}/logo.${art.ext}`) : undefined} bg={art?.bg ? artUrl(`/slots/sym/${game.id}/bg${scene && art.keys.includes(`bg${scene}`) ? scene : ''}.${art.ext}`) : plainBg} wideBg button={a} base={b} night={!!free}
+    <SlotFrame id={game.id} onRetry={() => { setMsg(''); setLoaded(0); setTries((x) => x + 1); }} name={game.name} logo={art?.logo ? artUrl(`/slots/sym/${game.id}/logo.${art.ext}`) : undefined} bg={art?.bg ? artUrl(`/slots/sym/${game.id}/bg${scene && art.keys.includes(`bg${scene}`) ? scene : ''}.${art.ext}`) : plainBg} wideBg button={a} base={b} night={!!free}
       counter={lives !== null ? `Respins ${lives}` : free ? `Free spin ${free.n} / ${free.of}` : undefined} loaded={loaded} icons={['S6', 'WILD', 'S7', 'SCATTER', 'S5'].map(pic).filter(Boolean)} facts={modelFacts(game)}
       currency={currency} onCurrency={accountCurrency === 'BOTH' ? (c) => { setCurrency(c); setStake(stakes[c][3] ?? stakes[c][0]); setWin(0); setMsg(''); } : undefined}
       wallet={wallet} shown={held ?? wallet} stake={stake} onStake={setStake} stakes={stakes[currency]} maxStake={currency === 'EUR' ? 10000000 : 100000000}
       win={win} msg={msg} onMsg={setMsg} busy={busy} spin={spin} hurry={() => { speed.current = 2.6; board.current?.setSpeed(2.6); }} banner={banner} skipBanner={skip} burst={burst} paytable={paytable}>
-      <div className={wheel ? 's2-split' : rules.jackpots ? 's2-full s2-side' : foe ? 's2-full s2-hunt' : 's2-full'}>{wheel && <Wheel segments={wheel} turn={turn} color={a} label={short} />}<canvas ref={canvas} role="img" aria-label="Board" /></div>
+      <div className={wheel ? 's2-split' : rules.jackpots ? 's2-full s2-side' : foe || model === 'tower' ? 's2-full s2-hunt' : 's2-full'}>{wheel && <Wheel segments={wheel} turn={turn} color={a} label={short} />}<canvas ref={canvas} role="img" aria-label="Board" /></div>
       {mult > 1 && <div className="s2-mult">×{mult}</div>}
       {rules.jackpots && <div className="s2-jack">{['GRAND', 'MAJOR', 'MINOR', 'MINI'].map((k) => <span key={k} data-k={k}>{k}<b>{short(rules.jackpots![k] * stake)}</b></span>)}</div>}
       {model === 'heads' && meter && <div className="s2-heads" role="img" aria-label={`${meter.got} of 7 heads cut`}>{Array.from({ length: 7 }, (_, i) => <img key={i} src={pic('S7')} alt="" className={i < meter.got ? 'cut' : ''} />)}</div>}
       {model === 'empire' && meter && <div className="s2-heads climb" role="img" aria-label={`Level ${meter.level + 1} of 3`}>{['Earth', 'Clouds', 'Throne'].map((n, i) => <span key={n} className={i <= meter.level ? 'on' : ''}>{n}</span>)}</div>}
       {model === 'castle' && !meter && towers > 0 && <div className="s2-meter"><img src={pic('SCATTER')} alt="" /><b>{towers} {towers === 1 ? 'tower' : 'towers'}</b></div>}
       {model === 'empire' && art?.keys.includes('L') && <><img className="s2-statue" src={artUrl(`/slots/sym/${game.id}/L.${art.ext}`)} alt="" /><img className="s2-statue r" src={artUrl(`/slots/sym/${game.id}/R.${art.ext}`)} alt="" /></>}
+      {model === 'tower' && <ol className="s2-tower" aria-label="The tower">{[...rules.prizes!].map((v, i) => [v, i]).reverse().map(([v, i]) => <li key={i} className={`${lift !== null && i <= lift ? 'on' : ''}${lift === i ? ' at' : ''}${i === rules.prizes!.length - 1 ? ' top' : ''}`}>{i === rules.prizes!.length - 1 && <small>Jackpot</small>}<b>{short(v * stake)}</b>{lift === i && <img src={pic('WILD')} alt="The lift" />}</li>)}</ol>}
       {fairy && <img className="s2-fairy" src={pic('S7')} alt="" />}
       {foe && <div className="s2-foe" role="img" aria-label={`Monster, life ${foe.hp} of ${foe.max}`}><div key={hit} className={hit ? "hit" : ""}>{art && <img src={artUrl(`/slots/sym/${game.id}/M${foe.level + 1}.${art.ext}`)} alt="" />}</div><i><u style={{ width: `${(foe.hp / foe.max) * 100}%` }} /></i><b>{foe.hp} / {foe.max}</b></div>}
       {sail && <div className="s2-sail" onClick={(ev) => ev.stopPropagation()}><h4>{sail.left > 0 ? `Throw: ${sail.roll} · ${sail.left} left` : `Throw: ${sail.roll}`}</h4><ol>{sail.path.map((v, i) => <li key={i} className={`${i === sail.at ? 'at' : ''}${sail.seen.includes(i) ? ' seen' : ''}${i === sail.path.length - 1 ? ' end' : ''}`}><img src={pic(i === sail.path.length - 1 ? 'S6' : 'SCATTER')} alt="" /><b>{short(v)}</b>{i === sail.at && <img className="ship" src={pic('S7')} alt="The ship is here" />}</li>)}</ol></div>}

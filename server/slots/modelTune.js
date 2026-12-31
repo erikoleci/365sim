@@ -243,5 +243,69 @@ export const TUNE = {
  "olympus-empire": {
   "t": 0.23175,
   "rtp": 91
+ },
+ "juicy-777-3d": {
+  "t": 0.20252,
+  "rtp": 94.7
+ },
+ "candy-reels-3d": {
+  "t": 3.8222,
+  "rtp": 94.5
+ },
+ "gummy-bear-party": {
+  "t": 0.55103,
+  "rtp": 95.6
+ },
+ "donut-heaven": {
+  "t": 0.037578,
+  "rtp": 95.5
+ },
+ "candy-gold-rush": {
+  "t": 3.404,
+  "rtp": 97.9
+ },
+ "piggy-fortune": {
+  "t": 0.6757,
+  "rtp": 97
+ },
+ "rainbow-sevens": {
+  "t": 0.026259,
+  "rtp": 94.6
+ },
+ "golden-fruits": {
+  "t": 2.6035,
+  "rtp": 95.4
+ },
+ "juice-splash": {
+  "t": 0.020541,
+  "rtp": 95.7
+ },
+ "gem-pop": {
+  "t": 0.54697,
+  "rtp": 95.9
+ },
+ "lucky-gifts": {
+  "t": 1.4175,
+  "rtp": 98.8
+ },
+ "sugar-kingdom": {
+  "t": 0.013662,
+  "rtp": 95.2
+ },
+ "giant-777": {
+  "t": 0.77143,
+  "rtp": 95.4
+ },
+ "royal-rings": {
+  "t": 1.7328,
+  "rtp": 94.3
+ },
+ "fluffy-giants": {
+  "t": 2.555,
+  "rtp": 95.3
+ },
+ "jackpot-tower": {
+  "t": 1.426,
+  "rtp": 94
  }
 };

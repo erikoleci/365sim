@@ -1,5 +1,6 @@
-// Slot sounds made in the browser with the Web Audio API (no audio files, so nothing to license). In the slots the
+// Small sounds made in the browser with the Web Audio API. A slot with its own recordings (slotAudio.ts) plays those instead. In the slots the
 // sound is on from the start, in the other games it is off until the player taps the speaker; both choices are remembered.
+import { cue, type Cue } from './slotAudio';
 let ctx: AudioContext | null = null;
 let key = 'slotSound';
 const saved = () => { try { const v = localStorage.getItem(key); return v === null ? key === 'slotsSoundOn' : v === '1'; } catch { return false; } };
@@ -20,7 +21,8 @@ function play(freq: number, dur: number, type: OscillatorType, vol: number, when
 }
 export const sfx = {
   click: () => tone(520, 0.05, 'square', 0.04),
-  spin: () => { for (let i = 0; i < 6; i += 1) tone(300 + i * 40, 0.06, 'triangle', 0.04, i * 0.07); },
-  stop: () => { tone(140, 0.12, 'sine', 0.12, 0, 70); tone(900, 0.03, 'square', 0.03); },
-  win: (big: boolean) => { const n = big ? [523, 659, 784, 1047, 1319] : [523, 659, 784]; n.forEach((f, i) => tone(f, 0.18, 'triangle', 0.09, i * 0.1)); },
+  spin: () => { if (cue('spin')) return; for (let i = 0; i < 6; i += 1) tone(300 + i * 40, 0.06, 'triangle', 0.04, i * 0.07); },
+  /** `reel`: every reel of a slot stops with its own tone. */
+  stop: (reel = 0) => { if (cue(`stop${reel % 5}` as Cue)) return; tone(140, 0.12, 'sine', 0.12, 0, 70); tone(900, 0.03, 'square', 0.03); },
+  win: (big: boolean) => { if (cue('win')) return; const n = big ? [523, 659, 784, 1047, 1319] : [523, 659, 784]; n.forEach((f, i) => tone(f, 0.18, 'triangle', 0.09, i * 0.1)); },
 };

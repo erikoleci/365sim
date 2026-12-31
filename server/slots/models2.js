@@ -235,3 +235,49 @@ export function empireRound(g, rng) {
   for (let i = 1; i <= n; i += 1) chain({ n: i, of: n });
   return { frames, freeSpins: n };
 }
+
+// 115. Three giant reels with one symbol each. When the first two are equal and nothing pays, the last one may turn once more. A star on
+// the middle reel lights the stage: free spins in which every win raises the multiplier.
+export function giantRound(g, rng) {
+  const one = (free, mult) => {
+    const grid = fresh(g, rng); const out = [spinFrame(g, grid, { mult, free })]; const base = grid[0][0] === WILD ? grid[1][0] : grid[0][0];
+    if (!out[0].win && base !== SCATTER && [WILD, base].includes(grid[1][0]) && rng(1000) < g.chance) out.push({ ...spinFrame(g, [grid[0], grid[1], [draw(g, 2, rng, true)]], { mult, free }), specials: 0, keep: [0, 1] });
+    return out;
+  };
+  const frames = one(null, 1); const n = frames[0].specials ? g.bonusSpins : 0; let mult = 2;
+  for (let i = 1; i <= n; i += 1) { const l = one({ n: i, of: n }, mult); frames.push(...l); if (l.some((f) => f.win > 0)) mult += 1; }
+  return { frames, freeSpins: n };
+}
+
+// 116. Three rings around one centre. A ray pays when its three places are equal. Sometimes, and in every free spin, a ring moves one
+// place on after the stop and everything is counted again.
+export function ringsRound(g, rng) {
+  const one = (free) => {
+    let grid = fresh(g, rng); const out = [spinFrame(g, grid, { free })]; const turns = free ? 2 : rng(1000) < g.turn ? 1 : 0;
+    for (let i = 0; i < turns; i += 1) { const ring = i ? 0 : 2; grid = grid.map((l, c) => (c === ring ? [draw(g, c, rng, true), ...l.slice(0, -1)] : l)); out.push({ ...spinFrame(g, grid, { free }), specials: 0, kind: 'turn', ring }); }
+    return out;
+  };
+  const frames = one(null); const n = freeCount(g, frames[0].specials);
+  for (let i = 1; i <= n; i += 1) frames.push(...one({ n: i, of: n }));
+  return { frames, freeSpins: n };
+}
+
+// 117. The three reels in the middle can come together as one: a symbol of 3 x 3 places. In the free spins they always do.
+export function megaRound(g, rng) {
+  const one = (free) => {
+    const grid = fresh(g, rng); if (!free && rng(1000) >= g.mega) return spinFrame(g, grid, { free });
+    const symbol = weighted([...PAY.map((s, i) => [s, g.megaWeights[i]]), [WILD, g.megaWeights[7]], ...(free ? [] : [[SCATTER, g.megaWeights[8]]])], rng);
+    return spinFrame(g, grid.map((l, c) => (c >= 1 && c <= 3 ? l.map(() => symbol) : l)), { free, giant: { c: 1, r: 0, size: 3, name: symbol } });
+  };
+  const frames = [one(null)]; const n = freeCount(g, frames[0].specials);
+  for (let i = 1; i <= n; i += 1) frames.push(one({ n: i, of: n }));
+  return { frames, freeSpins: n };
+}
+
+// 118. The buttons call the lift: two of them start it on the first floor, every one more a floor higher. On each floor it is drawn
+// whether it goes on; where it stops, that floor pays. The top floor is the jackpot.
+export function towerRound(g, rng) {
+  const frames = [spinFrame(g, fresh(g, rng))]; const n = frames[0].specials;
+  if (n >= 2) { let at = Math.min(g.prizes.length - 1, n - 2); while (at < g.prizes.length - 1 && rng(1000) < g.lift) at += 1; frames.push({ kind: 'lift', from: Math.min(g.prizes.length - 1, n - 2), at, win: g.prizes[at] }); }
+  return { frames, freeSpins: 0 };
+}

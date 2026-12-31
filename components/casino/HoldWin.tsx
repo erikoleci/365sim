@@ -78,7 +78,7 @@ const HoldWin: React.FC<Props> = ({ onSetBalance, userBalance }) => {
     </>
   );
   return (
-    <SlotFrame name="Hold & Win" logo={artUrl('/slots/hold-win/logo.webp')} bg={artUrl('/slots/hold-win/bg.webp')} wideBg button="#d3202b" base="#12041f" night={bonus}
+    <SlotFrame id="hold-win" name="Hold & Win" logo={artUrl('/slots/hold-win/logo.webp')} bg={artUrl('/slots/hold-win/bg.webp')} wideBg button="#d3202b" base="#12041f" night={bonus}
       counter={bonus ? `Respins ${lives} / ${maxLives}` : note || undefined} loaded={loaded} icons={[COIN, COIN, COIN]} facts={['5 × 3', `${min}+ coins start the bonus`, `${maxLives} respins`, `Full board +${full}×`]}
       currency="ALL" wallet={userBalance} shown={held ?? userBalance} stake={stake} onStake={setStake} stakes={STAKES} maxStake={100000000}
       win={win} msg={msg} onMsg={setMsg} busy={busy} spin={spin} hurry={() => { pace.current = 0.35; }} banner={banner} skipBanner={skip} burst={burst} paytable={paytable}>

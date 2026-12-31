@@ -4,6 +4,7 @@ import StakeInput from '../StakeInput';
 import { inSlot, soundOn, setSound, sfx } from '../slotSound';
 import { startSlotMusic, stopSlotMusic } from '../slotMusic';
 import { holdMusic } from '../casinoMusic';
+import { closeSlotAudio, cue, openSlotAudio, playSlotAudio, slotMusic } from '../slotAudio';
 import { useLiteMode } from '../../../utils/liteMode';
 import Sparks from './Sparks';
 import SlotBg from './SlotBg';
@@ -44,7 +45,7 @@ export function useBanner() {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; skip.current?.(); }; }, []);
   const announce = async (b: Banner, ms: number) => {
-    setBanner(b);
+    cue(b.money ? 'big' : 'bonus'); setBanner(b);
     await new Promise<void>((done) => { const t = window.setTimeout(done, ms); skip.current = () => { window.clearTimeout(t); done(); }; });
     skip.current = null; if (alive.current) setBanner(null);
   };
@@ -57,6 +58,7 @@ interface Props {
   night?: boolean; counter?: string;
   /** pictures loaded, 0..1; the game can start at 1 */ loaded: number;
   icons: string[]; facts: string[];
+  /** The game: its own music and effects. */ id: string;
   currency: Cur; onCurrency?: (c: Cur) => void;
   wallet: number; shown: number; stake: number; onStake: (n: number) => void; stakes: number[]; maxStake: number;
   win: number; msg: string; /** The pictures did not come: load them again. */ onRetry?: () => void; onMsg: (m: string) => void; busy: boolean;
@@ -75,7 +77,12 @@ const SlotFrame: React.FC<Props> = (p) => {
   const [auto, setAuto] = useState(0);
   const [panel, setPanel] = useState<'' | 'pay' | 'bet' | 'auto'>('');
   const [snd, setSnd] = useState(() => { inSlot(true); return soundOn(); });
-  useEffect(() => { inSlot(true); holdMusic(true); return () => { stopSlotMusic(); inSlot(false); holdMusic(false); }; }, []);
+  // The recordings of the game come after its pictures; without them the small live music plays.
+  const live = useRef(false); const heard = useRef({ started: false, snd: false }); const inside = p.loaded >= 1;
+  useEffect(() => { inSlot(true); holdMusic(true); return () => { stopSlotMusic(); closeSlotAudio(); inSlot(false); holdMusic(false); }; }, []);
+  useEffect(() => { if (inside) { live.current = false; openSlotAudio(p.id, () => { live.current = true; if (heard.current.started && heard.current.snd) startSlotMusic(p.name); }); } }, [inside, p.id, p.name]);
+  useEffect(() => { heard.current = { started, snd }; if (started) playSlotAudio(snd); }, [started, snd]);
+  useEffect(() => { if (started) slotMusic(p.night ? 'free' : 'base'); }, [started, p.night]);
   const lite = useLiteMode();
   const holdTimer = useRef(0);
   const heldSpin = useRef(false);
@@ -90,7 +97,7 @@ const SlotFrame: React.FC<Props> = (p) => {
     const t = window.setInterval(() => { const v = Math.min(100, Math.round(Math.min(loaded.current, (Date.now() - t0) / LOAD_MS) * 100)); setBar(v); if (v >= 100) window.clearInterval(t); }, 50);
     return () => { alive.current = false; window.clearInterval(t); if (wentFull.current && document.fullscreenElement) { try { window.screen.orientation.unlock(); } catch { /* ignore */ } void document.exitFullscreen().catch(() => {}); } };
   }, []);
-  const begin = () => { if (!started && !ready && msg && p.onRetry) { p.onRetry(); return; } if (!ready || started) return; sfx.click(); setStarted(true); if (soundOn()) startSlotMusic(p.name); void goLandscape().then((on) => { wentFull.current = on; if (on && !alive.current) void document.exitFullscreen().catch(() => {}); }); };
+  const begin = () => { if (!started && !ready && msg && p.onRetry) { p.onRetry(); return; } if (!ready || started) return; sfx.click(); setStarted(true); if (soundOn()) { playSlotAudio(true); cue('intro'); if (live.current) startSlotMusic(p.name); } void goLandscape().then((on) => { wentFull.current = on; if (on && !alive.current) void document.exitFullscreen().catch(() => {}); }); };
 
   const go = async (quick: boolean) => {
     if (busy || !started) return;
@@ -141,7 +148,7 @@ const SlotFrame: React.FC<Props> = (p) => {
 
       <div className="s2-bar">
         <div className="s2-tools">
-          <button type="button" className="s2-sq" aria-label={snd ? 'Sound off' : 'Sound on'} onClick={() => { setSound(!snd); setSnd(!snd); if (snd) stopSlotMusic(); else startSlotMusic(p.name); }}><Icon d={snd ? I.on : I.off} /></button>
+          <button type="button" className="s2-sq" aria-label={snd ? 'Sound off' : 'Sound on'} onClick={() => { setSound(!snd); setSnd(!snd); if (snd) stopSlotMusic(); else if (live.current) startSlotMusic(p.name); }}><Icon d={snd ? I.on : I.off} /></button>
           <button type="button" className="s2-sq" aria-label="Paytable and rules" onClick={() => toggle('pay')}><Icon d={I.menu} /></button>
         </div>
         <div className="s2-left">

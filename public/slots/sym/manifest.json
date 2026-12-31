@@ -159,6 +159,38 @@
   "bg": true,
   "logo": true
  },
+ "candy-gold-rush": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "candy-reels-3d": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "chocolate-river": {
   "keys": [
    "S1",
@@ -351,6 +383,22 @@
   "bg": true,
   "logo": true
  },
+ "donut-heaven": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "dragon-forge": {
   "keys": [
    "S1",
@@ -495,6 +543,22 @@
   "bg": true,
   "logo": true
  },
+ "fluffy-giants": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "football-fever": {
   "keys": [
    "S1",
@@ -559,7 +623,39 @@
   "bg": true,
   "logo": true
  },
+ "gem-pop": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "ghost-hotel": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "giant-777": {
   "keys": [
    "S1",
    "S2",
@@ -639,6 +735,22 @@
   "bg": true,
   "logo": true
  },
+ "golden-fruits": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "golden-koi": {
   "keys": [
    "S1",
@@ -669,6 +781,22 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "gummy-bear-party": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "hall-of-legends": {
@@ -735,6 +863,22 @@
   "bg": true,
   "logo": true
  },
+ "jackpot-tower": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "jelly-pop": {
   "keys": [
    "S1",
@@ -781,6 +925,38 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "juice-splash": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "juicy-777-3d": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "jungle-safari": {
@@ -873,6 +1049,22 @@
    "LANTERN",
    "SCATTER",
    "TIGER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "lucky-gifts": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
    "WILD"
   ],
   "ext": "webp",
@@ -1160,6 +1352,22 @@
   "bg": true,
   "logo": true
  },
+ "piggy-fortune": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "pirate-treasure": {
   "keys": [
    "S1",
@@ -1174,6 +1382,22 @@
   ],
   "ext": "webp",
   "bg": false,
+  "logo": true
+ },
+ "rainbow-sevens": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
   "logo": true
  },
  "retro-diner": {
@@ -1288,6 +1512,22 @@
   "bg": true,
   "logo": true
  },
+ "royal-rings": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
  "samurai-blade": {
   "keys": [
    "S1",
@@ -1353,6 +1593,22 @@
   "logo": true
  },
  "storm-chasers": {
+  "keys": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5",
+   "S6",
+   "S7",
+   "SCATTER",
+   "WILD"
+  ],
+  "ext": "webp",
+  "bg": true,
+  "logo": true
+ },
+ "sugar-kingdom": {
   "keys": [
    "S1",
    "S2",
