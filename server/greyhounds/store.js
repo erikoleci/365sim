@@ -23,11 +23,11 @@ export async function setAccess(mode) {
 export const canSee = async (role) => canOpenCasino(await getAccess(), role);
 /** The super admin can look at the game with a single video, marked or not, before the library is big enough to play. */
 export async function previewVideo(round) {
-  const { rows } = await pool.query('SELECT file, finish, start_ms, end_ms FROM greyhound_videos ORDER BY id');
+  const { rows } = await pool.query('SELECT file, finish, start_ms, end_ms, cover_top FROM greyhound_videos ORDER BY id');
   return rows.length ? rows[round % rows.length] : null;
 }
 export async function activeVideos() {
-  const { rows } = await pool.query('SELECT id, file, finish, start_ms, end_ms FROM greyhound_videos WHERE active ORDER BY id');
+  const { rows } = await pool.query('SELECT id, file, finish, start_ms, end_ms, cover_top FROM greyhound_videos WHERE active ORDER BY id');
   return rows;
 }
 

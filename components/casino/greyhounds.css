@@ -2,14 +2,15 @@
 @media(min-width:900px){.gh.gh.gh{grid-template-columns:1.25fr 1fr;grid-template-rows:auto 1fr}.gh-r{grid-row:1/3;grid-column:2}}
 .gh-screen{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:linear-gradient(#5cc0f2 0 38%,#2fa35a 38% 46%,#e6b877 46%)}
 .gh-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0d2a18}
+.gh-cover{position:absolute;left:0;right:0;top:0;background:#0d2a18}
 .gh-over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;color:#fff;text-shadow:0 2px 6px #0008}
 .gh-over b{font-size:clamp(40px,11vw,76px);line-height:1;font-variant-numeric:tabular-nums}
 .gh-res{position:absolute;left:0;right:0;bottom:0;background:#0f8a4bee;color:#fff;padding:8px;display:flex;gap:6px;align-items:center;justify-content:center;font-weight:800;flex-wrap:wrap}
 .gh-tag{position:absolute;top:8px;left:8px;background:#fffd;color:#16301f;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}
 .gh-snd{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;background:#fffd;font-size:17px}
 .gh-t{font-style:normal;display:inline-flex;width:26px;height:26px;border-radius:6px;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#fff;border:1px solid #0003;flex:none}
-.gh-t[data-t="1"]{background:#d92027}.gh-t[data-t="2"]{background:#1e5fc4}.gh-t[data-t="3"]{background:#fff;color:#111}.gh-t[data-t="4"]{background:#1b1b1b}.gh-t[data-t="5"]{background:#ef7d1a}
-.gh-t[data-t="6"]{background:repeating-linear-gradient(#111 0 4px,#fff 4px 8px);color:#d92027;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.gh-t[data-t="1"]{background:#d92027}.gh-t[data-t="3"]{background:#fff;color:#111}.gh-t[data-t="4"]{background:#1e5fc4}.gh-t[data-t="5"]{background:#f5d312;color:#111}.gh-t[data-t="6"]{background:#0b7a3b}.gh-t[data-t="7"]{background:#1b1b1b;color:#f5d312}.gh-t[data-t="8"]{background:#f06aa8;color:#111}
+.gh-t[data-t="2"]{background:repeating-linear-gradient(#111 0 4px,#fff 4px 8px);color:#d92027;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .gh-box{background:#fff;border-radius:12px;padding:10px;box-shadow:0 1px 4px #0002}
 .gh-box h4{font-weight:800;margin:0 0 6px;font-size:14px}
 .gh-odd{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;width:100%;padding:4px 10px;border-radius:9px;background:#f1f8ee;border:2px solid #d5e8cf;font-weight:800}

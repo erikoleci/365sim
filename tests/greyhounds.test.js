@@ -32,8 +32,8 @@ describe('greyhound videos: clock and rules', () => {
   });
   it('the longest video ends inside its own round', () => { expect(g.finishedAt(5, { s: 0, e: g.MAX_LEN_MS })).toBeLessThan(6 * g.CYCLE_MS); });
   it('bets and finishing orders', () => {
-    expect(['1', '6', '1-2'].every(g.validBetKey)).toBe(true); expect(['0', '7', '1-1', '12', '1-2-3', '__proto__'].some(g.validBetKey)).toBe(false);
-    expect(g.validFinish([3, 1, 2, 6, 5, 4])).toBe(true); expect(g.validFinish([1, 1, 2, 3, 4, 5])).toBe(false);
+    expect(['1', '8', '1-2', '7-8'].every(g.validBetKey)).toBe(true); expect(['0', '9', '1-9', '1-1', '12', '1-2-3', '__proto__'].some(g.validBetKey)).toBe(false);
+    expect(g.validFinish([3, 1, 2, 6, 5, 4])).toBe(true); expect(g.validFinish([8, 3])).toBe(true); for (const f of [[1, 1, 2, 3, 4, 5], [4], [], [1, 9], ['1', 2], 'ab']) expect(g.validFinish(f)).toBe(false);
     expect(g.wins('3', [3, 1, 2, 6, 5, 4])).toBe(true); expect(g.wins('3-1', [3, 1, 2, 6, 5, 4])).toBe(true); expect(g.wins('1-3', [3, 1, 2, 6, 5, 4])).toBe(false);
   });
   it('recent videos are left out, unless too few would remain', () => {
@@ -41,6 +41,10 @@ describe('greyhound videos: clock and rules', () => {
   });
 });
 
-it('preview: example odds for all six dogs, the same during one round', () => {
-  const o = g.previewOdds(1635191, 0.7); expect(g.TRAPS.every((t) => o[t] > 1)).toBe(true); expect(Object.keys(o)).toHaveLength(36); expect(g.previewOdds(1635191, 0.7)).toEqual(o);
+it('preview: example odds for all eight dogs, the same during one round', () => {
+  const o = g.previewOdds(1635191, 0.7); expect(g.TRAPS.every((t) => o[t] > 1)).toBe(true); expect(Object.keys(o)).toHaveLength(64); expect(g.previewOdds(1635191, 0.7)).toEqual(o);
+});
+
+it('the same videos get other odds in the next race', () => {
+  const odds = Array.from({ length: 20 }, () => g.oddsFor(g.buildRace(lib, rnd).chances, 0.7)); expect(new Set(odds.map((o) => o['1'])).size).toBeGreaterThan(15);
 });

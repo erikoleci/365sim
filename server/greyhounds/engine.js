@@ -3,7 +3,7 @@
 // Every race has its own strength per trap. A video's chance follows from the strengths of the dogs that finish 1st and 2nd in it, and
 // the odds come from the chances of the videos that can really be drawn - so odds x chance = RTP for every bet, whatever the library holds.
 // The video is drawn only after betting has closed and never looks at the bets.
-export const TRAPS = [1, 2, 3, 4, 5, 6];
+export const TRAPS = [1, 2, 3, 4, 5, 6, 7, 8];
 export const BET_MS = 60000;      // countdown before the start
 export const CLOSE_MS = 4000;     // betting closes this long before the start
 export const RACE_MS = 50000;     // room for the video and the result
@@ -21,15 +21,16 @@ export const bettingOpen = (round, now = Date.now()) => now >= round * CYCLE_MS 
 export const drawAllowed = (round, now = Date.now()) => now >= startOf(round) - CLOSE_MS;
 export const finishedAt = (round, picked) => startOf(round) + (picked.e - picked.s) + 700;
 
-export const validFinish = (f) => Array.isArray(f) && f.length === 6 && [...f].sort((a, b) => a - b).join() === '1,2,3,4,5,6';
-export const validBetKey = (k) => /^[1-6]$/.test(k) || (/^[1-6]-[1-6]$/.test(k) && k[0] !== k[2]);
+/** The first places of a race, best first. Bets are on the 1st and the 2nd, so those two are enough; the rest is written when it is known. */
+export const validFinish = (f) => Array.isArray(f) && f.length >= 2 && f.length <= 8 && f.every((n) => TRAPS.includes(n)) && new Set(f).size === f.length;
+export const validBetKey = (k) => /^[1-8]$/.test(k) || (/^[1-8]-[1-8]$/.test(k) && k[0] !== k[2]);
 export const wins = (key, finish) => (key.length === 1 ? finish[0] === Number(key) : `${finish[0]}-${finish[1]}` === key);
 
 export function libraryReady(videos) {
   return videos.length >= MIN_VIDEOS && new Set(videos.map((v) => v.finish[0])).size >= MIN_WINNERS;
 }
 
-/** videos: [{ id, file, finish, start_ms, end_ms }] -> { pool: [{ id, f, o, s, e, w }], chances: { '1': p, '1-2': p, ... } }; w are whole numbers. */
+/** videos: [{ id, file, finish, start_ms, end_ms, cover_top }] -> { pool: [{ id, f, o, s, e, c, w }], chances: { '1': p, '1-2': p, ... } }; w are whole numbers. */
 export function buildRace(videos, rnd) {
   const strength = {}; TRAPS.forEach((t) => { strength[t] = 0.7 + rnd() ** 1.3; });
   const sum = TRAPS.reduce((a, t) => a + strength[t], 0);
@@ -38,7 +39,7 @@ export function buildRace(videos, rnd) {
   const same = {}; videos.forEach((v) => { same[pairOf(v)] = (same[pairOf(v)] || 0) + 1; });
   const pool = videos.map((v) => {
     const [a, b] = v.finish; const pair = (p(a) * p(b)) / (1 - p(a));
-    return { id: Number(v.id), f: v.file, o: v.finish, s: v.start_ms, e: v.end_ms, w: Math.max(1, Math.round((pair / same[pairOf(v)]) * 1e7)) };
+    return { id: Number(v.id), f: v.file, o: v.finish, s: v.start_ms, e: v.end_ms, c: v.cover_top || 0, w: Math.max(1, Math.round((pair / same[pairOf(v)]) * 1e7)) };
   });
   const total = pool.reduce((a, v) => a + v.w, 0);
   const chances = {};

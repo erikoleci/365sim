@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import './greyhounds.css';
 
 interface Props { onSetBalance: (balance: number) => void; userBalance: number; onClose: () => void }
+export const TRAPS = [1, 2, 3, 4, 5, 6, 7, 8];
 const CHIPS = [10, 50, 100, 200, 500, 1000];
 export const Trap: React.FC<{ n: number }> = ({ n }) => <span className="gh-t" data-t={n}>{n}</span>;
 const L = (n: number) => `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L`;
@@ -73,6 +74,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
       <div>
         <div className="gh-screen">
           {video && <video ref={vid} key={s.round} src={mediaUrl(video.url)} muted={muted} playsInline preload="auto" style={{ visibility: started ? 'visible' : 'hidden' }} />}
+          {started && !!video?.cover && <div className="gh-cover" style={{ height: `${video.cover}%` }} />}
           {!started && <div className="gh-over"><span>{before ? t('Gara nis pas') : t('Bastet u mbyllën')}</span><b>{left}</b></div>}
           <span className="gh-tag">{t('Gara')} #{s.round} · {t('video e regjistruar')}</span>
           {started && <button type="button" className="gh-snd" onClick={() => setMuted(!muted)} aria-label={muted ? t('Ndize zërin') : t('Fike zërin')}>{muted ? '🔇' : '🔊'}</button>}
@@ -84,9 +86,9 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
 
       <div className="gh-r gh-box">
         <h4>{t('Fituesi')}</h4>
-        <div className="gh-wins">{[1, 2, 3, 4, 5, 6].map((n) => odd(String(n)))}</div>
+        <div className="gh-wins">{TRAPS.map((n) => odd(String(n)))}</div>
         <h4 style={{ marginTop: 12 }}>{t('Dyshja: i pari dhe i dyti, sipas radhës')}</h4>
-        <div className="gh-pairs">{[1, 2, 3, 4, 5, 6].flatMap((a) => [1, 2, 3, 4, 5, 6].filter((b) => b !== a && s.odds[`${a}-${b}`]).map((b) => odd(`${a}-${b}`)))}</div>
+        <div className="gh-pairs">{TRAPS.flatMap((a) => TRAPS.filter((b) => b !== a && s.odds[`${a}-${b}`]).map((b) => odd(`${a}-${b}`)))}</div>
         <div className="gh-chips" role="group" aria-label={t('Shuma')}>{CHIPS.map((c) => <button key={c} type="button" aria-pressed={chip === c} onClick={() => setChip(c)}>{c}</button>)}{total > 0 && <button type="button" style={{ background: '#777' }} onClick={() => setDraft({})}>{t('Hiq')}</button>}</div>
         <button type="button" className="gh-go" disabled={!open || busy || total < s.minBet || total > userBalance} onClick={place}>{s.preview ? t('Provë: bastet nuk merren') : !open ? t('Prit garën tjetër') : total > userBalance ? t('Nuk ke kredit të mjaftueshëm') : total ? `${t('Vendos')} ${L(total)}` : t('Zgjidh qenin')}</button>
         <div className="gh-msg" role="status">{msg}</div>

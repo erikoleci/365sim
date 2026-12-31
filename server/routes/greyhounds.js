@@ -39,7 +39,7 @@ greyhoundGame.get('/state', async (req, res) => {
     return res.json({
       ready: true, preview: true, serverNow: now, round, startAt: eng.startOf(round), closeAt: eng.startOf(round) - eng.CLOSE_MS, nextAt: (round + 1) * eng.CYCLE_MS,
       betting: false, rtp, minBet, odds: eng.previewOdds(round, rtp), balance, results: [], tickets: [],
-      video: eng.drawAllowed(round, now) ? { url: `/media/greyhounds/${v.file}`, from: s / 1000, to: e / 1000 } : null,
+      video: eng.drawAllowed(round, now) ? { url: `/media/greyhounds/${v.file}`, from: s / 1000, to: e / 1000, cover: v.cover_top } : null,
       order: v.finish.length && now >= eng.finishedAt(round, { s, e }) ? v.finish : null,
     });
   }
@@ -56,7 +56,7 @@ greyhoundGame.get('/state', async (req, res) => {
     ready: true, serverNow: now, round, startAt: eng.startOf(round), closeAt: eng.startOf(round) - eng.CLOSE_MS, nextAt: (round + 1) * eng.CYCLE_MS,
     betting: eng.bettingOpen(round, now), rtp, minBet, odds: eng.oddsFor(race.chances, rtp), balance, results,
     // The video may load a few seconds early: betting is already closed. The result itself is sent when the video has ended.
-    video: picked ? { url: `/media/greyhounds/${picked.f}`, from: picked.s / 1000, to: picked.e / 1000 } : null,
+    video: picked ? { url: `/media/greyhounds/${picked.f}`, from: picked.s / 1000, to: picked.e / 1000, cover: picked.c || 0 } : null,
     order: over ? picked.o : null,
     tickets: mine.map((r) => { const st = JSON.parse(r.state); return { id: r.id, round: st.round, bets: st.bets, odds: st.odds, stake: Number(r.stake), payout: Number(r.payout ?? 0), open: r.status === 'PLAYING', order: r.result ? JSON.parse(r.result).order : null, at: Number(r.created_at) }; }),
   });
@@ -67,7 +67,7 @@ greyhoundGame.post('/bet', async (req, res) => {
   if (!Number.isInteger(round) || round !== eng.roundNo() || !eng.bettingOpen(round)) return res.status(400).json({ error: 'Betting is closed for this race', code: 'CLOSED' });
   if (!bets || typeof bets !== 'object' || Array.isArray(bets)) return res.status(400).json({ error: 'At least one bet is required' });
   const entries = Object.entries(bets);
-  if (!entries.length || entries.length > 36) return res.status(400).json({ error: 'At least one bet is required' });
+  if (!entries.length || entries.length > 64) return res.status(400).json({ error: 'At least one bet is required' });
   const race = await store.getRace(round);
   if (!race) return res.status(400).json({ error: 'Betting is closed for this race', code: 'CLOSED' });
   const { rtp, minBet, maxBet } = await getProfile(store.GAME, siteOfReq(req));
@@ -90,7 +90,7 @@ greyhoundGame.post('/bet', async (req, res) => {
 export const greyhoundAdmin = express.Router();
 greyhoundAdmin.use(requireAuth, (req, res, next) => (isSuperAdmin(req.user?.role) ? next() : res.status(403).json({ error: 'Super admin access required' })));
 
-const view = (v) => ({ id: Number(v.id), url: `/media/greyhounds/${v.file}`, title: v.title, source: v.source, finish: v.finish, startMs: v.start_ms, endMs: v.end_ms, active: v.active, size: Number(v.size_bytes) });
+const view = (v) => ({ id: Number(v.id), url: `/media/greyhounds/${v.file}`, title: v.title, source: v.source, finish: v.finish, startMs: v.start_ms, endMs: v.end_ms, coverTop: v.cover_top, active: v.active, size: Number(v.size_bytes) });
 async function overview() {
   const { rows } = await pool.query('SELECT * FROM greyhound_videos ORDER BY active, id DESC');
   const on = rows.filter((v) => v.active);
@@ -131,15 +131,16 @@ greyhoundAdmin.patch('/videos/:id', async (req, res) => {
   const old = view(rows[0]); const b = req.body || {};
   const v = { ...old };
   for (const f of ['title', 'source']) if (typeof b[f] === 'string') v[f] = b[f].trim().slice(0, 200);
-  for (const f of ['startMs', 'endMs']) if (Number.isInteger(b[f])) v[f] = b[f];
+  for (const f of ['startMs', 'endMs', 'coverTop']) if (Number.isInteger(b[f])) v[f] = b[f];
   if (Array.isArray(b.finish)) v.finish = b.finish;
   if (typeof b.active === 'boolean') v.active = b.active;
-  if (v.finish.length && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Radha duhet të ketë numrat 1 deri në 6, secilin një herë' });
+  if (v.finish.length && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Shëno të paktën të parin dhe të dytin, me numra 1 deri në 8, secilin një herë' });
   const file = path.join(store.DIR, rows[0].file); const len = fs.existsSync(file) ? store.mp4Length(file) : 0;
   if (v.startMs < 0 || v.endMs > len + 50 || v.endMs - v.startMs < eng.MIN_LEN_MS || v.endMs - v.startMs > eng.MAX_LEN_MS) return res.status(400).json({ error: `Pjesa që luhet duhet të jetë ${eng.MIN_LEN_MS / 1000}-${eng.MAX_LEN_MS / 1000} sekonda, brenda videos` });
-  if (v.active && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Shëno radhën e plotë para se ta aktivizosh' });
+  if (v.coverTop < 0 || v.coverTop > 40) return res.status(400).json({ error: 'Shiriti i mbuluar duhet të jetë 0-40% e lartësisë' });
+  if (v.active && !eng.validFinish(v.finish)) return res.status(400).json({ error: 'Shëno të parin dhe të dytin para se ta aktivizosh' });
   if (v.active && !v.source) return res.status(400).json({ error: 'Shkruaj nga kush është videoja dhe kush ta ka dhënë lejen' });
-  const { rows: up } = await pool.query('UPDATE greyhound_videos SET title=$2, source=$3, finish=$4, start_ms=$5, end_ms=$6, active=$7 WHERE id=$1 RETURNING *', [old.id, v.title, v.source, v.finish, v.startMs, v.endMs, v.active]);
+  const { rows: up } = await pool.query('UPDATE greyhound_videos SET title=$2, source=$3, finish=$4, start_ms=$5, end_ms=$6, active=$7, cover_top=$8 WHERE id=$1 RETURNING *', [old.id, v.title, v.source, v.finish, v.startMs, v.endMs, v.active, v.coverTop]);
   logAudit(req.user, 'GREYHOUND_VIDEO_SET', null, { id: old.id, before: { finish: old.finish, active: old.active }, after: { finish: v.finish, active: v.active } }).catch(() => {});
   res.json(view(up[0]));
 });
