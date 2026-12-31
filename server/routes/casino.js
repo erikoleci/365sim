@@ -47,7 +47,6 @@ import * as dogEngine from '../dogs.js';
 import * as liveDogs from '../liveDogs.js';
 import * as liveCrash from '../liveCrash.js';
 import * as liveKeno from '../liveKeno.js';
-import { greyhoundGame } from './greyhounds.js';
 import { canSee as canSeeGreyhounds } from '../greyhounds/store.js';
 import { normalizeCurrency, walletColumn, accountCurrencyOf, allowsCurrency, accountCurrencyError } from '../ledger.js';
 import { ALL_SLOTS, getAnySlot, playAnySlot, publicSlot, mayOpenSlot } from '../slots/all.js';
@@ -1412,8 +1411,6 @@ function registerLiveRace({ path, game, engine }) {
 }
 registerLiveRace({ path: 'live-dogs', game: 'livedogs', engine: liveDogs });
 
-// GREYHOUNDS ON RECORDED VIDEOS (server/greyhounds, server/routes/greyhounds.js)
-router.use('/greyhounds', greyhoundGame);
 
 // =====================================================================
 // LIVE CRASH: shared rocket every 40 s (server/liveCrash.js)

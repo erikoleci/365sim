@@ -8,9 +8,10 @@ interface NavbarProps {
   currentUser: User;
   onLogout: () => void;
   onOpenAdmin: () => void;
-  currentView: 'sports' | 'casino';
+  currentView: 'sports' | 'casino' | 'dogs';
   casinoEnabled?: boolean;
-  onNavigate: (view: 'sports' | 'casino') => void;
+  dogsEnabled?: boolean;
+  onNavigate: (view: 'sports' | 'casino' | 'dogs') => void;
   onGoHome: () => void;
   onGoLive: () => void;
   onGoResults: () => void;
@@ -22,7 +23,7 @@ interface NavbarProps {
   onOpenMenu?: () => void;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ currentUser, onLogout, onOpenAdmin, currentView, casinoEnabled = false, onNavigate, onGoHome, onGoLive, onGoResults, onGoSoccer, activeTab, liveCount, resultsCount, onOpenMenu }) => {
+const Navbar: React.FC<NavbarProps> = ({ currentUser, onLogout, onOpenAdmin, currentView, casinoEnabled = false, dogsEnabled = false, onNavigate, onGoHome, onGoLive, onGoResults, onGoSoccer, activeTab, liveCount, resultsCount, onOpenMenu }) => {
   const { t } = useI18n();
   const [casinoPage, setCasinoPage] = React.useState<'lobby' | 'slots'>('lobby'); // CasinoHub listens to 'casino-page'
   React.useEffect(() => { if (currentView === 'sports') setCasinoPage('lobby'); }, [currentView]);
@@ -53,6 +54,14 @@ const Navbar: React.FC<NavbarProps> = ({ currentUser, onLogout, onOpenAdmin, cur
                 className={`cursor-pointer transition-opacity ${currentView === 'casino' ? 'text-white opacity-100 font-bold border-b-2 border-brand-yellow' : 'hover:text-white opacity-70'}`}
             >
                 CASINO
+            </span>
+            )}
+            {dogsEnabled && (
+            <span 
+                onClick={() => onNavigate('dogs')}
+                className={`cursor-pointer transition-opacity ${currentView === 'dogs' ? 'text-white opacity-100 font-bold border-b-2 border-brand-yellow' : 'hover:text-white opacity-70'}`}
+            >
+                DOG RACE
             </span>
             )}
           </div>
@@ -106,6 +115,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentUser, onLogout, onOpenAdmin, cur
            )}
            <span onClick={() => onNavigate('sports')} className={currentView === 'sports' ? 'text-white' : 'text-brand-text/60'}>SPORTS</span>
            {casinoEnabled && <span onClick={() => onNavigate('casino')} className={currentView === 'casino' ? 'text-white' : 'text-brand-text/60'}>CASINO</span>}
+           {dogsEnabled && <span onClick={() => onNavigate('dogs')} className={`whitespace-nowrap ${currentView === 'dogs' ? 'text-white' : 'text-brand-text/60'}`}>DOG RACE</span>}
            <span className="w-px h-4 bg-brand-divider" aria-hidden="true" />
          </div>
          {currentView === 'sports' ? (
@@ -121,7 +131,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentUser, onLogout, onOpenAdmin, cur
                  </button>
                  <button onClick={onGoSoccer} aria-current={activeTab === 'soccer' ? 'page' : undefined} className={`cursor-pointer transition-colors hover:text-brand-accent ${activeTab === 'soccer' ? 'font-bold text-white' : ''}`}>Soccer</button>
              </div>
-         ) : (
+         ) : currentView === 'casino' && (
              <div className="flex gap-3 sm:gap-6 text-[11px] sm:text-xs text-brand-textMuted whitespace-nowrap">
                  {(['lobby', 'slots'] as const).map((v) => <button key={v} onClick={() => { setCasinoPage(v); window.dispatchEvent(new CustomEvent('casino-page', { detail: v })); }} aria-current={casinoPage === v ? 'page' : undefined} className={`cursor-pointer hover:text-brand-yellow ${casinoPage === v ? 'text-white font-bold' : ''}`}>{v === 'lobby' ? 'Lobby' : 'Slots'}</button>)}
              </div>

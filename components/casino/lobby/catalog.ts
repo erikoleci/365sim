@@ -1,6 +1,6 @@
 // Catalog of the casino lobby: what each tile shows. Game keys, routing and access keys are unchanged (see CasinoHub).
 export type Category = 'all' | 'slots' | 'live' | 'table' | 'instant' | 'race';
-export type GameKey = 'slots' | 'blackjack' | 'roulette' | 'poker' | 'baccarat' | 'dice' | 'plinko' | 'mines' | 'dragontiger' | 'wheel' | 'keno' | 'scratch' | 'tumble' | 'crash' | 'hilo' | 'holdwin' | 'penalty' | 'tower' | 'horses' | 'cups' | 'liveroulette' | 'livehorses' | 'dogs' | 'livedogs' | 'livecrash' | 'livekeno' | 'greyhounds';
+export type GameKey = 'slots' | 'blackjack' | 'roulette' | 'poker' | 'baccarat' | 'dice' | 'plinko' | 'mines' | 'dragontiger' | 'wheel' | 'keno' | 'scratch' | 'tumble' | 'crash' | 'hilo' | 'holdwin' | 'penalty' | 'tower' | 'horses' | 'cups' | 'liveroulette' | 'livehorses' | 'dogs' | 'livedogs' | 'livecrash' | 'livekeno';
 export interface Tile { key: string; game: GameKey; name: string; tagline: string; cat: Exclude<Category, 'all'>; accent: string; img?: string; art?: 'wheel' | 'keno' | 'scratch' | 'tumble'; wide?: boolean; always?: boolean; badge?: 'LIVE' | 'HOT' | 'NEW' | 'CLASSIC' }
 
 export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
@@ -12,7 +12,6 @@ export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
 export const SLOTS_ONLY = true;
 
 export const TILES: Tile[] = [
-  { key: 'greyhounds', game: 'greyhounds', name: 'Greyhounds', tagline: 'Recorded races, one for everybody', cat: 'race', accent: '#f26a1b', img: 'dograce-start-cover', badge: 'NEW', always: true },
   { key: 'slots', game: 'slots', name: 'Super Slots', tagline: 'Classic 3 reels, win up to 300x', cat: 'slots', accent: '#f5c542', img: 'slots', badge: 'HOT' },
   { key: 'tumble', game: 'tumble', name: 'Sugar Cascade', tagline: 'Tumbling candy wins', cat: 'slots', accent: '#ff5fa2', img: 'tumble' },
   { key: 'holdwin', game: 'holdwin', name: 'Hold & Win', tagline: 'Lock the coins, chase the grid', cat: 'slots', accent: '#ffb02e', img: 'holdwin' },

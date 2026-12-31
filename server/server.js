@@ -44,7 +44,7 @@ import xbetOddsRouter from './routes/xbetOdds.js';
 import { getXbetOddsFill } from './providers/1xbet/oddsFill.js';
 import { startCommissionCreditLoop } from './agentCommissionCredit.js';
 import threePlusRouter from './routes/threeplus.js';
-import { greyhoundAdmin, greyhoundMedia } from './routes/greyhounds.js';
+import { greyhoundAdmin, greyhoundGame, greyhoundMedia } from './routes/greyhounds.js';
 import { settle as settleGreyhounds } from './greyhounds/store.js';
 import { getThreePlusFill } from './providers/threeplus/fill.js';
 import { initDb, cleanupOldData } from './db.js';
@@ -207,6 +207,7 @@ app.use('/api/casino/demo', demoSlotsRouter);
 app.use('/api/casino/softagg', softaggCasinoRouter); // SoftAggregator preview (super admin, demo only)
 app.use('/api/casino/ag', agCasinoRouter); // before the general casino router: it has its own switch
 app.use('/api/casino/hzura', hzuraCasinoRouter); // HZURA GAME, its own switch too
+app.use('/api/casino/greyhounds', greyhoundGame); // Dog Race: a section of its own, with its own switch
 app.use('/api/casino', casinoRouter);
 app.use('/api/scrape', scrapeRouter);
 app.use('/api/favorites', favoritesRouter);

@@ -1,0 +1,19 @@
+{
+ "_": "Greyhounds WA race films the system recognises by file name (date + race). f = finishing order 1st-4th from the official results on thedogs.com.au, end = the second at which the race is over in the film (read from each film; a replay follows). Only races in which all eight dogs ran; skip = a dog was missing.",
+ "20261226R01": {"f": [2, 4, 3, 5], "end": 37},
+ "20261226R03": {"f": [6, 8, 7, 1], "end": 37},
+ "20261226R04": {"f": [7, 5, 8, 3], "end": 40.5},
+ "20261229R03": {"f": [1, 2, 5, 8], "end": 39},
+ "20261229R04": {"f": [2, 4, 3, 1], "end": 28.5},
+ "20261229R05": {"f": [2, 7, 8, 4], "end": 42},
+ "20261229R06": {"f": [1, 8, 6, 7], "end": 39},
+ "20261229R10": {"f": [2, 3, 8, 4], "end": 30},
+ "20261229R11": {"f": [3, 8, 4, 2], "end": 29.5},
+ "20261230R04": {"f": [6, 5, 7, 8], "end": 37},
+ "20261230R08": {"f": [6, 8, 5, 1], "end": 23},
+ "20261230R12": {"f": [3, 2, 8, 6], "end": 23},
+ "20261231R05": {"f": [3, 7, 1, 2], "end": 29.5},
+ "20261231R07": {"f": [5, 1, 6, 4], "end": 30},
+ "20261230R01": {"skip": true},
+ "20261230R02": {"skip": true}
+}

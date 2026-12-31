@@ -1,4 +1,4 @@
-// Greyhound races on recorded videos. Three doors: the game (inside the casino router, so its login, switches and bet limits apply),
+// Greyhound races on recorded videos. Three doors: the game (a section of its own: login, its own switch and its own bet limits, whatever the casino is set to),
 // the library of the super admin (/api/admin/greyhounds) and the video files (/media/greyhounds).
 import express from 'express';
 import fs from 'node:fs';
@@ -12,16 +12,17 @@ import { isSuperAdmin } from '../roles.js';
 import { logAudit } from '../auditLog.js';
 import { getProfile } from '../casinoProfiles.js';
 import { siteOf } from '../casinoSiteRtp.js';
-import { CASINO_MODES, getCasinoAccess } from '../casinoAccess.js';
+import { CASINO_MODES } from '../casinoAccess.js';
 import * as eng from '../greyhounds/engine.js';
 import * as store from '../greyhounds/store.js';
+import { KNOWN_SOURCE, knownFilm } from '../greyhounds/known.js';
 
 const MAX_BYTES = 90 * 1024 * 1024; // Cloudflare refuses more than 100 MB
 const siteOfReq = (req) => siteOf({ id: req.user.id, role: req.user.role, admin_id: req.user.adminId });
 
 // ---- the game ----
 export const greyhoundGame = express.Router();
-greyhoundGame.use(async (req, res, next) => {
+greyhoundGame.use(requireAuth, async (req, res, next) => {
   if (await store.canSee(req.user.role)) return next();
   return res.status(403).json({ error: 'This game is not available right now', code: 'GAME_DISABLED' });
 });
@@ -90,11 +91,11 @@ greyhoundGame.post('/bet', async (req, res) => {
 export const greyhoundAdmin = express.Router();
 greyhoundAdmin.use(requireAuth, (req, res, next) => (isSuperAdmin(req.user?.role) ? next() : res.status(403).json({ error: 'Super admin access required' })));
 
-const view = (v) => ({ id: Number(v.id), url: `/media/greyhounds/${v.file}`, title: v.title, source: v.source, finish: v.finish, startMs: v.start_ms, endMs: v.end_ms, coverTop: v.cover_top, active: v.active, size: Number(v.size_bytes) });
+const view = (v) => ({ id: Number(v.id), url: `/media/greyhounds/${v.file}`, title: v.title, source: v.source, finish: v.finish, startMs: v.start_ms, endMs: v.end_ms, coverTop: v.cover_top, active: v.active, known: knownFilm(v.title)?.skip ? 'skip' : knownFilm(v.title) ? 'yes' : '', size: Number(v.size_bytes) });
 async function overview() {
   const { rows } = await pool.query('SELECT * FROM greyhound_videos ORDER BY active, id DESC');
   const on = rows.filter((v) => v.active);
-  return { videos: rows.map(view), access: await store.getAccess(), casinoAccess: await getCasinoAccess(), ready: eng.libraryReady(on), minVideos: eng.MIN_VIDEOS, minWinners: eng.MIN_WINNERS, maxLenMs: eng.MAX_LEN_MS };
+  return { videos: rows.map(view), access: await store.getAccess(), ready: eng.libraryReady(on), minVideos: eng.MIN_VIDEOS, minWinners: eng.MIN_WINNERS, maxLenMs: eng.MAX_LEN_MS };
 }
 async function addFile(tmp, title) {
   if (!store.looksLikeMp4(tmp)) throw Object.assign(new Error('Skedari nuk është video MP4'), { status: 400 });
@@ -143,6 +144,21 @@ greyhoundAdmin.patch('/videos/:id', async (req, res) => {
   const { rows: up } = await pool.query('UPDATE greyhound_videos SET title=$2, source=$3, finish=$4, start_ms=$5, end_ms=$6, active=$7, cover_top=$8 WHERE id=$1 RETURNING *', [old.id, v.title, v.source, v.finish, v.startMs, v.endMs, v.active, v.coverTop]);
   logAudit(req.user, 'GREYHOUND_VIDEO_SET', null, { id: old.id, before: { finish: old.finish, active: old.active }, after: { finish: v.finish, active: v.active } }).catch(() => {});
   res.json(view(up[0]));
+});
+
+// Marks every film the system recognises by its name: order, end of the race, source - and switches it on. What was marked by hand stays.
+greyhoundAdmin.post('/known', async (req, res) => {
+  const { rows } = await pool.query("SELECT * FROM greyhound_videos WHERE NOT active AND finish = '{}'");
+  const done = []; const seen = new Set((await pool.query("SELECT title FROM greyhound_videos WHERE active")).rows.map((r) => r.title));
+  for (const v of rows) {
+    const k = knownFilm(v.title); const file = path.join(store.DIR, v.file);
+    if (!k?.finish || seen.has(v.title) || !fs.existsSync(file)) continue;
+    const end = Math.min(k.endMs, store.mp4Length(file)); if (end < eng.MIN_LEN_MS) continue;
+    await pool.query('UPDATE greyhound_videos SET finish = $2, start_ms = 0, end_ms = $3, source = $4, active = true WHERE id = $1', [v.id, k.finish, end, v.source || KNOWN_SOURCE]);
+    seen.add(v.title); done.push(v.title);
+  }
+  if (done.length) logAudit(req.user, 'GREYHOUND_VIDEO_KNOWN', null, { titles: done }).catch(() => {});
+  res.json(await overview());
 });
 
 // A video that a race still running (or waiting) may show cannot be deleted: switch it off, two races later it can go.

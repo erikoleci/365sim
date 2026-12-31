@@ -10,6 +10,8 @@ import CommissionReport from './CommissionReport';
 import CasinoResults, { useCasinoVisible } from './CasinoResults';
 import SiteRtpPrompt from './SiteRtpPrompt';
 import CasinoAdmin from './CasinoAdmin';
+import Greyhounds from './casino/Greyhounds';
+import GreyhoundAdminPanel from './casino/GreyhoundAdminPanel';
 import AdminCreditLedger from './AdminCreditLedger';
 import MyCredits from './MyCredits';
 import AgentCredit from './AgentCredit';
@@ -62,7 +64,7 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   const { t } = useI18n();
   const isSuper = currentUser.role === 'SUPER_ADMIN';
   const casinoVisible = useCasinoVisible();
-  const [tab, setTab] = useState<'reports' | 'admins' | 'credit' | 'mycredit' | 'agentcredit' | 'hierarchy' | 'monthly' | 'manage' | 'vc' | 'feed' | 'commission' | 'casino' | 'casinoresults' | 'support' | 'cancels' | 'oddstrim'>('reports');
+  const [tab, setTab] = useState<'reports' | 'admins' | 'credit' | 'mycredit' | 'agentcredit' | 'hierarchy' | 'monthly' | 'manage' | 'vc' | 'feed' | 'commission' | 'casino' | 'dogs' | 'casinoresults' | 'support' | 'cancels' | 'oddstrim'>('reports');
   const [trimAllowed, setTrimAllowed] = useState(false);
   useEffect(() => { if (!isSuper) api.myOddsTrim().then((r) => setTrimAllowed(r.allowed)).catch(() => {}); }, [isSuper]);
   // Unread messages from players (the red number on the Support tab), checked every 20 s.
@@ -222,13 +224,13 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
 
       {!isSuper && <SiteRtpPrompt />}
       <nav className="flex gap-1 px-2 sm:px-4 pt-3 border-b border-[#333] overflow-x-auto whitespace-nowrap">
-        {(isSuper ? ['reports', 'admins', 'credit', 'agentcredit', 'hierarchy', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'cancels', 'oddstrim', 'vc', 'feed', 'casino'] as const : ['reports', 'mycredit', 'agentcredit', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'oddstrim'] as const).filter((k) => (k !== 'casinoresults' || casinoVisible) && (k !== 'oddstrim' || isSuper || trimAllowed)).map((tabKey) => (
+        {(isSuper ? ['reports', 'admins', 'credit', 'agentcredit', 'hierarchy', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'cancels', 'oddstrim', 'vc', 'feed', 'casino', 'dogs'] as const : ['reports', 'mycredit', 'agentcredit', 'commission', 'casinoresults', 'monthly', 'manage', 'support', 'oddstrim'] as const).filter((k) => (k !== 'casinoresults' || casinoVisible) && (k !== 'oddstrim' || isSuper || trimAllowed)).map((tabKey) => (
           <button
             key={tabKey}
             onClick={() => setTab(tabKey)}
             className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-t uppercase tracking-wide shrink-0 ${tab === tabKey ? 'bg-brand-panel text-brand-yellow border border-b-0 border-[#444]' : 'text-brand-textMuted hover:text-white'}`}
           >
-            {tabKey === 'reports' ? t('Raporte') : tabKey === 'admins' ? t('Adminët') : tabKey === 'credit' ? t('Kredia') : tabKey === 'mycredit' ? t('Kredia ime') : tabKey === 'agentcredit' ? t('Kredia e agjentëve') : tabKey === 'hierarchy' ? t('Struktura') : tabKey === 'commission' ? t('Komisioni') : tabKey === 'casinoresults' ? t('Bastet / Kazino') : tabKey === 'monthly' ? t('Raporti Mujor') : tabKey === 'vc' ? t('Kodet live') : tabKey === 'feed' ? 'Feed' : tabKey === 'support' ? 'Support' : tabKey === 'cancels' ? t('Anulime') : tabKey === 'oddstrim' ? t('Kuotat') : tabKey === 'casino' ? 'Casino' : t('Menaxho')}
+            {tabKey === 'reports' ? t('Raporte') : tabKey === 'admins' ? t('Adminët') : tabKey === 'credit' ? t('Kredia') : tabKey === 'mycredit' ? t('Kredia ime') : tabKey === 'agentcredit' ? t('Kredia e agjentëve') : tabKey === 'hierarchy' ? t('Struktura') : tabKey === 'commission' ? t('Komisioni') : tabKey === 'casinoresults' ? t('Bastet / Kazino') : tabKey === 'monthly' ? t('Raporti Mujor') : tabKey === 'vc' ? t('Kodet live') : tabKey === 'feed' ? 'Feed' : tabKey === 'support' ? 'Support' : tabKey === 'cancels' ? t('Anulime') : tabKey === 'oddstrim' ? t('Kuotat') : tabKey === 'casino' ? 'Casino' : tabKey === 'dogs' ? 'Dog Race' : t('Menaxho')}
             {tabKey === 'cancels' && cancelsUnread > 0 && <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-red-500 text-white rounded-full text-[11px] font-extrabold">{cancelsUnread}</span>}
             {tabKey === 'support' && supportUnread > 0 && <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-red-500 text-white rounded-full text-[11px] font-extrabold">{supportUnread}</span>}
           </button>
@@ -497,6 +499,7 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
         {tab === 'oddstrim' && <TabBoundary><OddsTrimPanel isSuper={isSuper} /></TabBoundary>}
         {tab === 'support' && <SupportInbox isSuper={isSuper} onChanged={refreshSupportUnread} />}
         {tab === 'casino' && isSuper && onSetBalance && <CasinoAdmin userBalance={currentUser.balance} userBalanceEur={currentUser.balanceEur ?? 0} onSetBalance={onSetBalance} />}
+        {tab === 'dogs' && isSuper && onSetBalance && <TabBoundary><div className="space-y-4"><Greyhounds userBalance={currentUser.balance} onSetBalance={onSetBalance} /><GreyhoundAdminPanel /></div></TabBoundary>}
         {tab === 'hierarchy' && isSuper && <HierarchyPanel />}
 
         {tab === 'monthly' && (

@@ -2,7 +2,6 @@ import { startMusic, stopMusic, musicPref, setMusicPref } from './casino/casinoM
 import GameBoundary from './casino/GameBoundary';
 import DogRace from './casino/DogRace';
 import LiveDogs from './casino/LiveDogs';
-import Greyhounds from './casino/Greyhounds';
 import LiveCrash from './casino/LiveCrash';
 import LiveKeno from './casino/LiveKeno';
 import LiveHorses from './casino/LiveHorses';
@@ -58,17 +57,16 @@ interface CasinoHubProps {
 const ACCENT: Record<string, string> = {
   blackjack: '#22c58b', roulette: '#ef4444', poker: '#3b82f6', baccarat: '#a855f7', dice: '#06b6d4', plinko: '#f472b6', mines: '#f59e0b', dragontiger: '#f97316',
   wheel: '#d946ef', keno: '#14b8a6', scratch: '#eab308', tumble: '#ec4899', crash: '#22d3ee', hilo: '#84cc16', holdwin: '#fbbf24', penalty: '#4ade80', tower: '#fb923c',
-  horses: '#a3e635', cups: '#c084fc', liveroulette: '#ef4444', livehorses: '#a3e635', dogs: '#38bdf8', livedogs: '#38bdf8', livecrash: '#22d3ee', livekeno: '#14b8a6', greyhounds: '#f26a1b', slots: '#f5c542',
+  horses: '#a3e635', cups: '#c084fc', liveroulette: '#ef4444', livehorses: '#a3e635', dogs: '#38bdf8', livedogs: '#38bdf8', livecrash: '#22d3ee', livekeno: '#14b8a6', slots: '#f5c542',
 };
 // Slot type games: they fill the page and have their own first page with a loading bar.
 const FULL_PAGE = new Set<string>(['slots', 'tumble', 'holdwin']);
 const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, accountCurrency = 'BOTH', onSetBalance, showAllGames = false }) => {
   const euroOnly = accountCurrency === 'EUR';
-  const [activeGame, setActiveGame] = useState<'slots' | 'blackjack' | 'roulette' | 'poker' | 'baccarat' | 'dice' | 'plinko' | 'mines' | 'dragontiger' | 'wheel' | 'keno' | 'scratch' | 'tumble' | 'crash' | 'hilo' | 'holdwin' | 'penalty' | 'tower' | 'horses' | 'cups' | 'liveroulette' | 'livehorses' | 'dogs' | 'livedogs' | 'livecrash' | 'livekeno' | 'greyhounds' | null>(null);
+  const [activeGame, setActiveGame] = useState<'slots' | 'blackjack' | 'roulette' | 'poker' | 'baccarat' | 'dice' | 'plinko' | 'mines' | 'dragontiger' | 'wheel' | 'keno' | 'scratch' | 'tumble' | 'crash' | 'hilo' | 'holdwin' | 'penalty' | 'tower' | 'horses' | 'cups' | 'liveroulette' | 'livehorses' | 'dogs' | 'livedogs' | 'livecrash' | 'livekeno' | null>(null);
   const [disabled, setDisabled] = useState<string[]>([]);
   const [ownOpen, setOwnOpen] = useState(true);
-  const [greyhounds, setGreyhounds] = useState(false); // the server says whether this account may see the greyhound videos
-  useEffect(() => { casinoAccess().then((a) => { setDisabled(a.disabledGames || []); setOwnOpen(a.ownOpen !== false); setGreyhounds(a.greyhounds === true); }).catch(() => {}); }, []);
+  useEffect(() => { casinoAccess().then((a) => { setDisabled(a.disabledGames || []); setOwnOpen(a.ownOpen !== false); }).catch(() => {}); }, []);
   // Games of the external providers (AG GAME): a second section, drawn only when the server says this account may see it.
   const { t } = useI18n();
   const [ag, setAg] = useState<AgStatus | null>(null);
@@ -88,7 +86,7 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
   // The section of our own games can be closed by the super admin; the admin preview (showAllGames) always shows it.
   const ownShown = ownOpen || showAllGames;
   useEffect(() => { if (!ownShown && section === 'own') setSection(ag ? 'ag' : hz ? 'hz' : demo ? 'demo' : soft ? 'soft' : 'own'); }, [ownShown, section, ag, hz, demo, soft]);
-  const open = (key: string) => (showAllGames || !disabled.includes(key)) && (!euroOnly || key === 'slots') && (key !== 'greyhounds' || greyhounds);
+  const open = (key: string) => (showAllGames || !disabled.includes(key)) && (!euroOnly || key === 'slots');
 
   const [loadingTile, setLoadingTile] = useState<{ game: NonNullable<typeof activeGame>; name: string; img?: string; art?: React.ReactNode } | null>(null);
   // Lounge music: starts at the first tap in the casino (browsers block autoplay), unless the player turned it off; stops when leaving.
@@ -114,7 +112,7 @@ const CasinoHub: React.FC<CasinoHubProps> = ({ userBalance, userBalanceEur = 0, 
     baccarat: <Baccarat {...b} />, plinko: <Plinko {...b} />, mines: <Mines {...b} />, dragontiger: <DragonTiger {...b} />,
     tumble: <TumbleSlot balance={userBalance} balanceEur={userBalanceEur} accountCurrency={accountCurrency} onBalances={onSetBalance} onClose={close} />,
     keno: <Keno {...b} />, scratch: <Scratch {...b} />, wheel: <Wheel {...b} />, dice: <Dice {...b} />,
-    penalty: <Penalty {...b} />, tower: <Tower {...b} />, horses: <Horses {...b} />, cups: <Cups {...b} />, liveroulette: <LiveRoulette {...b} />, livehorses: <LiveHorses {...b} />, dogs: <DogRace {...b} />, livedogs: <LiveDogs {...b} />, livecrash: <LiveCrash {...b} />, livekeno: <LiveKeno {...b} />, greyhounds: <Greyhounds {...b} />,
+    penalty: <Penalty {...b} />, tower: <Tower {...b} />, horses: <Horses {...b} />, cups: <Cups {...b} />, liveroulette: <LiveRoulette {...b} />, livehorses: <LiveHorses {...b} />, dogs: <DogRace {...b} />, livedogs: <LiveDogs {...b} />, livecrash: <LiveCrash {...b} />, livekeno: <LiveKeno {...b} />,
     crash: <Crash {...b} />, hilo: <HiLo {...b} />, holdwin: <HoldWin {...b} />,
   };
   // A game opens as its own full page (not a box inside the lobby): the lobby is replaced, the page starts at the top.

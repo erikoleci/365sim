@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { greyDelete, greyLibrary, greyAccess, greySave, greyUpload, mediaUrl, type GreyLibrary, type GreyVideo } from '../../services/greyhounds';
+import { greyDelete, greyKnown, greyLibrary, greyAccess, greySave, greyUpload, mediaUrl, type GreyLibrary, type GreyVideo } from '../../services/greyhounds';
 import { useI18n } from '../../i18n';
 import { TRAPS, Trap } from './Greyhounds';
 import './greyhounds.css';
@@ -17,7 +17,7 @@ const VideoRow: React.FC<{ v: GreyVideo; maxLenMs: number; onChange: () => void 
   const long = to - from > maxLenMs;
   return (
     <div className="border border-[#444] rounded p-3 space-y-2">
-      <div className="flex flex-wrap items-center gap-2"><b className="truncate max-w-[220px]">{v.title || `#${v.id}`}</b><span className={v.active ? 'text-green-400' : 'text-yellow-400'}>{v.active ? t('Aktive') : t('Jo aktive')}</span>{v.finish.map((n) => <Trap key={n} n={n} />)}<button className={`${btn} ml-auto`} onClick={() => setShow(!show)}>{show ? t('Mbylle') : t('Shiko dhe shëno')}</button></div>
+      <div className="flex flex-wrap items-center gap-2"><b className="truncate max-w-[220px]">{v.title || `#${v.id}`}</b><span className={v.active ? 'text-green-400' : 'text-yellow-400'}>{v.active ? t('Aktive') : t('Jo aktive')}</span>{v.known === 'skip' && <span className="text-red-400">{t('Mungonte një qen: mos e përdor')}</span>}{v.finish.map((n) => <Trap key={n} n={n} />)}<button className={`${btn} ml-auto`} onClick={() => setShow(!show)}>{show ? t('Mbylle') : t('Shiko dhe shëno')}</button></div>
       {show && <>
         <div className="relative w-full max-w-lg"><video ref={el} src={mediaUrl(v.url)} controls playsInline preload="metadata" className="w-full rounded bg-black" /><div className="gh-cover pointer-events-none" style={{ height: `${cover}%` }} /></div>
         <label className="flex flex-wrap items-center gap-2">{t('Mbulo shiritin lart (data, pista): {n}%', { n: cover })}<input type="range" min={0} max={40} value={cover} onChange={(e) => setCover(Number(e.target.value))} className="w-56 min-h-[40px]" /></label>
@@ -55,6 +55,7 @@ const GreyhoundAdminPanel: React.FC = () => {
   };
   if (!lib) return <div className="bg-brand-panel border border-[#444] rounded p-4 text-xs">{msg || '…'}</div>;
   const on = lib.videos.filter((v) => v.active); const winners = new Set(on.map((v) => v.finish[0])).size; const pairs = new Set(on.map((v) => `${v.finish[0]}-${v.finish[1]}`)).size;
+  const ready = new Set(lib.videos.filter((v) => v.known === 'yes' && !v.active && !v.finish.length).map((v) => v.title)).size;
   const shown = all ? lib.videos : lib.videos.slice(0, 15);
   return (
     <div className="bg-brand-panel border border-brand-yellow/40 rounded p-4 space-y-3 text-xs">
@@ -62,10 +63,11 @@ const GreyhoundAdminPanel: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2"><span>{t('Kush e sheh')}</span>
         {([['off', t('Askush')], ['super', t('Vetëm super admini')], ['all', t('Të gjithë')]] as const).map(([m, label]) => <button key={m} aria-pressed={lib.access === m} disabled={m === 'all' && !lib.ready} onClick={() => { if (m !== lib.access && (m !== 'all' || window.confirm(t('Gara e qenve hapet për të gjithë lojtarët. Vazhdo?')))) run(() => greyAccess(m)); }} className={`${btn} ${lib.access === m ? '!bg-brand-yellow text-black font-bold' : ''}`}>{label}</button>)}
         {!lib.ready && <span className="text-yellow-400">{t('Duhen të paktën {n} video me {w} fitues të ndryshëm.', { n: lib.minVideos, w: lib.minWinners })}</span>}</div>
-      {lib.access === 'all' && lib.casinoAccess !== 'all' && <div className="text-yellow-400">{t('Kazinoja vetë nuk është e hapur për të gjithë, ndaj lojtarët ende nuk e shohin garën.')}</div>}
-      {!lib.ready && lib.videos.length > 0 && <div className="text-brand-textMuted">{t('Pamja e provës: hape lojën te kazinoja dhe e sheh si duket me videot që ke. Bastet nuk merren ende.')}</div>}
+      {!lib.ready && lib.videos.length > 0 && <div className="text-brand-textMuted">{t('Pamja e provës: shiko lojën më sipër me videot që ke. Bastet nuk merren ende.')}</div>}
       <div className="flex flex-wrap items-center gap-2">
-        <label className={`${btn} !bg-green-700 font-bold cursor-pointer`}>{up ? `${t('Po ngarkohet')} ${up}` : t('Ngarko video (MP4)')}<input type="file" accept="video/mp4" multiple hidden disabled={!!up} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} /></label></div>
+        <label className={`${btn} !bg-green-700 font-bold cursor-pointer`}>{up ? `${t('Po ngarkohet')} ${up}` : t('Ngarko video (MP4)')}<input type="file" accept="video/mp4" multiple hidden disabled={!!up} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} /></label>
+        {ready > 0 && !up && <button className={`${btn} !bg-brand-yellow text-black font-bold`} onClick={() => run(greyKnown)}>{t('Plotëso dhe aktivizo vetë ({n})', { n: ready })}</button>}</div>
+      {ready > 0 && <div className="text-brand-textMuted">{t('Këto video i njeh sistemi nga emri: radha dhe fundi i garës plotësohen vetë.')}</div>}
       {on.length > 0 && on.length < 60 && <div className="text-yellow-400">{t('Me pak video lojtarët i mësojnë garat përmendsh. Synohen të paktën 100.')}</div>}
       {msg && <div className="text-red-400" role="alert">{msg}</div>}
       {shown.map((v) => <VideoRow key={`${v.id}-${v.active}`} v={v} maxLenMs={lib.maxLenMs} onChange={load} />)}

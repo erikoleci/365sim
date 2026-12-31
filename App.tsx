@@ -5,6 +5,7 @@ import MatchDetail from './components/MatchDetail';
 const OwnerDashboard = React.lazy(() => import('./components/OwnerDashboard'));
 const AgentUsersPanel = React.lazy(() => import('./components/AgentUsersPanel'));
 import Login from './components/Login';
+const Greyhounds = React.lazy(() => import('./components/casino/Greyhounds'));
 const CasinoHub = React.lazy(() => import('./components/CasinoHub'));
 import BetSlipPanels from './components/sportsbook/BetSlipPanels';
 import SlipBlockedToast from './components/SlipBlockedToast';
@@ -44,7 +45,7 @@ const FullScreenSpinner: React.FC = () => (
  */
 const App: React.FC = () => {
   const { currentUser, setCurrentUser, authChecked } = useAuth();
-  const [currentView, setCurrentView] = useState<'sports' | 'casino'>('sports');
+  const [currentView, setCurrentView] = useState<'sports' | 'casino' | 'dogs'>('sports');
   const [showAdmin, setShowAdmin] = useState(false);
   // Football menu drawer on small screens (opened from the Navbar, rendered by SportsSidebar).
   const [menuDrawerOpen, setMenuDrawerOpen] = useState(false);
@@ -86,10 +87,11 @@ const App: React.FC = () => {
   });
 
   const [casinoAllowed, setCasinoAllowed] = useState(false);
+  const [dogsAllowed, setDogsAllowed] = useState(false); // Dog Race has its own switch
   useEffect(() => {
-    if (!currentUser || isAdminRole(currentUser.role)) { setCasinoAllowed(false); return; }
-    api.casinoAccess().then((r) => setCasinoAllowed(r.allowed)).catch(() => setCasinoAllowed(false));
-  }, [currentUser?.id, currentUser?.role]);
+    if (!currentUser || isAdminRole(currentUser.role)) { setCasinoAllowed(false); setDogsAllowed(false); return; }
+    api.casinoAccess().then((r) => { setCasinoAllowed(r.allowed); setDogsAllowed(r.greyhounds === true && currentUser.accountCurrency !== 'EUR'); }).catch(() => { setCasinoAllowed(false); setDogsAllowed(false); }); // the races are played in lek
+  }, [currentUser?.id, currentUser?.role, currentUser?.accountCurrency]);
   const applyBalance = useCallback((balance: number, balanceEur?: number) => setCurrentUser((u) => withBalance(u, balance, balanceEur)), [setCurrentUser]);
   const admin = useAdminActions({
     currentUser,
@@ -207,6 +209,7 @@ const App: React.FC = () => {
         onOpenAdmin={() => setShowAdmin(!showAdmin)}
         currentView={currentView}
         casinoEnabled={casinoAllowed}
+        dogsEnabled={dogsAllowed}
         onNavigate={setCurrentView}
         activeTab={activeTab}
         onGoHome={goHome}
@@ -242,6 +245,8 @@ const App: React.FC = () => {
             <React.Suspense fallback={<div className="p-6 text-brand-textMuted text-sm">…</div>}><AgentUsersPanel currentUser={currentUser} onBalanceChanged={applyBalance} /></React.Suspense>
           ) : casinoAllowed && currentView === 'casino' ? (
             <React.Suspense fallback={<div className="p-6 text-brand-textMuted text-sm">…</div>}><CasinoHub userBalance={currentUser.balance} userBalanceEur={currentUser.balanceEur ?? 0} accountCurrency={currentUser.accountCurrency ?? 'BOTH'} onSetBalance={applyBalance} /></React.Suspense>
+          ) : dogsAllowed && currentView === 'dogs' ? (
+            <React.Suspense fallback={<div className="p-6 text-brand-textMuted text-sm">…</div>}><Greyhounds userBalance={currentUser.balance} onSetBalance={applyBalance} /></React.Suspense>
           ) : detailMatch ? (
             <MatchDetail
               // A full remount when the viewed match changes: otherwise the ticking clocks of

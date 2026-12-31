@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import { knownFilm } from '../server/greyhounds/known.js';
 import * as g from '../server/greyhounds/engine.js';
 
 const ORDERS = ['123456', '214365', '351624', '465132', '516243', '642531', '261354', '532416', '143265', '324156', '415263', '256341'];
@@ -47,4 +49,15 @@ it('preview: example odds for all eight dogs, the same during one round', () => 
 
 it('the same videos get other odds in the next race', () => {
   const odds = Array.from({ length: 20 }, () => g.oddsFor(g.buildRace(lib, rnd).chances, 0.7)); expect(new Set(odds.map((o) => o['1'])).size).toBeGreaterThan(15);
+});
+
+describe('films known by their name', () => {
+  it('the names Vimeo gives to the files', () => {
+    expect(knownFilm('20261230r04 (540p).mp4')).toEqual({ finish: [6, 5, 7, 8], endMs: 37000 }); expect(knownFilm('20261229R10.mp4').finish).toEqual([2, 3, 8, 4]);
+    expect(knownFilm('20261230r01 (540p).mp4')).toEqual({ skip: true }); for (const n of ['20261230r05 (540p).mp4', '4f2a9c.mp4', '', null]) expect(knownFilm(n)).toBeNull();
+  });
+  it('every known film has a valid order and an end that fits the game', () => {
+    const all = JSON.parse(fs.readFileSync('server/greyhounds/results.json', 'utf8')); const names = Object.keys(all).filter((k) => k !== '_' && !all[k].skip); expect(names).toHaveLength(14);
+    for (const n of names) { const k = knownFilm(n); expect(g.validFinish(k.finish)).toBe(true); expect(k.endMs).toBeGreaterThan(g.MIN_LEN_MS); expect(k.endMs).toBeLessThanOrEqual(g.MAX_LEN_MS); }
+  });
 });

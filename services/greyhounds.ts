@@ -10,13 +10,14 @@ export type GreyState = { ready: false; serverNow: number; balance: number } | {
 export const greyState = () => request<GreyState>('/casino/greyhounds/state');
 export const greyBet = (round: number, rtp: number, bets: Record<string, number>) => request<{ ok: boolean; balance: number }>('/casino/greyhounds/bet', { method: 'POST', body: JSON.stringify({ round, rtp, bets }) });
 
-export type GreyVideo = { id: number; url: string; title: string; source: string; finish: number[]; startMs: number; endMs: number; coverTop: number; active: boolean; size: number };
+export type GreyVideo = { id: number; url: string; title: string; source: string; finish: number[]; startMs: number; endMs: number; coverTop: number; active: boolean; known: '' | 'yes' | 'skip'; size: number };
 export type GreyMode = 'off' | 'super' | 'all';
-export type GreyLibrary = { videos: GreyVideo[]; access: GreyMode; casinoAccess: GreyMode; ready: boolean; minVideos: number; minWinners: number; maxLenMs: number };
+export type GreyLibrary = { videos: GreyVideo[]; access: GreyMode; ready: boolean; minVideos: number; minWinners: number; maxLenMs: number };
 const A = '/admin/greyhounds';
 const post = <T,>(p: string, body: unknown = {}) => request<T>(A + p, { method: 'POST', body: JSON.stringify(body) });
 export const greyLibrary = () => request<GreyLibrary>(A);
 export const greySave = (id: number, v: Partial<Pick<GreyVideo, 'title' | 'source' | 'finish' | 'startMs' | 'endMs' | 'coverTop' | 'active'>>) => request<GreyVideo>(`${A}/videos/${id}`, { method: 'PATCH', body: JSON.stringify(v) });
+export const greyKnown = () => post<GreyLibrary>('/known');
 export const greyDelete = (id: number) => request<{ ok: boolean }>(`${A}/videos/${id}`, { method: 'DELETE' });
 export const greyAccess = (mode: GreyMode) => post<GreyLibrary>('/access', { mode });
 
