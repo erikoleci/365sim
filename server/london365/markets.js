@@ -3,6 +3,7 @@ import { sampleFeedKeys } from '../feedKeySampler.js';
 import { getKV } from '../db.js';
 import { slug } from './leagueKeys.js';
 import { api } from './api.js';
+import { displayTeam } from '../teamDisplay.js';
 
 // Packed odds string on list responses (livegames omit the market name):
 // coefId | coef | option | marketId | MarketName , ...
@@ -212,8 +213,8 @@ export function withCardLine(marketName, option, specialValue) {
 export function buildEvent(gameId, homeTeam, awayTeam, commenceTime, rows, meta) {
   const ev = {
     id: 'l365-' + gameId,
-    home_team: homeTeam,
-    away_team: awayTeam,
+    home_team: displayTeam(homeTeam),
+    away_team: displayTeam(awayTeam),
     commence_time: commenceTime,
     completed: false,
     bookmakers: [{ title: 'LondonPro365', markets: [] }],
