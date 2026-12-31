@@ -51,7 +51,6 @@ export const enCasino: Record<string, string> = {
   "Të luajtura së fundi": "Recently played",
   "Historiku": "History",
   "Slote nga ofruesit": "Provider slots",
-  "Kredite virtuale, pa para reale": "Virtual credits, no real money",
   "{n} lojëra": "{n} games",
   "Pamje paraprake, vetëm për ty": "Preview, only for you.",
   "Emrat vijnë nga katalogu publik i AG ({d}). Asnjë lojë nuk hapet pa kredenciale, dhe lojtarët nuk e shohin këtë pjesë.": "The names come from AG's public catalogue ({d}). No game opens without credentials, and players do not see this section.",
