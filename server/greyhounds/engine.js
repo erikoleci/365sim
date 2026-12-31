@@ -33,12 +33,13 @@ export function libraryReady(videos) {
 /** videos: [{ id, file, finish, start_ms, end_ms, cover_top }] -> { pool: [{ id, f, o, s, e, c, w }], chances: { '1': p, '1-2': p, ... } }; w are whole numbers. */
 export function buildRace(videos, rnd) {
   const strength = {}; TRAPS.forEach((t) => { strength[t] = 0.5 + 1.5 * rnd() ** 1.3; });
-  const sum = TRAPS.reduce((a, t) => a + strength[t], 0);
-  const p = (t) => strength[t] / sum;
+  // Who wins follows the strengths; how many films a dog wins in counts only a little (4th root), or the dog with the most films would be the
+  // favourite in most races. Who comes 2nd follows the strengths of the dogs that are 2nd behind that winner in the library.
+  const behind = {}; videos.forEach((v) => { (behind[v.finish[0]] ||= new Set()).add(v.finish[1]); });
   const pairOf = (v) => `${v.finish[0]}-${v.finish[1]}`;
   const same = {}; videos.forEach((v) => { same[pairOf(v)] = (same[pairOf(v)] || 0) + 1; });
   const pool = videos.map((v) => {
-    const [a, b] = v.finish; const pair = (p(a) * p(b)) / (1 - p(a));
+    const [a, b] = v.finish; const pair = strength[a] * behind[a].size ** 0.25 * (strength[b] / [...behind[a]].reduce((x, t) => x + strength[t], 0));
     return { id: Number(v.id), f: v.file, o: v.finish, s: v.start_ms, e: v.end_ms, c: v.cover_top || 0, w: Math.max(1, Math.round((pair / same[pairOf(v)]) * 1e7)) };
   });
   const total = pool.reduce((a, v) => a + v.w, 0);
