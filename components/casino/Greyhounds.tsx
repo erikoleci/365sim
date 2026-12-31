@@ -17,7 +17,7 @@ const topKey = (a: number, b: number) => (a < b ? `T${a}-${b}` : `T${b}-${a}`);
 
 // The odds of one race. The table has no empty cell: the diagonal = the dog is 1st or 2nd, the other cells = both dogs are among the first four.
 // Under it: the winner, and the 1st and 2nd in their order - only those that the films can bring. Green = most likely, red = least likely.
-const Board: React.FC<{ odds: Record<string, number>; open?: boolean; amounts?: Record<string, number>; onPick?: (k: string) => void }> = ({ odds, open = false, amounts = {}, onPick }) => {
+const Board: React.FC<{ odds: Record<string, number>; open?: boolean; amounts?: Record<string, number>; spots?: Record<string, string>; onPick?: (k: string, cell: string) => void }> = ({ odds, open = false, amounts = {}, spots = {}, onPick }) => {
   const { t } = useI18n();
   const keys = Object.keys(odds).sort(); const mark: Record<string, string> = {}; const winners = keys.filter((k) => k.length === 1); const exact = keys.filter((k) => k.length === 3);
   for (const list of [winners, exact, keys.filter((k) => k[0] === 'P'), keys.filter((k) => k[0] === 'T')]) {
@@ -27,11 +27,12 @@ const Board: React.FC<{ odds: Record<string, number>; open?: boolean; amounts?: 
   const cell = (id: string, k: string, label: string, cls = '', head: React.ReactNode = null) => {
     const o = odds[k]; const c = `gh-c ${cls} ${mark[k] || ''}`;
     if (!onPick) return <span key={id} className={c}>{o ? show(o) : '–'}</span>;
-    return <button key={id} type="button" className={c} disabled={!open || !o} aria-pressed={!!amounts[k]} aria-label={label} onClick={() => onPick(k)}>{head}{o ? show(o) : '–'}{amounts[k] > 0 && <em className="gh-amt">{amounts[k]}</em>}</button>;
+    // '2 and 7' and '7 and 2' are one bet with two cells: only the cell that was tapped lights up.
+    const amt = (spots[k] || (k[0] === 'T' ? `${k[1]}${k[3]}` : id)) === id ? amounts[k] || 0 : 0;
+    return <button key={id} type="button" className={c} disabled={!open || !o} aria-pressed={amt > 0} aria-label={label} onClick={() => onPick(k, id)}>{head}{o ? show(o) : '–'}{amt > 0 && <em className="gh-amt">{amt}</em>}</button>;
   };
   return (
     <>
-      {onPick && <div className="gh-key"><span><i className="win" />{t('1-ri ose 2-ti')}</span><span><i />{t('Të dy në 4 të parët')}</span></div>}
       <div className="gh-board">
         <span className="gh-corner" />
         {TRAPS.map((n) => <span key={n} className="gh-h"><Trap n={n} /></span>)}
@@ -54,6 +55,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [spots, setSpots] = useState<Record<string, string>>({}); // which of its two cells a bet was tapped on
   const [comb, setComb] = useState<number[]>([]);
   const [tab, setTab] = useState<'mine' | 'res'>('mine');
   const off = useRef(0); const round = useRef(0); const vid = useRef<HTMLVideoElement>(null); const alive = useRef(true); const setBal = useRef(onSetBalance); setBal.current = onSetBalance;
@@ -62,7 +64,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
     try {
       const s = await greyState(); if (!alive.current) return;
       off.current = s.serverNow - Date.now(); setBal.current(s.balance, s.balanceEur); setSt(s);
-      if (s.ready && s.round !== round.current) { round.current = s.round; setDraft({}); setComb([]); setMsg(''); }
+      if (s.ready && s.round !== round.current) { round.current = s.round; setSpots({}); setDraft({}); setComb([]); setMsg(''); }
     } catch (e: any) { if (alive.current) setMsg(e?.message || 'Error'); }
   }, []);
   useEffect(() => {
@@ -92,8 +94,11 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
   const wallet = cur === 'EUR' ? userBalanceEur : userBalance; const minBet = cur === 'EUR' ? s.minBetEur : s.minBet;
   const placed: Record<string, number> = {};
   s.tickets.filter((x) => x.round === s.round && x.currency === cur).forEach((x) => Object.entries(x.bets).forEach(([k, v]) => { placed[k] = (placed[k] || 0) + v; }));
-  // The first tap puts the chip on, the second takes it off.
-  const add = (k: string) => { setMsg(''); setDraft((d) => { if (!d[k]) return { ...d, [k]: chip }; const { [k]: _off, ...rest } = d; return rest; }); };
+  // The first tap puts the chip on, the second takes it off. Tapping the other cell of the same pair moves the bet there.
+  const add = (k: string, id: string) => {
+    setMsg(''); const here = (spots[k] || (k[0] === 'T' ? `${k[1]}${k[3]}` : id)) === id; setSpots((x) => ({ ...x, [k]: id }));
+    setDraft((d) => { if (!d[k]) return { ...d, [k]: chip }; if (!here) return d; const { [k]: _off, ...rest } = d; return rest; });
+  };
   const place = async () => {
     setBusy(true);
     try { const r = await greyBet(s.round, s.rtp, draft, cur); onSetBalance(r.balance, r.balanceEur); setDraft({}); setComb([]); setMsg(t('Basti u vendos. Suksese!')); }
@@ -121,7 +126,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
     <div className="gh">
       <div className="gh-left">
         <div className="gh-tv">
-          <div className="gh-top"><span className={`gh-timer ${before && left <= 10 ? 'hot' : ''}`} role="timer"><small>{ended ? t('Tjetra') : started ? t('Në garë') : t('Nisja')}</small><b>{ended ? mmss(nextStart) : started ? 'LIVE' : mmss(left)}</b></span>
+          <div className="gh-top"><span className={`gh-timer ${before && left <= 10 ? 'hot' : ''}`} role="timer"><small>{ended ? t('Tjetra') : started ? t('Në garë') : t('Nisja')}</small><b>{ended ? mmss(nextStart) : started ? mmss(Math.max(0, Math.floor((now - s.startAt) / 1000))) : mmss(left)}</b></span>
             <span className="gh-info"><span>{t('Gara')} <b>#{s.round}</b></span><span>{t('Nisja')} <b>{startTime}</b></span></span></div>
           <div className="gh-mid">
             <div className="gh-last" aria-label={t('Rezultatet e fundit')}><small>{t('Të fundit')}</small>{s.results.length === 0 && <i>–</i>}{s.results.slice(0, 10).map((r) => <span key={r.round}><Trap n={r.order[0]} /><Trap n={r.order[1]} /></span>)}</div>
@@ -129,7 +134,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
               {video && <video ref={vid} key={s.round} src={mediaUrl(video.url)} muted={muted} playsInline preload="auto" style={{ visibility: started ? 'visible' : 'hidden' }} />}
               {started && !!video?.cover && <div className="gh-cover" style={{ height: `${video.cover}%` }} />}
               {!started && <div className="gh-wait"><Board odds={s.odds} />{!before && <div className="gh-closed">{t('Bastet u mbyllën')}</div>}<div className="gh-count"><span>{before ? t('Gara nis pas') : t('Bastet u mbyllën')}</span><b>{left}</b></div></div>}
-              {started && <span className="gh-tag">{t('Gara')} #{s.round} · {t('video e regjistruar')}</span>}
+              {started && <span className="gh-tag">{t('Gara')} #{s.round}</span>}
               {started && <button type="button" className="gh-snd" onClick={() => setMuted(!muted)} aria-label={muted ? t('Ndize zërin') : t('Fike zërin')}>{muted ? '🔇' : '🔊'}</button>}
               {ended && s.order && <div className="gh-res" aria-live="polite">
                 <div><i>{t('Fituesi')}</i><span><Trap n={s.order[0]} /></span><b>{s.odds[s.order[0]]?.toFixed(2) ?? '–'}</b></div>
@@ -144,7 +149,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur
       </div>
 
       <div className="gh-play">
-        <Board odds={s.odds} open={open} amounts={amounts} onPick={add} />
+        <Board odds={s.odds} open={open} amounts={amounts} spots={spots} onPick={add} />
         <div className="gh-comb"><b >Comb</b>{TRAPS.map((n) => <button key={n} type="button" disabled={!open} aria-pressed={comb.includes(n)} aria-label={`Comb ${n}`} onClick={() => combine(n)}><Trap n={n} /></button>)}</div>
         <div className="gh-msg" role="status">{msg}</div>
       </div>

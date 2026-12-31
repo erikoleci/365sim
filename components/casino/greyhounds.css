@@ -57,3 +57,15 @@ button.gh-c:not(:disabled):hover{background:#ffe9c4}.gh-c[aria-pressed=true]{bac
 @media(min-width:1000px){.gh-res>div{min-height:48px}.gh-res .gh-t{width:42px;height:34px}.gh-res b{font-size:25px}}
 .gh-exact .gh-c:has(span .gh-t+.gh-t){flex-basis:72px}
 .gh-c .gh-t{outline:1px solid #0005}
+/* a phone turned on its side: film left, table in the middle, chips right */
+@media(orientation:landscape) and (max-height:560px) and (max-width:1100px){
+.gh.gh.gh{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) 92px;grid-template-rows:auto 1fr;align-items:start;gap:6px;padding:6px;border-radius:10px}
+.gh-left{grid-column:1;grid-row:1}.gh-play{grid-column:2;grid-row:1/3}.gh-side{grid-column:3;grid-row:1/3;grid-template-columns:1fr 1fr;gap:5px}.gh-box{grid-column:1;grid-row:2}
+.gh-top{padding:2px 6px;gap:6px}.gh-timer{width:70px;height:40px;border-width:2px}.gh-timer small{font-size:8px}.gh-timer b{font-size:15px}.gh-info{font-size:10.5px;padding-bottom:0}
+.gh-last{width:46px}.gh-last>span:nth-of-type(n+7){display:none}.gh-last small{font-size:8px}.gh-last .gh-t{width:17px;height:14px}
+.gh-wait .gh-board{display:none}.gh-count{display:flex;margin:auto}.gh-count b{font-size:44px}
+.gh-play .gh-c{min-height:31px;font-size:11px}.gh-play .gh-h{min-height:27px}.gh-play .gh-t{width:21px;height:21px}.gh-comb button{min-height:32px}.gh-exact .gh-c{min-height:40px}
+.gh-sum{flex-direction:column;gap:2px;padding:4px 7px;font-size:10px}.gh-sum span+span{text-align:left}.gh-sum b{font-size:11.5px;white-space:nowrap}
+.gh-cur button{min-height:32px;font-size:10px}.gh-chips button{width:40px;height:40px;font-size:12px;border-width:4px;outline-width:2px}
+.gh-go,.gh-clear{grid-column:1/-1;min-height:40px;font-size:14px}
+.gh-res{gap:2px;padding:2px 4%}.gh-res>div{min-height:0;padding:1px 6px}.gh-res .gh-t{width:20px;height:17px}.gh-res b{font-size:14px}.gh-res i{font-size:10px}.gh-res small{font-size:10px}}

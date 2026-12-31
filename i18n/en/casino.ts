@@ -152,8 +152,6 @@ export const enCasino: Record<string, string> = {
   "Nuk fitove këtë herë": "No win this time",
   "Kthimi te lojtari (RTP): {n}%": "Return to player (RTP): {n}%",
   "Monedha": "Currency",
-  "1-ri ose 2-ti": "1st or 2nd",
-  "Të dy në 4 të parët": "Both in the first 4",
   "{a} i pari ose i dyti": "{a} first or second",
   "{a} dhe {b} në 4 të parët": "{a} and {b} in the first 4",
   "I pari dhe i dyti": "First and second",
