@@ -66,11 +66,10 @@ const GreyhoundAdminPanel: React.FC = () => {
       {!lib.ready && lib.videos.length > 0 && <div className="text-brand-textMuted">{t('Pamja e provës: shiko lojën më sipër me videot që ke. Bastet nuk merren ende.')}</div>}
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(() => greyRtp(Math.round(Number(rtp) * 100) / 10000)).then(() => setRtp('')); }}>
         <label className="flex items-center gap-2">{t('Kthimi te lojtari (RTP): {n}%', { n: Math.round(lib.rtp * 10000) / 100 })}<input type="number" min={30} max={95} step="0.5" value={rtp} onChange={(e) => setRtp(e.target.value)} placeholder="70" className="w-20 bg-black/40 border border-[#444] rounded px-2 py-2" /></label>
-        <button className={btn} disabled={!(Number(rtp) >= 30 && Number(rtp) <= 95)}>{t('Ruaj')}</button><span className="text-brand-textMuted">{t('Sa më i ulët, aq më të vegjël koeficientët. Vlen vetëm për Dog Race.')}</span></form>
+        <button className={btn} disabled={!(Number(rtp) >= 30 && Number(rtp) <= 95)}>{t('Ruaj')}</button></form>
       <div className="flex flex-wrap items-center gap-2">
         <label className={`${btn} !bg-green-700 font-bold cursor-pointer`}>{up ? `${t('Po ngarkohet')} ${up}` : t('Ngarko video (MP4)')}<input type="file" accept="video/mp4" multiple hidden disabled={!!up} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} /></label>
         {ready > 0 && !up && <button className={`${btn} !bg-brand-yellow text-black font-bold`} onClick={() => run(greyKnown)}>{t('Plotëso dhe aktivizo vetë ({n})', { n: ready })}</button>}</div>
-      {ready > 0 && <div className="text-brand-textMuted">{t('Këto video i njeh sistemi nga emri: radha dhe fundi i garës plotësohen vetë.')}</div>}
       {on.length > 0 && on.length < 60 && <div className="text-yellow-400">{t('Me pak video lojtarët i mësojnë garat përmendsh. Synohen të paktën 100.')}</div>}
       {msg && <div className="text-red-400" role="alert">{msg}</div>}
       {shown.map((v) => <VideoRow key={`${v.id}-${v.active}`} v={v} maxLenMs={lib.maxLenMs} onChange={load} />)}

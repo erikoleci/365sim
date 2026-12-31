@@ -63,10 +63,14 @@ export function oddsFor(chances, rtp) {
   return out;
 }
 
-/** The videos of the last races are left out (up to a third of the library), so the same race does not come back at once. */
+/** The videos of the last races are left out (up to a third of the library), but only while another video still has the same 1st and 2nd:
+ *  every pair of the library stays on offer in every race. */
 export function freshVideos(videos, recentIds) {
-  const skip = new Set(recentIds.slice(0, Math.floor(videos.length / 3)));
-  const left = videos.filter((v) => !skip.has(Number(v.id)));
+  const pair = (v) => `${v.finish[0]}-${v.finish[1]}`; let left = videos;
+  recentIds.slice(0, Math.floor(videos.length / 3)).forEach((id) => {
+    const v = left.find((x) => Number(x.id) === id); if (!v) return;
+    if (left.some((x) => x !== v && pair(x) === pair(v))) left = left.filter((x) => x !== v);
+  });
   return libraryReady(left) ? left : videos;
 }
 

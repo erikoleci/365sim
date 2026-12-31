@@ -499,7 +499,7 @@ const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
         {tab === 'oddstrim' && <TabBoundary><OddsTrimPanel isSuper={isSuper} /></TabBoundary>}
         {tab === 'support' && <SupportInbox isSuper={isSuper} onChanged={refreshSupportUnread} />}
         {tab === 'casino' && isSuper && onSetBalance && <CasinoAdmin userBalance={currentUser.balance} userBalanceEur={currentUser.balanceEur ?? 0} onSetBalance={onSetBalance} />}
-        {tab === 'dogs' && isSuper && onSetBalance && <TabBoundary><div className="space-y-4"><Greyhounds userBalance={currentUser.balance} onSetBalance={onSetBalance} /><GreyhoundAdminPanel /></div></TabBoundary>}
+        {tab === 'dogs' && isSuper && onSetBalance && <TabBoundary><div className="space-y-4"><Greyhounds userBalance={currentUser.balance} userBalanceEur={currentUser.balanceEur ?? 0} onSetBalance={onSetBalance} /><GreyhoundAdminPanel /></div></TabBoundary>}
         {tab === 'hierarchy' && isSuper && <HierarchyPanel />}
 
         {tab === 'monthly' && (

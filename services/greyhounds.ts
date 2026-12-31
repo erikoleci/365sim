@@ -1,14 +1,15 @@
 import { ApiError, getToken, request } from './api';
 
 // Greyhound races on recorded videos (server/greyhounds).
-export type GreyTicket = { id: string; round: number; bets: Record<string, number>; odds: Record<string, number>; stake: number; payout: number; open: boolean; order: number[] | null; at: number };
-export type GreyState = { ready: false; serverNow: number; balance: number } | {
+export type GreyCur = 'ALL' | 'EUR';
+export type GreyTicket = { id: string; currency: GreyCur; round: number; bets: Record<string, number>; odds: Record<string, number>; stake: number; payout: number; open: boolean; order: number[] | null; at: number };
+export type GreyState = { ready: false; serverNow: number; balance: number; balanceEur: number } | {
   ready: true; preview?: boolean; serverNow: number; round: number; startAt: number; closeAt: number; nextAt: number; betting: boolean; rtp: number; minBet: number;
-  odds: Record<string, number>; balance: number; results: { round: number; order: number[] }[];
+  odds: Record<string, number>; balance: number; balanceEur: number; minBetEur: number; results: { round: number; order: number[] }[];
   video: { url: string; from: number; to: number; cover: number } | null; order: number[] | null; tickets: GreyTicket[];
 };
 export const greyState = () => request<GreyState>('/casino/greyhounds/state');
-export const greyBet = (round: number, rtp: number, bets: Record<string, number>) => request<{ ok: boolean; balance: number }>('/casino/greyhounds/bet', { method: 'POST', body: JSON.stringify({ round, rtp, bets }) });
+export const greyBet = (round: number, rtp: number, bets: Record<string, number>, currency: GreyCur) => request<{ ok: boolean; balance: number; balanceEur: number }>('/casino/greyhounds/bet', { method: 'POST', body: JSON.stringify({ round, rtp, bets, currency }) });
 
 export type GreyVideo = { id: number; url: string; title: string; source: string; finish: number[]; startMs: number; endMs: number; coverTop: number; active: boolean; known: '' | 'yes' | 'skip'; size: number };
 export type GreyMode = 'off' | 'super' | 'all';

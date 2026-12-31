@@ -38,8 +38,9 @@ describe('greyhound videos: clock and rules', () => {
     expect(g.validFinish([3, 1, 2, 6, 5, 4])).toBe(true); expect(g.validFinish([8, 3])).toBe(true); for (const f of [[1, 1, 2, 3, 4, 5], [4], [], [1, 9], ['1', 2], 'ab']) expect(g.validFinish(f)).toBe(false);
     expect(g.wins('3', [3, 1, 2, 6, 5, 4])).toBe(true); expect(g.wins('3-1', [3, 1, 2, 6, 5, 4])).toBe(true); expect(g.wins('1-3', [3, 1, 2, 6, 5, 4])).toBe(false);
   });
-  it('recent videos are left out, unless too few would remain', () => {
-    expect(g.freshVideos(lib, [1, 2, 3, 4, 5]).length).toBe(8); expect(g.freshVideos(lib.slice(0, 6), [1, 2]).length).toBe(6);
+  it('recent videos are left out only while their pair stays on offer', () => {
+    expect(g.freshVideos(lib, [1, 2, 3, 4, 5]).length).toBe(12);
+    const twin = [...lib, { ...lib[1], id: 99 }]; expect(g.freshVideos(twin, [1, 2]).map((v) => v.id)).not.toContain(2); expect(g.freshVideos(twin, [1, 2]).length).toBe(12); expect(g.freshVideos(lib.slice(0, 6), [1, 2]).length).toBe(6);
   });
 });
 
@@ -57,7 +58,7 @@ describe('films known by their name', () => {
     expect(knownFilm('20261230r01 (540p).mp4')).toEqual({ skip: true }); for (const n of ['20261230r05 (540p).mp4', '4f2a9c.mp4', '', null]) expect(knownFilm(n)).toBeNull();
   });
   it('every known film has a valid order and an end that fits the game', () => {
-    const all = JSON.parse(fs.readFileSync('server/greyhounds/results.json', 'utf8')); const names = Object.keys(all).filter((k) => k !== '_' && !all[k].skip); expect(names).toHaveLength(14);
+    const all = JSON.parse(fs.readFileSync('server/greyhounds/results.json', 'utf8')); const names = Object.keys(all).filter((k) => k !== '_' && !all[k].skip); expect(names).toHaveLength(30);
     for (const n of names) { const k = knownFilm(n); expect(g.validFinish(k.finish)).toBe(true); expect(k.endMs).toBeGreaterThan(g.MIN_LEN_MS); expect(k.endMs).toBeLessThanOrEqual(g.MAX_LEN_MS); }
   });
 });

@@ -13,11 +13,13 @@ import { logAudit } from '../auditLog.js';
 import { getProfile, saveProfile } from '../casinoProfiles.js';
 import { siteOf } from '../casinoSiteRtp.js';
 import { CASINO_MODES } from '../casinoAccess.js';
+import { accountCurrencyError, accountCurrencyOf, allowsCurrency, normalizeCurrency } from '../ledger.js';
 import * as eng from '../greyhounds/engine.js';
 import * as store from '../greyhounds/store.js';
 import { KNOWN_SOURCE, knownFilm } from '../greyhounds/known.js';
 
 const MAX_BYTES = 90 * 1024 * 1024; // Cloudflare refuses more than 100 MB
+const EUR_LIMITS = { min: 0.2, max: 10_000_000 }; // the same as the slots; the lek limits come from the profile of the game
 const siteOfReq = (req) => siteOf({ id: req.user.id, role: req.user.role, admin_id: req.user.adminId });
 
 // ---- the game ----
@@ -31,15 +33,15 @@ greyhoundGame.get('/state', async (req, res) => {
   await store.settle(req.user.id);
   const now = Date.now(); const round = eng.roundNo(now);
   const race = await store.getRace(round);
-  const { rows: u } = await pool.query('SELECT balance FROM users WHERE id = $1', [req.user.id]);
-  const balance = Number(u[0]?.balance ?? 0);
+  const { rows: u } = await pool.query('SELECT balance, balance_eur FROM users WHERE id = $1', [req.user.id]);
+  const balance = Number(u[0]?.balance ?? 0); const balanceEur = Number(u[0]?.balance_eur ?? 0); const minBetEur = EUR_LIMITS.min;
   if (!race) {
     const v = isSuperAdmin(req.user.role) ? await store.previewVideo(round) : null;
-    if (!v) return res.json({ ready: false, serverNow: now, balance });
+    if (!v) return res.json({ ready: false, serverNow: now, balance, balanceEur });
     const { rtp, minBet } = await getProfile(store.GAME, siteOfReq(req)); const s = v.start_ms; const e = v.end_ms;
     return res.json({
       ready: true, preview: true, serverNow: now, round, startAt: eng.startOf(round), closeAt: eng.startOf(round) - eng.CLOSE_MS, nextAt: (round + 1) * eng.CYCLE_MS,
-      betting: false, rtp, minBet, odds: eng.previewOdds(round, rtp), balance, results: [], tickets: [],
+      betting: false, rtp, minBet, odds: eng.previewOdds(round, rtp), balance, balanceEur, minBetEur, results: [], tickets: [],
       video: eng.drawAllowed(round, now) ? { url: `/media/greyhounds/${v.file}`, from: s / 1000, to: e / 1000, cover: v.cover_top } : null,
       order: v.finish.length && now >= eng.finishedAt(round, { s, e }) ? v.finish : null,
     });
@@ -49,29 +51,33 @@ greyhoundGame.get('/state', async (req, res) => {
   const over = !!picked && now >= eng.finishedAt(round, picked);
   const [{ rows: last }, { rows: mine }] = await Promise.all([
     pool.query('SELECT round, picked FROM greyhound_races WHERE picked IS NOT NULL AND round < $1 ORDER BY round DESC LIMIT 12', [round]),
-    pool.query('SELECT id, stake, payout, status, state, result, created_at FROM casino_rounds WHERE user_id = $1 AND game = $2 ORDER BY created_at DESC LIMIT 20', [req.user.id, store.GAME]),
+    pool.query('SELECT id, currency, stake, payout, status, state, result, created_at FROM casino_rounds WHERE user_id = $1 AND game = $2 ORDER BY created_at DESC LIMIT 20', [req.user.id, store.GAME]),
   ]);
   const results = last.map((r) => ({ round: Number(r.round), order: r.picked.o }));
   if (over) results.unshift({ round, order: picked.o });
   res.json({
     ready: true, serverNow: now, round, startAt: eng.startOf(round), closeAt: eng.startOf(round) - eng.CLOSE_MS, nextAt: (round + 1) * eng.CYCLE_MS,
-    betting: eng.bettingOpen(round, now), rtp, minBet, odds: eng.oddsFor(race.chances, rtp), balance, results,
+    betting: eng.bettingOpen(round, now), rtp, minBet, odds: eng.oddsFor(race.chances, rtp), balance, balanceEur, minBetEur, results,
     // The video may load a few seconds early: betting is already closed. The result itself is sent when the video has ended.
     video: picked ? { url: `/media/greyhounds/${picked.f}`, from: picked.s / 1000, to: picked.e / 1000, cover: picked.c || 0 } : null,
     order: over ? picked.o : null,
-    tickets: mine.map((r) => { const st = JSON.parse(r.state); return { id: r.id, round: st.round, bets: st.bets, odds: st.odds, stake: Number(r.stake), payout: Number(r.payout ?? 0), open: r.status === 'PLAYING', order: r.result ? JSON.parse(r.result).order : null, at: Number(r.created_at) }; }),
+    tickets: mine.map((r) => { const st = JSON.parse(r.state); return { id: r.id, currency: r.currency, round: st.round, bets: st.bets, odds: st.odds, stake: Number(r.stake), payout: Number(r.payout ?? 0), open: r.status === 'PLAYING', order: r.result ? JSON.parse(r.result).order : null, at: Number(r.created_at) }; }),
   });
 });
 
 greyhoundGame.post('/bet', async (req, res) => {
   const { round, bets, rtp: shown } = req.body || {};
   if (!Number.isInteger(round) || round !== eng.roundNo() || !eng.bettingOpen(round)) return res.status(400).json({ error: 'Betting is closed for this race', code: 'CLOSED' });
+  const acct = await accountCurrencyOf(req.user.id);
+  const currency = req.body.currency === undefined && acct === 'EUR' ? 'EUR' : normalizeCurrency(req.body.currency);
+  if (!allowsCurrency(acct, currency)) return res.status(400).json({ error: accountCurrencyError(acct) });
   if (!bets || typeof bets !== 'object' || Array.isArray(bets)) return res.status(400).json({ error: 'At least one bet is required' });
   const entries = Object.entries(bets);
   if (!entries.length || entries.length > 64) return res.status(400).json({ error: 'At least one bet is required' });
   const race = await store.getRace(round);
   if (!race) return res.status(400).json({ error: 'Betting is closed for this race', code: 'CLOSED' });
-  const { rtp, minBet, maxBet } = await getProfile(store.GAME, siteOfReq(req));
+  const { rtp, ...lek } = await getProfile(store.GAME, siteOfReq(req));
+  const [minBet, maxBet] = currency === 'EUR' ? [EUR_LIMITS.min, EUR_LIMITS.max] : [lek.minBet, lek.maxBet];
   if (shown !== rtp) return res.status(409).json({ error: 'The odds have changed, check them again', code: 'ODDS_CHANGED' });
   const odds = eng.oddsFor(race.chances, rtp); const clean = {}; const locked = {}; let cents = 0;
   for (const [k, v] of entries) {
@@ -81,10 +87,10 @@ greyhoundGame.post('/bet', async (req, res) => {
   }
   const total = cents / 100;
   if (total < minBet || total > maxBet) return res.status(400).json({ error: `Bet must be between ${minBet} and ${maxBet}` });
-  const r = await store.placeBets({ userId: req.user.id, round, bets: clean, odds: locked, total });
+  const r = await store.placeBets({ userId: req.user.id, round, bets: clean, odds: locked, total, currency });
   if (r.error === 'CLOSED') return res.status(400).json({ error: 'Betting is closed for this race', code: 'CLOSED' });
   if (r.error) return res.status(400).json({ error: 'Insufficient balance' });
-  res.json({ ok: true, balance: r.balance });
+  res.json({ ok: true, balance: r.balance, balanceEur: r.balanceEur });
 });
 
 // ---- the library (super admin) ----

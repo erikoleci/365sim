@@ -4,6 +4,7 @@ import path from 'node:path';
 import { randomInt, randomUUID } from 'node:crypto';
 import pool from '../db.js';
 import { CASINO_MODES, canOpenCasino } from '../casinoAccess.js';
+import { walletColumn } from '../ledger.js';
 import * as eng from './engine.js';
 
 export const GAME = 'greyhounds';
@@ -64,21 +65,21 @@ export async function drawRace(round) {
 }
 
 /** Stake and bet are written together. bets: { key: amount }, odds: the ones the player saw. */
-export async function placeBets({ userId, round, bets, odds, total }) {
-  const client = await pool.connect();
+export async function placeBets({ userId, round, bets, odds, total, currency = 'ALL' }) {
+  const client = await pool.connect(); const col = walletColumn(currency); // 'balance' or 'balance_eur', nothing else
   const stop = async (error) => { await client.query('ROLLBACK'); return { error }; };
   try {
     await client.query('BEGIN');
     const { rows: race } = await client.query('SELECT picked FROM greyhound_races WHERE round = $1 FOR SHARE', [round]);
     if (!race[0] || race[0].picked || !eng.bettingOpen(round)) return await stop('CLOSED');
-    const { rows } = await client.query('SELECT balance FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const { rows } = await client.query(`SELECT ${col} AS balance FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     if (!rows[0] || Number(rows[0].balance) < total) return await stop('BALANCE');
-    const { rows: after } = await client.query('UPDATE users SET balance = balance - $1 WHERE id = $2 RETURNING balance', [total, userId]);
+    const { rows: after } = await client.query(`UPDATE users SET ${col} = ${col} - $1 WHERE id = $2 RETURNING balance, balance_eur`, [total, userId]);
     const id = randomUUID();
-    await client.query("INSERT INTO casino_rounds (id, user_id, game, stake, status, state, created_at) VALUES ($1,$2,$3,$4,'PLAYING',$5,$6)",
-      [id, userId, GAME, total, JSON.stringify({ round, bets, odds }), Date.now()]);
+    await client.query("INSERT INTO casino_rounds (id, user_id, game, currency, stake, status, state, created_at) VALUES ($1,$2,$3,$4,$5,'PLAYING',$6,$7)",
+      [id, userId, GAME, currency, total, JSON.stringify({ round, bets, odds }), Date.now()]);
     await client.query('COMMIT');
-    return { id, balance: Number(after[0].balance) };
+    return { id, balance: Number(after[0].balance), balanceEur: Number(after[0].balance_eur) };
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 
@@ -86,7 +87,7 @@ export const payoutOf = (st, finish) => Math.round(Object.entries(st.bets).reduc
 
 /** Pays the bets of the races that are over on screen. Ticket and wallet change in one transaction, so a ticket is paid once. */
 export async function settle(userId = null) {
-  const { rows } = await pool.query(`SELECT id, user_id, state FROM casino_rounds WHERE game = 'greyhounds' AND status = 'PLAYING'${userId ? ' AND user_id = $1' : ''} ORDER BY created_at LIMIT 500`, userId ? [userId] : []);
+  const { rows } = await pool.query(`SELECT id, user_id, currency, state FROM casino_rounds WHERE game = 'greyhounds' AND status = 'PLAYING'${userId ? ' AND user_id = $1' : ''} ORDER BY created_at LIMIT 500`, userId ? [userId] : []);
   const drawn = new Map(); let done = 0;
   for (const row of rows) {
     const st = JSON.parse(row.state);
@@ -100,7 +101,7 @@ export async function settle(userId = null) {
       await client.query('BEGIN');
       const upd = await client.query("UPDATE casino_rounds SET status='FINISHED', payout=$1, result=$2, resolved_at=$3 WHERE id=$4 AND status='PLAYING'",
         [payout, JSON.stringify({ round: st.round, order: picked.o }), Date.now(), row.id]);
-      if (upd.rowCount && payout > 0) await client.query('UPDATE users SET balance = balance + $1 WHERE id = $2', [payout, row.user_id]);
+      if (upd.rowCount && payout > 0) { const col = walletColumn(row.currency); await client.query(`UPDATE users SET ${col} = ${col} + $1 WHERE id = $2`, [payout, row.user_id]); }
       await client.query('COMMIT'); done += upd.rowCount;
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }

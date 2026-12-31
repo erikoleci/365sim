@@ -1,14 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { greyBet, greyState, mediaUrl, type GreyState } from '../../services/greyhounds';
+import { greyBet, greyState, mediaUrl, type GreyCur, type GreyState } from '../../services/greyhounds';
 import { useI18n } from '../../i18n';
 import './greyhounds.css';
 
-interface Props { onSetBalance: (balance: number) => void; userBalance: number }
+interface Props { onSetBalance: (balance: number, balanceEur?: number) => void; userBalance: number; userBalanceEur?: number; accountCurrency?: 'ALL' | 'EUR' | 'BOTH' }
 export const TRAPS = [1, 2, 3, 4, 5, 6, 7, 8];
 const CYCLE_MS = 110000; // from one start to the next, as in server/greyhounds/engine.js
-const CHIPS = [50, 100, 200, 500];
-export const Trap: React.FC<{ n: number }> = ({ n }) => <span className="gh-t" data-t={n}>{n}</span>;
-const L = (n: number) => `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L`;
+const CHIPS: Record<GreyCur, number[]> = { ALL: [50, 100, 200, 500], EUR: [0.5, 1, 2, 5] };
+// The race colours are pictures, not CSS colours: a phone browser with its own dark mode repaints CSS colours (yellow turned brown), but not pictures.
+const LOOK: Record<number, [string, string]> = { 1: ['#d92027', '#fff'], 2: ['#fff', '#d92027'], 3: ['#fff', '#111'], 4: ['#1e5fc4', '#fff'], 5: ['#f5d312', '#111'], 6: ['#0b7a3b', '#fff'], 7: ['#1b1b1b', '#f5d312'], 8: ['#f06aa8', '#111'] };
+const trapSrc = (n: number) => {
+  const [bg, fg] = LOOK[n]; const bars = n === 2 ? '<path d="M0 6h52M0 19h52M0 32h52M0 45h52" stroke="#111" stroke-width="6.5"/>' : '';
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52"><rect width="52" height="52" fill="${bg}"/>${bars}<text x="26" y="39" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="37" fill="${fg}"${n === 2 ? ' stroke="#fff" stroke-width="5" paint-order="stroke"' : ''}>${n}</text></svg>`)}`;
+};
+export const Trap: React.FC<{ n: number }> = ({ n }) => <img className="gh-t" data-t={n} src={trapSrc(n)} alt={String(n)} draggable={false} />;
+const L = (n: number, c: GreyCur) => `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c === 'EUR' ? '€' : 'L'}`;
 const Bet: React.FC<{ k: string }> = ({ k }) => <i style={{ display: 'inline-flex', gap: 3 }}>{k.split('-').map((n) => <Trap key={n} n={Number(n)} />)}</i>;
 
 const show = (o: number) => (o >= 100 ? (Math.floor(o * 10) / 10).toFixed(1) : o.toFixed(2));
@@ -36,11 +42,12 @@ const Board: React.FC<{ odds: Record<string, number>; open?: boolean; amounts?: 
 };
 
 // GREYHOUNDS: recorded races, one shared race for everybody. The server draws the video after betting closes; every phone plays it from the same second.
-const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
+const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance, userBalanceEur = 0, accountCurrency = 'BOTH' }) => {
   const { t } = useI18n();
   const [st, setSt] = useState<GreyState | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [chip, setChip] = useState(50);
+  const [cur, setCur] = useState<GreyCur>(accountCurrency === 'EUR' ? 'EUR' : 'ALL');
+  const [chip, setChip] = useState(CHIPS[cur][0]);
   const [draft, setDraft] = useState<Record<string, number>>({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,7 +59,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
   const load = useCallback(async () => {
     try {
       const s = await greyState(); if (!alive.current) return;
-      off.current = s.serverNow - Date.now(); setBal.current(s.balance); setSt(s);
+      off.current = s.serverNow - Date.now(); setBal.current(s.balance, s.balanceEur); setSt(s);
       if (s.ready && s.round !== round.current) { round.current = s.round; setDraft({}); setComb([]); setMsg(''); }
     } catch (e: any) { if (alive.current) setMsg(e?.message || 'Error'); }
   }, []);
@@ -80,23 +87,24 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
   const before = now < s.closeAt; const open = before && s.betting;
   const left = Math.max(0, Math.ceil((s.startAt - now) / 1000));
   const total = Math.round(Object.values(draft).reduce((a, b) => a + b, 0) * 100) / 100;
+  const wallet = cur === 'EUR' ? userBalanceEur : userBalance; const minBet = cur === 'EUR' ? s.minBetEur : s.minBet;
   const placed: Record<string, number> = {};
-  s.tickets.filter((x) => x.round === s.round).forEach((x) => Object.entries(x.bets).forEach(([k, v]) => { placed[k] = (placed[k] || 0) + v; }));
-  const add = (k: string) => { setMsg(''); setDraft((d) => ({ ...d, [k]: (d[k] || 0) + chip })); };
+  s.tickets.filter((x) => x.round === s.round && x.currency === cur).forEach((x) => Object.entries(x.bets).forEach(([k, v]) => { placed[k] = (placed[k] || 0) + v; }));
+  const add = (k: string) => { setMsg(''); setDraft((d) => ({ ...d, [k]: Math.round(((d[k] || 0) + chip) * 100) / 100 })); };
   const place = async () => {
     setBusy(true);
-    try { const r = await greyBet(s.round, s.rtp, draft); onSetBalance(r.balance); setDraft({}); setComb([]); setMsg(t('Basti u vendos. Suksese!')); }
+    try { const r = await greyBet(s.round, s.rtp, draft, cur); onSetBalance(r.balance, r.balanceEur); setDraft({}); setComb([]); setMsg(t('Basti u vendos. Suksese!')); }
     catch (e: any) { setMsg(e?.code === 'CLOSED' ? t('Bastet për këtë garë u mbyllën.') : e?.code === 'ODDS_CHANGED' ? t('Koeficientët ndryshuan, shikoji edhe një herë.') : e?.message || 'Error'); }
     finally { setBusy(false); load(); }
   };
-  const mine = s.tickets.filter((x) => x.round === s.round && !x.open); const won = mine.reduce((a, x) => a + x.payout, 0);
+  const mine = s.tickets.filter((x) => x.round === s.round && !x.open); const wonIn = (c: GreyCur) => mine.filter((x) => x.currency === c).reduce((a, x) => a + x.payout, 0); const won = wonIn('ALL') + wonIn('EUR');
   const amounts: Record<string, number> = { ...placed }; Object.entries(draft).forEach(([k, v]) => { amounts[k] = (amounts[k] || 0) + v; });
   // Comb: every order of the chosen dogs. The first dog only waits for a second one.
   const combine = (n: number) => {
     setMsg('');
     if (comb.includes(n)) { setComb(comb.filter((x) => x !== n)); setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !(k.length === 3 && k.split('-').includes(String(n)) && comb.includes(Number(k[0])) && comb.includes(Number(k[2])))))); return; }
     const pairs = comb.flatMap((m) => [`${m}-${n}`, `${n}-${m}`]).filter((k) => s.odds[k]);
-    setDraft((d) => { const x = { ...d }; pairs.forEach((k) => { x[k] = (x[k] || 0) + chip; }); return x; });
+    setDraft((d) => { const x = { ...d }; pairs.forEach((k) => { x[k] = Math.round(((x[k] || 0) + chip) * 100) / 100; }); return x; });
     setComb([...comb, n]);
     if (comb.length && !pairs.length) setMsg(t('Kjo dyshe nuk ka koeficient në këtë garë.'));
   };
@@ -104,7 +112,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
   const mmss = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
   const nextStart = Math.max(0, Math.ceil((s.startAt + CYCLE_MS - now) / 1000));
   const startTime = new Date(s.startAt - off.current).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  const goText = s.preview ? t('Provë') : !open ? t('Prit') : total > userBalance ? t('S\'ka kredit') : t('LUAJ');
+  const goText = s.preview ? t('Provë') : !open ? t('Prit') : total > wallet ? t('S\'ka kredit') : t('LUAJ');
 
   return (
     <div className="gh">
@@ -123,7 +131,7 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
               {ended && s.order && <div className="gh-res" aria-live="polite">
                 <div><i>{t('Fituesi')}</i><span><Trap n={s.order[0]} /></span><b>{s.odds[s.order[0]]?.toFixed(2) ?? '–'}</b></div>
                 <div><i>{t('Dyshja')}</i><span><Trap n={s.order[0]} /><Trap n={s.order[1]} /></span><b>{s.odds[`${s.order[0]}-${s.order[1]}`]?.toFixed(2) ?? '–'}</b></div>
-                {mine.length > 0 && <div className={won > 0 ? 'won' : ''}><i>{won > 0 ? t('Fitove') : t('Nuk fitove këtë herë')}</i><b>{won > 0 ? L(won) : ''}</b></div>}
+                {mine.length > 0 && <div className={won > 0 ? 'won' : ''}><i>{won > 0 ? t('Fitove') : t('Nuk fitove këtë herë')}</i><b>{(['ALL', 'EUR'] as const).filter((c) => wonIn(c) > 0).map((c) => L(wonIn(c), c)).join(' + ')}</b></div>}
                 <small>{t('Bastet hapen pas {n} s', { n: Math.max(0, Math.ceil((s.nextAt - now) / 1000)) })}</small></div>}
             </div>
           </div>
@@ -138,9 +146,10 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
       </div>
 
       <div className="gh-side">
-        <div className="gh-sum"><span>{t('Basti')}<b>{L(total)}</b></span><span>{t('Krediti')}<b>{L(userBalance)}</b></span></div>
-        <div className="gh-chips" role="group" aria-label={t('Shuma')}>{CHIPS.map((c, i) => <button key={c} type="button" data-c={i} aria-pressed={chip === c} onClick={() => setChip(c)}>{c}</button>)}</div>
-        <button type="button" className="gh-go" disabled={!open || busy || total < s.minBet || total > userBalance} onClick={place}>{goText}</button>
+        <div className="gh-sum"><span>{t('Basti')}<b>{L(total, cur)}</b></span><span>{t('Krediti')}<b>{L(wallet, cur)}</b></span></div>
+        {accountCurrency === 'BOTH' && <div className="gh-cur" role="group" aria-label={t('Monedha')}>{(['ALL', 'EUR'] as const).map((c) => <button key={c} type="button" aria-pressed={cur === c} onClick={() => { if (c !== cur) { setCur(c); setChip(CHIPS[c][0]); clear(); } }}>{c === 'EUR' ? 'EURO €' : 'LEK L'}</button>)}</div>}
+        <div className="gh-chips" role="group" aria-label={t('Shuma')}>{CHIPS[cur].map((c, i) => <button key={c} type="button" data-c={i} aria-pressed={chip === c} onClick={() => setChip(c)}>{c}</button>)}</div>
+        <button type="button" className="gh-go" disabled={!open || busy || total < minBet || total > wallet} onClick={place}>{goText}</button>
         <button type="button" className="gh-clear" disabled={!total && !comb.length} onClick={clear}>{t('HIQ')}</button>
       </div>
 
@@ -149,9 +158,8 @@ const Greyhounds: React.FC<Props> = ({ onSetBalance, userBalance }) => {
         <div className="gh-list">
           {tab === 'res' ? s.results.map((r) => <div key={r.round} className="gh-row"><span>#{r.round}</span>{r.order.map((n) => <Trap key={n} n={n} />)}</div>)
             : s.tickets.length === 0 ? <div className="gh-row">{t('Asnjë biletë ende.')}</div>
-              : s.tickets.map((x) => <div key={x.id} className="gh-row"><span>#{x.round}</span>{Object.entries(x.bets).map(([k, v]) => <span key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Bet k={k} />{v} × {x.odds[k].toFixed(2)}</span>)}<span className="end" style={{ color: x.open ? '#ffd257' : x.payout > 0 ? '#4fdc86' : '#ff8a80' }}>{x.open ? t('Në pritje') : x.payout > 0 ? `+${L(x.payout)}` : `−${L(x.stake)}`}</span></div>)}
+              : s.tickets.map((x) => <div key={x.id} className="gh-row"><span>#{x.round}</span>{Object.entries(x.bets).map(([k, v]) => <span key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Bet k={k} />{v} × {x.odds[k].toFixed(2)}</span>)}<span className="end" style={{ color: x.open ? '#ffd257' : x.payout > 0 ? '#4fdc86' : '#ff8a80' }}>{x.open ? t('Në pritje') : x.payout > 0 ? `+${L(x.payout, x.currency)}` : `−${L(x.stake, x.currency)}`}</span></div>)}
         </div>
-        <div className="gh-note">{t('Gara reale, të regjistruara. Videoja zgjidhet rastësisht pasi mbyllen bastet. Kthimi te lojtari: {n}%. Vetëm kredite, jo para reale.', { n: Math.round(s.rtp * 1000) / 10 })}</div>
       </div>
     </div>
   );

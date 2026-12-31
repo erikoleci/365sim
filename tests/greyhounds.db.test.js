@@ -48,4 +48,13 @@ describe.skipIf(!URL_)('greyhound bets on PostgreSQL', () => {
     await c.saveProfile('greyhounds', { rtp: 0.8 }); await c.saveGlobalProfile({ rtp: 0.5 }); expect((await c.getProfile('greyhounds')).rtp).toBe(0.8);
     await pool.query("DELETE FROM kv_store WHERE key LIKE 'casino%profile%'"); c.clearProfileCache();
   });
+  it('a euro bet is taken from and paid to the euro wallet, the lek wallet stays', async () => {
+    await pool.query('UPDATE users SET balance_eur = 20 WHERE id = $1', [uid]); await s.getRace(round);
+    const eur = Object.fromEntries(Object.keys(all).map((k) => [k, 0.5]));
+    const r = await s.placeBets({ userId: uid, round, bets: eur, odds: Object.fromEntries(Object.keys(eur).map((k) => [k, 3])), total: 3, currency: 'EUR' }); expect(r).toMatchObject({ balance: 1000, balanceEur: 17 });
+    expect(await s.placeBets({ userId: uid, round, bets: { 1: 50 }, odds: { 1: 3 }, total: 50, currency: 'EUR' })).toEqual({ error: 'BALANCE' });
+    vi.setSystemTime(g.startOf(round) + 14000); await s.settle(uid);
+    const { rows } = await pool.query('SELECT balance, balance_eur FROM users WHERE id=$1', [uid]); expect(Number(rows[0].balance)).toBe(1000); expect(Number(rows[0].balance_eur)).toBe(18.5);
+    expect((await pool.query('SELECT currency FROM casino_rounds WHERE user_id=$1', [uid])).rows).toEqual([{ currency: 'EUR' }]);
+  });
 });

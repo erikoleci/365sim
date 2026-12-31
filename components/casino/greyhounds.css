@@ -18,9 +18,7 @@
 .gh-res .gh-t{width:40px;height:32px;font-size:22px}.gh-res .won{background:#ffe08a}.gh-res small{color:#fff;font-weight:700;text-align:center}
 .gh-tag{position:absolute;top:5px;left:6px;background:#fffd;color:#16301f;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700}
 .gh-snd{position:absolute;top:5px;right:5px;width:40px;height:40px;border-radius:50%;background:#fffd;font-size:17px}
-.gh-t{font-style:normal;display:inline-flex;width:26px;height:26px;border-radius:4px;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#fff;border:1px solid #0003;flex:none}
-.gh-t[data-t="1"]{background:#d92027}.gh-t[data-t="3"]{background:#fff;color:#111}.gh-t[data-t="4"]{background:#1e5fc4}.gh-t[data-t="5"]{background:#f5d312;color:#111}.gh-t[data-t="6"]{background:#0b7a3b}.gh-t[data-t="7"]{background:#1b1b1b;color:#f5d312}.gh-t[data-t="8"]{background:#f06aa8;color:#111}
-.gh-t[data-t="2"]{background:repeating-linear-gradient(#111 0 4px,#fff 4px 8px);color:#d92027;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.gh-t{display:inline-block;width:26px;height:26px;border-radius:4px;object-fit:fill;flex:none}
 .gh-board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;background:#3b454f;padding:2px;border-radius:6px}
 .gh-h,.gh-corner{display:flex;align-items:center;justify-content:center;background:linear-gradient(#465059,#262e35);min-height:36px}.gh-corner{flex-direction:column;font-size:10px;line-height:1.35;white-space:nowrap}
 .gh-c{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;padding:0;background:#fff;color:#1b1b1b;font-weight:800;font-size:11px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -32,6 +30,7 @@ button.gh-c:not(:disabled):hover{background:#ffe9c4}.gh-c[aria-pressed=true]{bac
 .gh-side{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:center}
 .gh-sum{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;background:#0c1014;border:1px solid #3a444e;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700}.gh-sum span{display:flex;flex-direction:column}.gh-sum span+span{text-align:right}.gh-sum b{font-size:16px;font-variant-numeric:tabular-nums}
 .gh-chips{display:contents}
+.gh-cur{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;border-radius:10px;overflow:hidden;border:1px solid #59646f}.gh-cur button{min-height:42px;font-weight:900;font-size:13px;color:#cfd6dc;background:#0c1014}.gh-cur button[aria-pressed=true]{background:#f28c13;color:#1b1b1b}
 .gh-chips button{justify-self:center;width:64px;height:64px;border-radius:50%;color:#fff;font-weight:900;font-size:18px;text-shadow:0 1px 2px #000a;border:6px dashed #fff;outline:3px solid #0a0d10;outline-offset:-1px;background:var(--c)}
 .gh-chips button[data-c="0"]{--c:#0a8f35}.gh-chips button[data-c="1"]{--c:#1565c8}.gh-chips button[data-c="2"]{--c:#c81e45}.gh-chips button[data-c="3"]{--c:#8a7a00}.gh-chips button[aria-pressed=true]{outline:4px solid var(--gh-or);transform:scale(1.07)}
 .gh-go,.gh-clear{grid-column:span 2;min-height:54px;border-radius:14px;color:#fff;font-weight:900;font-size:18px;border:3px solid #59646f;outline:2px solid #0a0d10;text-shadow:0 1px 2px #0008}
@@ -39,7 +38,6 @@ button.gh-c:not(:disabled):hover{background:#ffe9c4}.gh-c[aria-pressed=true]{bac
 .gh-box{background:#161c22;border:1px solid #3a444e;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px #0002}
 .gh-tabs{display:grid;grid-template-columns:1fr 1fr;background:#2b343d}.gh-tabs button{min-height:42px;font-weight:800;color:#fff}.gh-tabs button[aria-selected=true]{background:#0f8a2b}
 .gh-list{max-height:260px;overflow:auto;padding:0 10px}
-.gh-note{font-size:12px;padding:8px 10px;border-top:1px solid #323c46}
 .gh-msg{min-height:22px;font-weight:700;text-align:center;margin-top:6px}
 .gh-row{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #323c46;font-size:13px;flex-wrap:wrap}.gh-row:first-child{border-top:0}
 .gh-row .end{margin-left:auto;font-weight:800;text-align:right}
