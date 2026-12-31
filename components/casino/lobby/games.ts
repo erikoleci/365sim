@@ -45,7 +45,7 @@ export function buildEntries(slots: VideoSlotInfo[], playing: Record<string, num
   if (!isOpen('slots')) return tiles;
   return [...slots.map((g): Entry => ({
     id: g.id, name: g.name, sub: g.tagline, themes: BY_ID.get(g.id) || [FALLBACK[g.category || 'Classic'] || 'luxury'], accent: g.color[0],
-    img: artUrl(`/slots/sm/${g.id}.webp`), slot: g, isNew: !!g.model || EARLIER_NEW.includes(g.id), popular: hot.has(g.id), draft: !!g.draft, live: false, playing: playing[g.id] || 0,
+    img: artUrl(`/slots/sm/${g.id}.webp`), slot: g, isNew: (!!g.model && !g.refit) || EARLIER_NEW.includes(g.id), popular: hot.has(g.id), draft: !!g.draft, live: false, playing: playing[g.id] || 0,
   })), ...tiles];
 }
 

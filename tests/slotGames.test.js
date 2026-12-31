@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SLOT_GAMES, publicGame } from '../server/slots/games.js';
-import { evaluateLines, expandWilds, playRound, exactRtp, WILD, SCATTER } from '../server/slots/engine.js';
+import { evaluateLines, expandWilds, playRound, exactRtp, PAYLINES, WILD, SCATTER } from '../server/slots/engine.js';
+import { ALL_SLOTS } from '../server/slots/all.js';
 import { canOpenCasino } from '../server/casinoAccess.js';
 
 function seeded(seed) {
@@ -17,23 +18,23 @@ const game = (id) => SLOT_GAMES.find((g) => g.id === id);
 const filler = (s) => [[s, s, s], [s, s, s], [s, s, s], [s, s, s], [s, s, s]];
 
 describe('slot engine', () => {
-  const g = game('golden-lady');
+  const g = { ...game('mega-hot-100'), paylines: PAYLINES }; const mid = 0;
   it('pays 3, 4 and 5 of a kind from the left on a line', () => {
     const grid = filler('S2');
     grid[0] = ['S3', 'S1', 'S3']; grid[1] = ['S3', 'S1', 'S3']; grid[2] = ['S3', 'S1', 'S3']; grid[3] = ['S3', 'S3', 'S3']; grid[4] = ['S3', 'S3', 'S3'];
     const wins = evaluateLines(g, grid);
-    const middle = wins.find((w) => w.line === 0);
+    const middle = wins.find((w) => w.line === mid);
     expect(middle).toMatchObject({ symbol: 'S1', count: 3, pay: g.paytable.S1[3] });
   });
   it('a wild substitutes for symbols but not for the scatter', () => {
     const grid = filler('S3'); // no win for a different symbol below
     grid[0] = ['S2', 'S7', 'S2']; grid[1] = ['S2', WILD, 'S2']; grid[2] = ['S2', 'S7', 'S2']; grid[3] = ['S2', 'S1', 'S2']; grid[4] = ['S2', 'S1', 'S2'];
-    expect(evaluateLines(g, grid).find((w) => w.line === 0)).toMatchObject({ symbol: 'S7', count: 3 });
+    expect(evaluateLines(g, grid).find((w) => w.line === mid)).toMatchObject({ symbol: 'S7', count: 3 });
     const sc = filler('S3'); sc[0] = ['S2', SCATTER, 'S2']; sc[1] = ['S2', WILD, 'S2']; sc[2] = ['S2', SCATTER, 'S2'];
-    expect(evaluateLines(g, sc).find((w) => w.line === 0)).toBeUndefined();
+    expect(evaluateLines(g, sc).find((w) => w.line === mid)).toBeUndefined();
   });
   it('an expanding wild covers its whole reel', () => {
-    const e = game('pharaoh-gold');
+    const e = game('fire-fruits-40');
     const grid = filler('S4'); grid[2] = ['S5', WILD, 'S5'];
     expect(expandWilds(e, grid)[2]).toEqual([WILD, WILD, WILD]);
     expect(expandWilds(g, grid)[2]).toEqual(['S5', WILD, 'S5']);
@@ -88,9 +89,9 @@ describe('casino access switch', () => {
 });
 
 describe('slot layouts differ in shape, not only in pictures', () => {
-  it('the catalogue mixes 3, 4, 5, 6 and 7 reels and different numbers of lines', () => {
-    expect(new Set(SLOT_GAMES.map((x) => x.reels))).toEqual(new Set([3, 4, 5, 6, 7]));
-    expect(new Set(SLOT_GAMES.map((x) => x.lines)).size).toBeGreaterThanOrEqual(6);
+  it('the catalogue mixes 3 to 8 reels, and nobody plays like most of the others', () => {
+    expect([...new Set(ALL_SLOTS.map((x) => x.reels))].sort()).toEqual(expect.arrayContaining([3, 4, 5, 6, 7, 8]));
+    const ways = new Map(); ALL_SLOTS.forEach((g) => ways.set(g.model ?? 'lines', (ways.get(g.model ?? 'lines') ?? 0) + 1)); expect(ways.size).toBeGreaterThanOrEqual(50); expect(Math.max(...ways.values())).toBeLessThanOrEqual(10);
   });
   it('every game has one strip per reel, valid lines, and pays only for 3..reels of a kind', () => {
     for (const x of SLOT_GAMES) {

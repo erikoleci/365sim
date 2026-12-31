@@ -11,6 +11,7 @@ export const modelFacts = (g: api.VideoSlotInfo): string[] => {
     heads: ['Groups of 5+', 'Cut seven heads'], flight: [`${g.lines} lines`, 'The fairy leaves wilds'], bubbles: ['1024 ways', 'Bubbles up to ×10'], castle: [`${g.lines} lines`, 'Build and multiply'], hole: ['1024 ways', 'The hole swallows'],
     forge: ['Groups of 3+', 'Melt and upgrade'], ages: ['1024 ways', 'Four ages up to ×5'], glass: ['1024 ways', `Breaks up to ×${g.rules?.freeLadder?.slice(-1)[0] ?? 15}`], twin: ['Two boards', 'Both pay: double'], monster: [`${g.lines} lines`, 'Four monsters'],
     map: [`${g.lines} lines`, '14 islands'], magnet: ['Groups of 5+', 'The magnet pulls'], sky: ['Up to 7776 ways', 'Growing reels'], storm: ['Groups of 5+', 'Stripes and bombs'], empire: ['Groups of 8+', 'Lightning up to ×100'], giant: ['One line', 'Second chances'], rings: ['Five rays', 'The rings move on'], mega: [`${g.lines} lines`, 'Giant 3 × 3 symbols'], tower: ['Five lines', 'Lift to the jackpot'],
+    book: [`${g.lines} lines`, 'The book opens reels'], lock: [`${g.lines} lines`, 'Lock and spin'], shots: [`${g.lines} lines`, 'Lucky hits'], linked: [g.lines > 1 ? `${g.lines} lines` : 'All ways pay', 'Linked reels'], split: ['All ways pay', 'Symbols split'], swap: [`${g.lines} lines`, 'Reels change places'], sticky: [`${g.lines} lines`, 'Sticky wilds'], purge: [`${g.lines} lines`, 'Small symbols leave'], nudge: [`${g.lines} lines`, 'Reels nudge'], wheels: [`${g.lines} lines`, 'Prize wheel'], cash: [`${g.lines} lines`, 'Collect the cash'], mystery: [`${g.lines} lines`, 'Mystery symbols'], spots: [`${g.lines} lines`, `Places up to ×${g.rules?.top}`], multiwild: [`${g.lines} lines`, 'Wilds with multipliers'], anywhere: [`${g.lines} lines`, 'Pays anywhere on a line'], shuffle: [`${g.lines} lines`, 'The board is mixed'], stampede: [`${g.lines} lines`, 'Whole reels alike'], kicks: [`${g.lines} lines`, 'Penalty kicks'], combo: [`${g.lines} lines`, 'Win and spin again'], heroes: [`${g.lines} lines`, 'Four helpers'],
   };
   return [size, ...how[g.model!]];
 };
@@ -20,6 +21,7 @@ export const freeNoteOf = (game: api.VideoSlotInfo): string => {
     cluster: 'Every fall raises the multiplier', collect: `Every ${rules.need} ${game.scatterName.toLowerCase()}s collected upgrade a symbol`, heads: 'Every fall raises the multiplier, it starts at ×2', flight: 'The fairy flies in every spin', bubbles: 'One to three bubbles in every spin',
     castle: `Every tower symbol is a floor, every floor raises the multiplier. ${rules.need} floors: one more spin`, ages: 'Four ages: ×1, ×2, ×3, ×5', glass: `Breaks in a row: ${(rules.freeLadder ?? []).map((x) => `×${x}`).join(' ')}`, twin: 'The night shows the same as the day', monster: 'Every win hits the monster', sky: 'The reels start with four rows',
     storm: `Explosions in a row: ${(rules.ladder ?? []).map((x) => `×${x}`).join(' ')}`, empire: 'Lightning leaves multipliers up to ×100 in every spin', giant: 'Prizes start at ×2, every win raises the multiplier', rings: 'Two rings move on after every spin', mega: 'A giant symbol falls in every spin',
+    book: 'One symbol is chosen, and it opens over its whole reels', linked: 'More reels are linked', split: 'Up to five symbols split in every spin', swap: 'Reels change places twice after every spin', sticky: 'Every wild stays until the end', purge: 'Every win takes the smallest symbol away', mystery: 'Mystery symbols in every spin', spots: `Winning places grow, up to ×${rules.top}`, multiwild: 'The wilds carry ×3, ×5 or ×10', stampede: 'Whole reels alike in every spin', cash: 'The collector may come in every spin', heroes: 'A legend helps in every spin', lock: 'Lock and spin, all prizes ×2', shots: 'Hits after almost every spin', nudge: 'More nudges, all prizes ×2', anywhere: 'All prizes ×2', shuffle: 'The board is mixed up to twice, all prizes ×2',
   };
   return own[game.model!] ?? [game.freeSpinMultiplier > 1 ? `Prizes ×${game.freeSpinMultiplier}` : '', rules.wildDouble ? 'Wins with a wild pay double' : '', rules.freeRise ? 'Every win raises the multiplier' : '', rules.freeWildReel !== null ? 'The middle reel is all wild' : ''].filter(Boolean).join(' · ');
 };
@@ -57,6 +59,26 @@ export const howItPlays = (game: api.VideoSlotInfo): string => {
     rings: `Every ray from the outside to the centre crosses three rings. Three equal symbols on a ray pay. Sometimes the inner ring moves on by one place after the stop, and all five rays are counted again.`,
     mega: `Lines pay from the left. Sometimes the three reels in the middle come together and one giant symbol falls on them: it counts as nine.`,
     tower: `Five lines pay from the left. Two or more ${s}s on the board call the golden lift: two start it on the first floor, every one more a floor higher. It climbs as far as luck takes it, and the floor where it stops is paid. On the tenth floor waits the jackpot.`,
+    book: `Lines pay from the left. Three or more ${s}s start the free spins. The book then chooses one symbol, and whenever it lands on two reels or more it opens over those whole reels.`,
+    lock: 'Lines pay from the left. The symbols of a win are locked, and all the other places turn again. This goes on as long as the prize grows, and the last board is paid.',
+    shots: `Lines pay from the left. When nothing pays, some symbols may be hit: they turn into ${game.id === 'desert-explorer' ? 'one and the same symbol' : 'wilds'} and the board is paid again.`,
+    linked: `${game.lines > 1 ? 'Lines pay from the left.' : ways} ${game.id === 'golden-lady' ? 'Sometimes a mirror stands in the middle, and the right reels show the same as the left ones.' : 'Neighbouring reels are often linked and show exactly the same symbols.'}`,
+    split: `${ways} Sometimes a blade splits symbols, and each of them counts as two.`,
+    swap: 'Seven reels, lines pay from the left. Sometimes two reels change places after the stop, and the board is paid once more.',
+    sticky: 'Lines pay from the left. In the free spins every wild stays on its place until the last spin.',
+    purge: 'Lines pay from the left. In the free spins every win takes the smallest symbol away for the rest of the round, up to four kinds.',
+    nudge: 'Lines pay from the left. When nothing pays, a reel may slip down by one place, sometimes twice.',
+    wheels: `Lines pay from the left. Three ${s}s turn the wheel once, four turn it twice, five three times. The wheel always pays.`,
+    cash: `Lines pay from the left. Every ${s} carries an amount. When the ${game.wildName.toLowerCase()} lands on the last reel, it collects them all. Collecting three or more at once also gives ${rules.bonusSpins} free spins.`,
+    mystery: 'Lines pay from the left. Sometimes covered places land together. They all open as the same symbol.',
+    spots: `Lines pay from the left. In the free spins every place of a win gets a multiplier that grows with each win there, up to ×${rules.top}. The multipliers of the places in a win are added.`,
+    multiwild: 'Lines pay from the left. Every wild carries a number, and a win is multiplied by all the wilds in it.',
+    anywhere: 'Three or more equal symbols side by side pay anywhere on a line, not only from the left. On every line the best win counts.',
+    shuffle: `Lines pay from the left. When nothing pays, the ${game.wildName.toLowerCase()} may mix the whole board, and it is paid again.`,
+    stampede: 'Lines pay from the left. Sometimes one symbol runs over two or more whole reels.',
+    kicks: `Lines pay from the left. Three ${s}s give five penalty kicks, four give six, five give seven. A goal pays, and every goal in a row pays more. More than half of the kicks go in.`,
+    combo: `Lines pay from the left. Every win gives another spin at once and a higher multiplier: ${ladder(rules.gears)}. It goes on until nothing pays. Three ${s}s start a race at ×${rules.gears?.[2]}.`,
+    heroes: 'Lines pay from the left. Any of the four legends may appear: one brings wilds, one a whole wild reel, one turns the small symbols into great ones, one multiplies the prize by 2 to 5.',
   };
   return how[game.model!];
 };
